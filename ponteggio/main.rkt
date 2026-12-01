@@ -1,15 +1,16 @@
 #lang racket/base
 ;; ponteggio DIR [BOTTEGA-URL]        compone la issue di DIR (compose.rkt)
 ;; ponteggio enter DIR [BOTTEGA-URL]  la compone ed entra (ponteggio/ARCHITECTURE.md §6): una sessione
-;;                                    tmux col nome della issue, e ogni sua finestra è nel luogo
+;;                                    tmux col nome della issue, una finestra alla radice e una per
+;;                                    repo, e ogni finestra è nel luogo
 ;; Il luogo è un namespace bwrap: /nix, /etc e il sistema in lettura, la issue in scrittura, i repo in
-;; lettura o in scrittura secondo la issue, una HOME vuota tranne git, ssh e Claude Code. Gli strumenti
-;; sono quelli d'atterraggio, dalla devShell della issue (.ponteggio/env).
+;; lettura o in scrittura secondo la issue, ai loro percorsi di sempre, una HOME vuota tranne git, ssh
+;; e Claude Code. Gli strumenti sono quelli d'atterraggio, dalla devShell della issue (.ponteggio/env).
 ;; ponytail: il PATH del profilo utente resta dopo l'atterraggio (claude, tmux, git vengono da lì);
 ;; un luogo che non vede altro chiederà di dichiarare anche questi.
 
-(require racket/string racket/system racket/list racket/file racket/port "compose.rkt" "read.rkt")
-(provide bwrap-args)
+(require racket/string racket/system racket/list racket/file racket/port racket/path "compose.rkt" "read.rkt")
+(provide bwrap-args door-script gitfiles!)
 
 (define (oops* fmt . args) (raise-user-error (apply format fmt args)))
 (define (expand p) (simplify-path (path->complete-path (expand-user-path p))))
@@ -23,12 +24,39 @@
     (for ([t landing]) (printf "  ~a ~a\n" (hash-ref t 'name) (dotted (hash-ref t 'version))))
     (displayln (if converged? "convergente: si può chiudere" "aperta: i repo non sono ancora all'atterraggio"))))
 
-;; Gli argomenti di bwrap per il luogo di dir: ciò che si vede, e come.
+;; I montaggi di dir, ciascuno con i suoi nomi. Dentro il luogo un repo sta al percorso di sempre,
+;; quello scritto in (uses …): ~/personal/bottega è il worktree della issue, e fuori resta il
+;; checkout di sempre. Lo stesso nome, un altro oggetto, secondo il namespace (§6).
+;; Il nome però faceva due lavori: la cartella del repo e la strada per il suo .git, che il file .git
+;; del worktree indica come ~/personal/bottega/.git/worktrees/<wt>. Dentro, i due lavori si separano:
+;;   git-home  /n/<issue>/git/<nome>: il .git comune, lo stesso di fuori, con l'accesso del montaggio
+;;   gitfile   .ponteggio/git/<nome>: «gitdir: <git-home>/worktrees/<wt>», montato sopra il file .git
+;;             del worktree, al percorso di sempre e in mnt/. Il file vero non cambia: fuori il
+;;             worktree resta quello che è, e git ne ritrova i metadati.
+(struct mount (name access mnt home common git-home wt gitfile))
+
+(define (mounts dir)
+  (define here (read-place (build-path dir "ponteggio.rkt")))
+  (for/list ([i (hash-ref here 'inputs)])
+    (define name (hash-ref i 'name))
+    (define m (path->string (build-path dir "mnt" name)))
+    (define (ask what . args) (apply git m #:or-fail (format "~a: ~a" name what) args))
+    (mount name (hash-ref i 'access) m
+           (path->string (expand (hash-ref i 'path)))
+           (ask "il .git del montaggio" "rev-parse" "--path-format=absolute" "--git-common-dir")
+           (format "/n/~a/git/~a" (issue-name dir) name)
+           ;; il nome sotto .git/worktrees/ lo sceglie git, e in caso di collisione non è il nome
+           (path->string (file-name-from-path (ask "il worktree del montaggio" "rev-parse" "--absolute-git-dir")))
+           (path->string (build-path dir ".ponteggio" "git" name)))))
+
+(define (gitdir-line m) (format "gitdir: ~a/worktrees/~a\n" (mount-git-home m) (mount-wt m)))
+
+;; Gli argomenti di bwrap per il luogo di dir: ciò che si vede, e come. Da dove si parte lo decide
+;; la porta (door-script), secondo la directory in cui la si apre.
 (define (bwrap-args dir)
   (define d (path->string dir))
   (define home (getenv "HOME"))
   (define (in-home p) (string-append home "/" p))
-  (define here (read-place (build-path dir "ponteggio.rkt")))
   (append
    '("--ro-bind" "/nix" "/nix" "--ro-bind" "/etc" "/etc"
      "--ro-bind-try" "/run/current-system" "/run/current-system"
@@ -38,14 +66,15 @@
    (append* (for/list ([p '(".claude" ".claude.json")]) (list "--bind-try" (in-home p) (in-home p))))
    (list "--bind" d d)
    ;; un worktree scrive nel .git del repo: lo si vede con lo stesso accesso del montaggio
-   (append* (for/list ([i (hash-ref here 'inputs)])
-              (define m (path->string (build-path dir "mnt" (hash-ref i 'name))))
-              (define common (git m "rev-parse" "--path-format=absolute" "--git-common-dir"
-                                  #:or-fail (format "~a: il .git del montaggio" (hash-ref i 'name))))
-              (if (equal? (hash-ref i 'access) "read-only")
-                  (list "--ro-bind" common common "--ro-bind" m m)
-                  (list "--bind" common common))))
-   (list "--chdir" d "--clearenv"
+   (append* (for/list ([m (mounts dir)])
+              (define b (if (equal? (mount-access m) "read-only") "--ro-bind" "--bind"))
+              (append
+               (list b (mount-common m) (mount-git-home m)
+                     b (mount-mnt m) (mount-home m))
+               (if (equal? b "--ro-bind") (list "--ro-bind" (mount-mnt m) (mount-mnt m)) '())
+               (list "--ro-bind" (mount-gitfile m) (string-append (mount-home m) "/.git")
+                     "--ro-bind" (mount-gitfile m) (string-append (mount-mnt m) "/.git")))))
+   (list "--clearenv"
          "--setenv" "HOME" home
          "--setenv" "USER" (or (getenv "USER") "")
          "--setenv" "TERM" (or (getenv "TERM") "xterm-256color")
@@ -54,7 +83,29 @@
 
 (define (sh-quote s) (string-append "'" (string-replace s "'" "'\\''") "'"))
 
-;; .ponteggio/env: la devShell; .ponteggio/shell: la porta, un comando che apre una shell nel luogo.
+;; La porta: uno script che apre una shell nel luogo, partendo da dove lo si apre se è nel luogo.
+;; Un percorso di sempre resta com'è (dentro è il montaggio), mnt/<nome> diventa il percorso di
+;; sempre, il resto della issue resta com'è; fuori dal luogo si parte dalla radice. Così una finestra
+;; o uno split di tmux con #{pane_current_path} riparte dove si era: tmux vede da fuori la directory
+;; di una shell nel luogo, e la vede col nome di sempre.
+(define (door-script dir bwrap env)
+  (define d (path->string dir))
+  (define ms (mounts dir))
+  (string-append
+   "#!/bin/sh\n# La porta della issue, scritta da ponteggio enter: una shell nel luogo.\n"
+   (format "here=~a\n" (sh-quote d))
+   "case \"$PWD/\" in\n"
+   (string-append*
+    (for/list ([m ms])
+      (format "  ~a/*) here=~a${PWD#~a} ;;\n" (sh-quote (mount-mnt m)) (sh-quote (mount-home m)) (sh-quote (mount-mnt m)))))
+   (string-append* (for/list ([m ms]) (format "  ~a/*) here=$PWD ;;\n" (sh-quote (mount-home m)))))
+   (format "  ~a/*) here=$PWD ;;\nesac\n" (sh-quote d))
+   (format "exec ~a \\\n  ~a \\\n  --chdir \"$here\" \\\n  bash --rcfile ~a -i\n"
+           (sh-quote bwrap)
+           (string-join (map sh-quote (bwrap-args dir)) " ")
+           (sh-quote env))))
+
+;; .ponteggio/env: la devShell; .ponteggio/git/<nome>: i file .git del luogo; .ponteggio/shell: la porta.
 (define (door! dir)
   (define gen (build-path dir ".ponteggio"))
   (define env (build-path gen "env"))
@@ -66,16 +117,18 @@
       (write-string dev out)
       (fprintf out "\nexport TMPDIR=/tmp TMP=/tmp TEMP=/tmp TEMPDIR=/tmp\nPS1=~a\n"
                (sh-quote (format "[~a] \\w \\$ " (issue-name dir))))))
+  (gitfiles! dir)
   (define bwrap (or (find-executable-path "bwrap") (oops* "bwrap non è nel PATH")))
   (define shell (build-path gen "shell"))
   (call-with-output-file shell #:exists 'truncate
-    (λ (out)
-      (fprintf out "#!/bin/sh\n# La porta della issue, scritta da ponteggio enter: una shell nel luogo.\nexec ~a \\\n  ~a \\\n  bash --rcfile ~a -i\n"
-               (sh-quote (path->string bwrap))
-               (string-join (map sh-quote (bwrap-args dir)) " ")
-               (sh-quote (path->string env)))))
+    (λ (out) (write-string (door-script dir (path->string bwrap) (path->string env)) out)))
   (file-or-directory-permissions shell #o755)
   (path->string shell))
+
+(define (gitfiles! dir)
+  (for ([m (mounts dir)])
+    (make-parent-directory* (mount-gitfile m))
+    (call-with-output-file (mount-gitfile m) #:exists 'truncate (λ (out) (write-string (gitdir-line m) out)))))
 
 (define (enter dir bottega)
   (compose! dir bottega)
@@ -86,10 +139,14 @@
   (cond
     [(not tmux) (exit (if (system* shell) 0 1))]
     [else
-     ;; rientrare riattacca la stessa sessione; ogni finestra nuova apre la stessa porta
+     ;; rientrare riattacca la stessa sessione; ogni finestra nuova apre la stessa porta. Una finestra
+     ;; alla radice (Claude Code vede tutta la issue) e una per repo, al suo percorso di sempre: tmux ci
+     ;; entra da fuori, dov'è il checkout di sempre, e la porta lo apre nel luogo.
      (unless (parameterize ([current-error-port (open-output-nowhere)]) (system* tmux "has-session" "-t" (string-append "=" name)))
-       (system* tmux "new-session" "-d" "-s" name "-c" (path->string dir) shell)
-       (system* tmux "set-option" "-t" name "default-command" shell))
+       (system* tmux "new-session" "-d" "-s" name "-n" "luogo" "-c" (path->string dir) shell)
+       (system* tmux "set-option" "-t" name "default-command" shell)
+       (for ([m (mounts dir)])
+         (system* tmux "new-window" "-d" "-t" (string-append "=" name ":") "-n" (mount-name m) "-c" (mount-home m) shell)))
      (exit (if (system* tmux (if (getenv "TMUX") "switch-client" "attach-session") "-t" (string-append "=" name)) 0 1))]))
 
 (module+ main

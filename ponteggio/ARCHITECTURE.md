@@ -185,9 +185,12 @@ Il tipo d'accesso decide il vincolo: chi si può scrivere può salire, chi si le
 Lavorare su una issue è entrare in una directory, come oggi si entra in quella di un repo. La
 differenza non si vede dal comando: si vede da che cosa c'è dentro.
 
-- **Entrare** è trovarsi nel luogo: la radice della issue, con i repo sotto `mnt/` e l'ambiente
-  d'atterraggio. Non c'è un secondo modo di entrare né un modo di stare in una parte sola della
-  issue. Se si lavora con tmux, la issue è una sessione, come oggi lo è un repo.
+- **Entrare** è trovarsi nel luogo: i repo ai loro percorsi di sempre e l'ambiente
+  d'atterraggio. Non c'è un secondo modo di entrare né un modo di *vedere* una parte sola della
+  issue; dove si sta è un'altra cosa. Come in Plan 9 il namespace è della sessione e ogni finestra
+  ha la sua directory: il luogo dice che cosa esiste, la directory dove si è. Se si lavora con tmux,
+  la issue è una sessione, come oggi lo è un repo, con una finestra alla radice (Claude Code, che
+  vede tutta la issue) e una per repo.
 - **Dentro** non c'è niente che non venga da `term`: gli strumenti sono quelli d'atterraggio, i
   repo quelli montati, e fuori, per chi è dentro, non esiste niente. Una persona e Claude Code
   entrano allo stesso modo e trovano lo stesso mondo: l'isolamento non è una regola che l'agente
@@ -198,6 +201,33 @@ differenza non si vede dal comando: si vede da che cosa c'è dentro.
 
 Rientrare in una issue aperta ritrova lo stesso luogo, non ne monta un altro: il luogo è `term`
 più `lock`, e finché non cambiano è lo stesso.
+
+### Il luogo non sposta i nomi, li ridefinisce
+
+Dentro la issue un repo sta dove sta sempre: `(uses (bottega "~/personal/bottega" main write))`
+dice anche il nome, e dentro `~/personal/bottega` è il worktree della issue. Fuori lo stesso nome
+resta il checkout di sempre. È il `bind` di Plan 9: un nome, un oggetto diverso secondo il
+namespace. Così ciò che si lega a un percorso continua a funzionare senza saperlo: la memoria di
+chi lavora, la storia di vim e i suoi undo, le root degli LSP, i progetti di Claude Code.
+
+Il montaggio resta un worktree, quindi il `.git` resta uno: un commit nella issue si vede subito
+dal repo, senza push. Il nome però faceva due lavori: la cartella del repo e la strada per il suo
+`.git`, perché il file `.git` di un worktree dice `gitdir: ~/personal/bottega/.git/worktrees/<wt>`.
+Montato il worktree sul nome di sempre, quella strada passerebbe dentro il worktree stesso. Dentro
+il luogo i due lavori si separano:
+
+- il `.git` comune si monta in `/n/<issue>/git/<repo>`, con l'accesso del montaggio;
+- sopra il file `.git` del worktree, al nome di sempre e in `mnt/<repo>`, si monta un file
+  generato (`.ponteggio/git/<repo>`) che porta lì. Il file vero non cambia: fuori il worktree resta
+  quello che è.
+
+La porta parte da dove la si apre: un nome di sempre resta com'è, `mnt/<repo>` diventa il nome di
+sempre, fuori dal luogo si parte dalla radice. tmux vede da fuori la directory di una shell nel
+luogo, e la vede col nome di sempre: uno split con `#{pane_current_path}` riparte dove si era.
+
+Resta da sapere: dentro, `git worktree list` mostra ancora `mnt/<repo>` (è il percorso che il `.git`
+comune conosce); una directory nata solo nella issue fuori non esiste, e uno split aperto lì
+riparte dalla radice; un editor lanciato fuori dal luogo vede il checkout di sempre, come deve.
 
 ### Un repo da solo è una issue di un repo
 
@@ -229,7 +259,9 @@ dell'ambiente: non si costruisce un filesystem sopra tutto.
   check/<teorema> ok | fail, all'ultima composizione
   ctl             si scrive: refresh | relock | close
   status          composed | failed | closed
-  mnt/<repo>/     i repo, in lettura o in scrittura secondo la issue
+  mnt/<repo>/     i repo, in lettura o in scrittura secondo la issue; dentro sono anche ai
+                  loro percorsi di sempre (§6)
+  git/<repo>/     dentro: il .git comune del repo, a cui porta il .git del worktree
   landing         le versioni d'atterraggio, una per strumento
   svc/<name>/     status, port, log, ctl (start | stop), come /proc/n/ctl
   secret/<name>   alla factotum: dice solo se il segreto c'è, il valore non si legge mai
@@ -284,6 +316,7 @@ ambienti descrivono dove.
 3. il lock e il namespace: il ref degli ingressi diventa vero (lock, worktree in `mnt/`); l'ambiente
    vede solo i montaggi (bwrap); `term`, `landing`, `check/`, `status`. Fatto, con un `enter` minimo
    (una sessione tmux col nome della issue, ogni finestra nel luogo);
-4. `ponteggio enter`: la sessione sull'ambiente;
+4. `ponteggio enter`: la sessione sull'ambiente. Fatto in parte: i repo ai percorsi di sempre, la
+   porta che parte da dove la si apre, una finestra per repo (§6);
 5. la chiusura: `Converged` e `ctl close`, che rifiuta finché i repo non combaciano;
 6. il server 9P per i file vivi.
