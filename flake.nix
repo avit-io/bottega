@@ -1,7 +1,7 @@
 {
   description = "Bottega: a Racket core with three dialects, disegno, prospettiva and affresco";
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
 
   outputs = { self, nixpkgs, ... }:
     let
@@ -102,7 +102,7 @@
         tests = pkgs.runCommand "bottega-tests" { } ''
           export HOME=$TMPDIR
           cp -r ${self} src && chmod -R u+w src && cd src
-          PLTCOLLECTS="$PWD:" ${pkgs.racket}/bin/raco test tests/ disegno/graphql.rkt bottega/core/primitives.rkt
+          PLTCOLLECTS="$PWD:" ${pkgs.racket}/bin/raco test tests/ disegno/graphql.rkt bottega/core/primitives.rkt affresco/ocra.rkt
           touch $out
         '';
       };
