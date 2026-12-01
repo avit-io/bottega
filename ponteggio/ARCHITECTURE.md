@@ -70,21 +70,65 @@ non è ⊥), un lavoro (portare i repo all'atterraggio), una postcondizione (con
 confrontare le versioni serve un ordine: una versione è una sequenza di naturali (`1.24` è
 `(1 24)`), non un testo.
 
-## 3. Chi dichiara che cosa
+## 3. Il luogo
 
-| dove | che cosa | forma |
+Un repo e una issue non sono due cose diverse: sono due **luoghi**. Un luogo ha dei vincoli
+propri, e può avere degli **ingressi**, altri luoghi da cui prende vincoli.
+
+- **un repo è un luogo senza ingressi.** Ha solo i suoi vincoli: gli strumenti, i servizi, i
+  segreti per nome;
+- **una issue è un luogo con ingressi.** Gli ingressi sono i repo, ciascuno a un ref, in lettura
+  o in scrittura; i vincoli propri, se ci sono, si aggiungono ai loro.
+
+Il punto che lo rende vero, e non solo comodo: un vincolo ha lo stesso significato ovunque sia
+scritto. `go 1.24` nel repo e `go 1.27` nella issue dicono entrambi «almeno» (§2); è l'ingresso in
+sola lettura a renderlo «esattamente», non il posto in cui è scritto. Quindi non c'è una
+grammatica per le dichiarazioni e una per le richieste: c'è un luogo, che si scrive in un modo
+solo, in un file solo, `ponteggio.rkt`.
+
+```racket
+; ~/personal/bottega/ponteggio.rkt: un luogo senza ingressi
+#lang ponteggio
+(tools (racket "9.1") (dagger "1.0.0"))
+```
+
+```racket
+; ~/issues/ocra-sito/ponteggio.rkt: un luogo con ingressi
+#lang ponteggio
+(uses (bottega "~/personal/bottega" main write)
+      (sito "~/personal/avit-io.github.io" main write))
+(tools (go "1.27"))                                  ; facoltativo: «almeno», come in un repo
+```
+
+È la forma di un flake: degli `inputs` e un valore, che stia in un progetto o in una directory
+temporanea. Resta una differenza di vita, non di natura: il `ponteggio.rkt` di un repo vive e si
+versiona con il repo, quello di una issue vive con la sua directory e se ne va quando la issue
+si chiude. Cambiare i vincoli di un repo è lavoro della issue, e finisce nel commit del repo.
+
+Gli ingressi li ha solo una issue: un repo che usa un altro repo è escluso, e il dialetto lo
+rifiuta. Il concetto è uno, l'uso resta semplice; se un giorno servisse, la forma c'è già.
+
+| che cosa | dove | forma |
 |---|---|---|
-| repo | che cosa serve al repo (strumenti, servizi, segreti per nome) | `#lang prospettiva`, un valore `Environment` |
-| issue | repo, ref, lettura o scrittura, i propri vincoli («almeno go 1.27») | `#lang prospettiva`, un valore `Issue` |
-| lock | i commit fissati dei ref | file generato, come `flake.lock` |
-| composizione | `Issue → Namespace`: l'unificazione, l'atterraggio, i teoremi | funzione in prospettiva |
-| proiezione | una `devShell` per la issue, con l'atterraggio, più il namespace | Nix e un namespace Linux (es. bubblewrap) |
+| un luogo | `ponteggio.rkt`, nel repo o nella directory della issue | `#lang ponteggio`: `uses`, `tools`, `services`, `secrets` |
+| il lock | accanto al `ponteggio.rkt` della issue | file generato, i commit fissati degli ingressi |
+| il termine | `term.rkt`, accanto | generato: i vincoli degli ingressi al lock, unificati, con i teoremi |
+| la proiezione | `flake.nix`, accanto | generata: la devShell dell'atterraggio, poi il namespace |
 
-I passi sono quattro: fissare i ref nel lock, leggere le dichiarazioni dei repo a quei commit,
-comporre e provare, proiettare. Se una dichiarazione cambia, cambia il commit nel lock e quindi
-l'ambiente: la riproducibilità viene dal lock, non dalla buona volontà.
+Comporre un luogo è sempre la stessa operazione: fissare gli ingressi nel lock, leggerne i
+vincoli a quei commit, unificarli con i vincoli propri, provare, proiettare. Per un repo gli
+ingressi sono zero, e l'atterraggio è ciò che dichiara: la devShell di un repo da solo (§6) non è
+un caso a parte. Se un vincolo cambia, cambia il commit nel lock e quindi l'ambiente: la
+riproducibilità viene dal lock, non dalla buona volontà.
 
-### Come si apre oggi (passo 2b)
+Nel modello, `Environment` e `Issue` diventano un tipo solo, `Place`; `Lands` e `Converged`
+parlano degli ingressi, e senza ingressi sono veri senza lavoro.
+
+### Come si apre oggi (passo 2b, prima del dialetto)
+
+La forma qui sopra è quella d'arrivo, con `#lang ponteggio`. Oggi i due ruoli sono ancora
+separati nel codice: il repo ha un `ponteggio.rkt` in `#lang prospettiva` con un valore
+`needs`, e la issue ha una richiesta a parte.
 
 Una issue è una directory con la sua richiesta, `issue.rkt`, scritta a mano:
 
@@ -241,7 +285,12 @@ ambienti descrivono dove.
       la devShell (§6); provato su bottega stesso;
    b. una issue vera con due repo, le dichiarazioni lette dai repo, proiettata in una `devShell`
       con l'atterraggio (§3, «Come si apre oggi»); provato con bottega e il sito;
-3. il lock e il namespace: l'ambiente vede solo i montaggi; `term` e i file generati del §7;
+   c. il luogo (§3): `Version` come letterale (`"1.24"`, come `Port` e `Ip`); `Place` al posto
+      di `Environment` e `Issue`; `#lang ponteggio` con `uses`, `tools`, `services`, `secrets`,
+      le prove implicite, errori che nominano ciò che non va; la proiezione scelta nel luogo,
+      non fissa in `compose`;
+3. il lock e il namespace: il ref degli ingressi diventa vero; l'ambiente vede solo i montaggi;
+   `term` e i file generati del §7;
 4. `ponteggio enter`: la sessione sull'ambiente;
 5. la chiusura: `Converged` e `ctl close`, che rifiuta finché i repo non combaciano;
 6. il server 9P per i file vivi.
