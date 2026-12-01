@@ -75,24 +75,27 @@
           ${bottega}/bin/racket ${src}/${model} render $out
         '';
 
-      # What reads a repo's ponteggio.rkt: only the core, prospettiva and ponteggio's library, so
-      # that a change elsewhere in bottega does not make every devShell evaluate it again.
+      # What reads a repo's ponteggio.rkt, and composes an issue: only the core, prospettiva and
+      # ponteggio, so that a change elsewhere in bottega does not make every devShell evaluate it again.
       projector = pkgs.stdenvNoCC.mkDerivation {
-        pname = "ponteggio-project";
+        pname = "ponteggio";
         version = "0.1";
         src = pkgs.lib.fileset.toSource {
           root = ./.;
-          fileset = pkgs.lib.fileset.unions [ ./info.rkt ./bottega ./prospettiva ./ponteggio/lib.rkt ./ponteggio/project.rkt ];
+          fileset = pkgs.lib.fileset.unions [ ./info.rkt ./bottega ./prospettiva ./ponteggio/lib.rkt ./ponteggio/project.rkt ./ponteggio/compose.rkt ];
         };
         nativeBuildInputs = [ pkgs.racket pkgs.makeWrapper ];
+        meta.mainProgram = "ponteggio-compose";
         buildPhase = ''
           export HOME=$TMPDIR PLTCOLLECTS="$PWD:"
-          raco make ponteggio/project.rkt
+          raco make ponteggio/project.rkt ponteggio/compose.rkt
         '';
         installPhase = ''
           mkdir -p $out/share && cp -r . $out/share/bottega
           makeWrapper ${pkgs.racket}/bin/racket $out/bin/ponteggio-project \
             --set PLTCOLLECTS "$out/share/bottega:" --add-flags "$out/share/bottega/ponteggio/project.rkt"
+          makeWrapper ${pkgs.racket}/bin/racket $out/bin/ponteggio-compose \
+            --set PLTCOLLECTS "$out/share/bottega:" --add-flags "$out/share/bottega/ponteggio/compose.rkt"
         '';
       };
 
@@ -111,9 +114,12 @@
           needs = builtins.fromJSON (builtins.readFile json);
           dotted = v: builtins.concatStringsSep "." (map toString v);
           release = v: builtins.head (builtins.split "-" v);
+          # A package without a version (a wrapper) passes only a declaration without one: (list).
           package = t:
             let p = (pkgs // tools).${t.name} or (throw "ponteggio: ${t.name} is neither in nixpkgs nor in tools");
-            in if pkgs.lib.versionAtLeast (release p.version) (dotted t.version) then p
+            in if t.version == [ ] then p
+               else if !(p ? version) then throw "ponteggio: ${t.name} ${dotted t.version} declared, but the package has no version"
+               else if pkgs.lib.versionAtLeast (release p.version) (dotted t.version) then p
                else throw "ponteggio: ${t.name} ${dotted t.version} declared, ${p.version} available";
         in pkgs.mkShell { packages = map package needs.tools; inherit shellHook; };
 
@@ -130,6 +136,7 @@
     in {
       packages.${system} = {
         inherit dagger bottega;
+        ponteggio = projector;                         # nix run .#ponteggio -- DIR: compose an issue
         default = bottega;
         example = prospettiva { src = ./cookbook/prospettiva; model = "service.rkt"; name = "service"; };
         counter = affresco { src = ./cookbook/affresco; program = "counter.rkt"; name = "counter"; };
@@ -160,17 +167,27 @@
         description = "An affresco program: Elm's architecture, total, on the server; its proofs are its tests";
       };
 
-      # The tools are those ponteggio.rkt declares: bottega is a repo like the others.
-      # PLTCOLLECTS: the repository is the bottega collection, without raco pkg install.
-      devShells.${system}.default = ponteggio {
-        file = ./ponteggio.rkt;
-        tools = { inherit dagger; };
-        shellHook = ''
-          export PLTCOLLECTS="$PWD:"
-          export DAGGER_NO_NAG=1
-          name=$(${engine})
-          if [ -n "$name" ]; then export DAGGER_ENGINE=container://$name; fi
-        '';
+      devShells.${system} = {
+        # The tools are those ponteggio.rkt declares: bottega is a repo like the others.
+        # PLTCOLLECTS: the repository is the bottega collection, without raco pkg install.
+        default = ponteggio {
+          file = ./ponteggio.rkt;
+          tools = { inherit dagger; };
+          shellHook = ''
+            export PLTCOLLECTS="$PWD:"
+            export DAGGER_NO_NAG=1
+            name=$(${engine})
+            if [ -n "$name" ]; then export DAGGER_ENGINE=container://$name; fi
+          '';
+        };
+
+        # bare: racket without ponteggio, for when ponteggio/lib.rkt itself is broken and the
+        # default shell, which needs it to read ponteggio.rkt, cannot start.
+        #   nix develop .#bare
+        bare = pkgs.mkShell {
+          packages = [ pkgs.racket dagger ];
+          shellHook = ''export PLTCOLLECTS="$PWD:"'';
+        };
       };
     };
 }

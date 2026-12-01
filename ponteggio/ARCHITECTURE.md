@@ -1,6 +1,6 @@
 # ponteggio: ambienti guidati dalle issue
 
-Stato: **passo 1 fatto** (`issue.rkt`, `tests/ponteggio.rkt`), il resto è idea. Viene prima dei flussi (`flussi/ARCHITECTURE.md`), che restano
+Stato: **passi 1 e 2 fatti** (`lib.rkt`, `compose.rkt`, `tests/ponteggio.rkt`), il resto è idea. Viene prima dei flussi (`flussi/ARCHITECTURE.md`), che restano
 fermi: questo documento ne è la parte `world/`, e serve anche senza agenti.
 
 Il nome: il ponteggio si monta intorno alla parete per lavorarci, senza toccarla, e si smonta a
@@ -83,6 +83,32 @@ confrontare le versioni serve un ordine: una versione è una sequenza di natural
 I passi sono quattro: fissare i ref nel lock, leggere le dichiarazioni dei repo a quei commit,
 comporre e provare, proiettare. Se una dichiarazione cambia, cambia il commit nel lock e quindi
 l'ambiente: la riproducibilità viene dal lock, non dalla buona volontà.
+
+### Come si apre oggi (passo 2b)
+
+Una issue è una directory con la sua richiesta, `issue.rkt`, scritta a mano:
+
+```racket
+(define wants
+  (request (list (checkout "bottega" "~/personal/bottega" "main" read-write)
+                 (checkout "sito" "~/personal/avit-io.github.io" "main" read-write))
+           (list)))                                     ; i vincoli della issue
+```
+
+`nix run github:avit-io/bottega#ponteggio -- DIR` legge il `ponteggio.rkt` di ogni repo e scrive
+due file, da non modificare a mano:
+
+- `term.rkt`: il termine della issue. Le dichiarazioni dei repo, la composizione, i teoremi
+  d'ingresso provati con `auto`, `converged` e `needs`: **il luogo presentato come un repo**, con
+  l'atterraggio come strumenti. Se un teorema non vale, la issue non si compone e il messaggio
+  dice quale;
+- `flake.nix`: `bottega.lib.ponteggio { file = ./term.rkt; }`, la stessa funzione di un repo da
+  solo. Dentro la directory, `nix develop` dà l'ambiente della issue.
+
+Uno strumento è un attributo di nixpkgs, o un pacchetto che il flake di un repo esporta (dagger
+da bottega, agda da piforge attraverso il sito). Un pacchetto senza versione, come un wrapper, si
+dichiara senza: `(tool "agda" (list))`, «qualunque». Il lock (passo 3) sostituirà i path con i
+commit.
 
 ## 4. Abbozzo
 
@@ -214,7 +240,7 @@ ambienti descrivono dove.
 2. a. un repo è una issue di un repo: `ponteggio.rkt` nel repo, `bottega.lib.ponteggio` ne fa
       la devShell (§6); provato su bottega stesso;
    b. una issue vera con due repo, le dichiarazioni lette dai repo, proiettata in una `devShell`
-      con l'atterraggio;
+      con l'atterraggio (§3, «Come si apre oggi»); provato con bottega e il sito;
 3. il lock e il namespace: l'ambiente vede solo i montaggi; `term` e i file generati del §7;
 4. `ponteggio enter`: la sessione sull'ambiente;
 5. la chiusura: `Converged` e `ctl close`, che rifiuta finché i repo non combaciano;

@@ -143,3 +143,45 @@
 (claim Converged (→ Namespace Type))
 (define (Converged n)
   (All (λ (m) (or (read-only? m) (at-landing? (declarations n) m))) (Namespace.mounts n)))
+
+(claim converged? (→ Namespace Bool))                 ; lo stesso, come valore: aperta o chiusa
+(define (converged? n)
+  (all (λ (m) (or (read-only? m) (at-landing? (declarations n) m))) (Namespace.mounts n)))
+
+; --- il luogo, come un repo ---
+
+; L'atterraggio: per ogni strumento, la dichiarazione che domina le altre. Se più dichiarazioni
+; lo dominano (la stessa versione) resta l'ultima.
+(claim landing-of (→ (List Tool) (List Tool) (List Tool)))
+(define (landing-of ds ts)
+  (match ts
+    (nil (list))
+    ((:: t rest)
+     (if (and (tops? ds t)
+              (not (any? (λ (u) (and (same? (Tool.name u) (Tool.name t)) (tops? ds u))) rest)))
+         (:: t (landing-of ds rest))
+         (landing-of ds rest)))))
+
+(claim land (→ Namespace (List Tool)))
+(define (land n)
+  (let ((ds (declarations n)))
+    (landing-of ds ds)))
+
+(claim secrets-of (→ Namespace (List Secret)))
+(define (secrets-of n)
+  (concat-map (λ (m) (Environment.secrets (Mount.env m))) (Namespace.mounts n)))
+
+; --- la richiesta: ciò che si scrive a mano per aprire una issue ---
+
+; Quali repo, da dove, a quale ref, come; e i vincoli della issue. ponteggio/compose.rkt legge
+; il ponteggio.rkt di ogni repo e ne fa il termine della issue, term.rkt.
+; ponytail: path è una directory locale; il lock e i worktree (passo 3) la sostituiscono.
+(record Checkout
+  (name String)
+  (path String)
+  (ref String)
+  (access Access))
+
+(record Request
+  (repos (List Checkout))
+  (targets (List Tool)))
