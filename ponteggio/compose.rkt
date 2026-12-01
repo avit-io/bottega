@@ -9,7 +9,7 @@
 ;; term.rkt e flake.nix si rigenerano a ogni composizione: non si modificano a mano.
 ;; Esce con 1 se la issue non si compone: il messaggio dice quale teorema non vale.
 
-(require racket/list racket/string racket/pretty racket/file json
+(require racket/list racket/string racket/pretty racket/file racket/port racket/system json
          prospettiva/render bottega/core/state)
 (provide compose-issue)
 
@@ -28,8 +28,32 @@
 
 (define (expand p) (path->complete-path (expand-user-path p)))
 
+;; --- gli errori del mondo: detti per nome, non come tracce di Racket ---
+
+(define (oops fmt . args) (raise-user-error (apply format fmt args)))
+
+(define (branch dir)                                  ; il branch del checkout, se git lo sa
+  (define git (find-executable-path "git"))
+  (define out (and git (with-output-to-string
+                         (λ () (parameterize ([current-error-port (open-output-nowhere)])
+                                 (system* git "-C" dir "rev-parse" "--abbrev-ref" "HEAD"))))))
+  (define b (and out (string-trim out)))
+  (and b (non-empty-string? b) (not (equal? b "HEAD")) b))         ; HEAD: nessun commit, o staccato
+
+(define (declaration r)                               ; il ponteggio.rkt di un repo della richiesta
+  (define dir (expand (field r 'path)))
+  (define file (build-path dir "ponteggio.rkt"))
+  (cond [(not (directory-exists? dir))
+         (oops "~a: ~a non esiste" (field r 'name) (field r 'path))]
+        [(not (file-exists? file))
+         (oops "~a: ~a non ha ponteggio.rkt~a" (field r 'name) (field r 'path)
+               (let ([b (branch dir)]) (if b (format " (il checkout è sul branch ~a, la richiesta chiede ~a)" b (field r 'ref)) "")))]
+        [else file]))
+
 ;; → (values landing converged?): term.rkt e flake.nix sono scritti in dir.
 (define (compose-issue dir [bottega "github:avit-io/bottega"])
+  (unless (file-exists? (build-path dir "issue.rkt"))
+    (oops "~a non ha issue.rkt: la richiesta che apre la issue" dir))
   (define wants (data (build-path dir "issue.rkt") 'wants))
   (define repos (field wants 'repos))
   (define names (for/list ([i (in-naturals 1)] [_ repos]) (string->symbol (format "env-~a" i))))
@@ -37,7 +61,7 @@
     (append
      (for*/list ([(r env) (in-parallel repos names)]
                  [f (list `(claim ,env Environment)
-                          `(define ,env ,(environment-form (data (build-path (expand (field r 'path)) "ponteggio.rkt") 'needs))))])
+                          `(define ,env ,(environment-form (data (declaration r) 'needs))))])
        f)
      `((claim the-issue Issue)
        (define the-issue
@@ -92,7 +116,8 @@
 (module+ main
   (define args (current-command-line-arguments))
   (define dir (expand (vector-ref args 0)))
-  (with-handlers ([exn:fail:bottega? (λ (e) (eprintf "non si compone: ~a\n" (exn-message e)) (exit 1))])
+  (with-handlers ([(λ (e) (or (exn:fail:bottega? e) (exn:fail:user? e)))
+                   (λ (e) (eprintf "non si compone: ~a\n" (exn-message e)) (exit 1))])
     (define-values (landing converged?) (if (> (vector-length args) 1) (compose-issue dir (vector-ref args 1)) (compose-issue dir)))
     (printf "composta: ~a\n" (path->string (build-path dir "term.rkt")))
     (for ([t landing])

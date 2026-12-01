@@ -68,3 +68,14 @@
                    (build-path dir "issue.rkt") #:exists 'truncate)
   (check-exn #rx"lands" (λ () (compose-issue dir)))
   (delete-directory/files dir))
+
+;; gli errori del mondo hanno un nome: un repo senza ponteggio.rkt, una directory che non c'è
+(let ([dir (make-temporary-directory)])
+  (make-directory* (build-path dir "vuoto"))
+  (display-to-file (format "#lang prospettiva\n(require ponteggio/lib)\n(claim wants Request)\n(define wants (request (list (checkout \"vuoto\" ~s \"main\" read-write) (checkout \"altrove\" \"/non/esiste\" \"main\" read-only)) (list)))\n"
+                           (path->string (build-path dir "vuoto")))
+                   (build-path dir "issue.rkt"))
+  (check-exn #rx"vuoto: .* non ha ponteggio.rkt" (λ () (compose-issue dir)))
+  (make-directory* (build-path dir "nessuno"))
+  (check-exn #rx"non ha issue.rkt" (λ () (compose-issue (build-path dir "nessuno"))))
+  (delete-directory/files dir))
