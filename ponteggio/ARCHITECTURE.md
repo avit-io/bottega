@@ -281,8 +281,9 @@ ambienti descrivono dove.
       posto di `Environment` e `Issue`; `#lang ponteggio` con `uses`, `tools`, `services`,
       `secrets`, `projection`, le prove implicite, errori che nominano ciò che non va; la
       proiezione scelta nel luogo, non fissa in `compose`. Fatto;
-3. il lock e il namespace: il ref degli ingressi diventa vero; l'ambiente vede solo i montaggi;
-   `term` e i file generati del §7;
+3. il lock e il namespace: il ref degli ingressi diventa vero (lock, worktree in `mnt/`); l'ambiente
+   vede solo i montaggi (bwrap); `term`, `landing`, `check/`, `status`. Fatto, con un `enter` minimo
+   (una sessione tmux col nome della issue, ogni finestra nel luogo);
 4. `ponteggio enter`: la sessione sull'ambiente;
 5. la chiusura: `Converged` e `ctl close`, che rifiuta finché i repo non combaciano;
 6. il server 9P per i file vivi.

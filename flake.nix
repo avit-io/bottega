@@ -84,21 +84,21 @@
         src = pkgs.lib.fileset.toSource {
           root = ./.;
           fileset = pkgs.lib.fileset.unions [ ./info.rkt ./bottega ./prospettiva
-            ./ponteggio/lib.rkt ./ponteggio/project.rkt ./ponteggio/compose.rkt ./ponteggio/read.rkt
+            ./ponteggio/lib.rkt ./ponteggio/project.rkt ./ponteggio/compose.rkt ./ponteggio/main.rkt ./ponteggio/read.rkt
             ./ponteggio/dialect.rkt ./ponteggio/surface.rkt ./ponteggio/language.rkt ./ponteggio/lang ];
         };
         nativeBuildInputs = [ pkgs.racket pkgs.makeWrapper ];
-        meta.mainProgram = "ponteggio-compose";
+        meta.mainProgram = "ponteggio";
         buildPhase = ''
           export HOME=$TMPDIR PLTCOLLECTS="$PWD:"
-          raco make ponteggio/project.rkt ponteggio/compose.rkt ponteggio/language.rkt ponteggio/lang/reader.rkt
+          raco make ponteggio/project.rkt ponteggio/main.rkt ponteggio/language.rkt ponteggio/lang/reader.rkt
         '';
         installPhase = ''
           mkdir -p $out/share && cp -r . $out/share/bottega
           makeWrapper ${pkgs.racket}/bin/racket $out/bin/ponteggio-project \
             --set PLTCOLLECTS "$out/share/bottega:" --add-flags "$out/share/bottega/ponteggio/project.rkt"
-          makeWrapper ${pkgs.racket}/bin/racket $out/bin/ponteggio-compose \
-            --set PLTCOLLECTS "$out/share/bottega:" --add-flags "$out/share/bottega/ponteggio/compose.rkt"
+          makeWrapper ${pkgs.racket}/bin/racket $out/bin/ponteggio --suffix PATH : ${pkgs.lib.makeBinPath [ pkgs.git pkgs.bubblewrap ]} \
+            --set PLTCOLLECTS "$out/share/bottega:" --add-flags "$out/share/bottega/ponteggio/main.rkt"
         '';
       };
 
@@ -138,7 +138,7 @@
     in {
       packages.${system} = {
         inherit dagger bottega;
-        ponteggio = projector;                         # nix run .#ponteggio -- DIR: compose an issue
+        ponteggio = projector;                         # nix run .#ponteggio -- [enter] DIR: compose an issue, enter it
         default = bottega;
         example = prospettiva { src = ./cookbook/prospettiva; model = "service.rkt"; name = "service"; };
         counter = affresco { src = ./cookbook/affresco; program = "counter.rkt"; name = "counter"; };
@@ -151,7 +151,7 @@
         example = self.packages.${system}.example;
         counter = self.packages.${system}.counter;
         devshell = self.devShells.${system}.default;    # bottega's own ponteggio.rkt, projected
-        tests = pkgs.runCommand "bottega-tests" { } ''
+        tests = pkgs.runCommand "bottega-tests" { nativeBuildInputs = [ pkgs.git ]; } ''
           export HOME=$TMPDIR
           cp -r ${self} src && chmod -R u+w src && cd src
           PLTCOLLECTS="$PWD:" ${pkgs.racket}/bin/raco test tests/ disegno/graphql.rkt bottega/core/primitives.rkt affresco/ocra.rkt

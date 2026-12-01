@@ -3,9 +3,9 @@
 ;; superficie di #lang ponteggio, il luogo di bottega come JSON, e la composizione di una issue
 ;; con i suoi messaggi d'errore.
 
-(require rackunit racket/file racket/string racket/list racket/runtime-path
+(require rackunit racket/file racket/string racket/list racket/runtime-path racket/port racket/system
          bottega/check (only-in prospettiva/dialect languages)
-         ponteggio/read ponteggio/compose)
+         ponteggio/read ponteggio/compose ponteggio/main)
 
 (define-runtime-path root "..")
 (define model (build-path root "ponteggio" "issue.rkt"))
@@ -68,47 +68,85 @@
   (says "(uses (x \"~/x\" main writable))" "x is write or read")
   (delete-directory/files dir))
 
-;; --- una issue: due repo con il loro ponteggio.rkt, e la issue che li usa ---
+;; --- una issue: due repo git con il loro ponteggio.rkt, e la issue che li usa ---
+
+(define (sh dir . args)                               ; git in dir, senza config dell'utente
+  (parameterize ([current-output-port (open-output-nowhere)] [current-error-port (open-output-nowhere)])
+    (apply system* (find-executable-path "git") "-C" dir "-c" "user.name=t" "-c" "user.email=t@t" args)))
 
 (let ([dir (make-temporary-directory)])
-  (define (repo name src) (place-file dir name src))
+  (define (repo name src)                             ; un repo con un commit sul branch main
+    (place-file dir name src)
+    (define d (path->string (build-path dir name)))
+    (sh d "init" "-q" "-b" "main") (sh d "add" ".") (sh d "commit" "-qm" "x"))
   (define (issue src) (place-file dir "issue" src))
+  (define (in-issue . p) (apply build-path dir "issue" p))
+  (define (mounted name src)                          ; il lavoro nel montaggio
+    (display-to-file (string-append "#lang ponteggio\n" src) (in-issue "mnt" name "ponteggio.rkt") #:exists 'truncate))
+  (define (compose) (compose-issue (in-issue)))
   (define (names landing) (sort (for/list ([t landing]) (list (hash-ref t 'name) (hash-ref t 'version))) string<? #:key car))
   (define (uses a-access b-access)
     (format "(uses (a ~s main ~a) (b ~s main ~a))\n" (path->string (build-path dir "a")) a-access (path->string (build-path dir "b")) b-access))
   (repo "a" "(tools (go \"1.22\"))\n(services (postgres 5432))\n")
   (repo "b" "(tools (go \"1.24\") (nodejs \"22\"))\n")
   (issue (uses "write" "read"))
-  (define-values (landing converged?) (compose-issue (build-path dir "issue")))
+  (define-values (landing converged?) (compose))
   (check-equal? (names landing) '(("go" "1.24") ("nodejs" "22")))
   (check-false converged?)
-  (define flake (file->string (build-path dir "issue" "flake.nix")))
+  ;; i file del luogo
+  (check-equal? (file->string (in-issue "status")) "composed\n")
+  (check-equal? (file->string (in-issue "check" "lands")) "ok\n")
+  (check-equal? (file->string (in-issue "check" "converged")) "fail\n")
+  (check-equal? (file->string (in-issue "landing")) "go 1.24\nnodejs 22\n")
+  (check-true (string-prefix? (file->string (in-issue "term")) "#lang prospettiva"))
+  ;; il lock fissa i commit, e i montaggi sono worktree: a su un branch col nome della issue, b staccato
+  (define lock (file->string (in-issue "lock")))
+  (check-regexp-match #px"^a [0-9a-f]{40}\nb [0-9a-f]{40}\n$" lock)
+  (check-equal? (git (path->string (in-issue "mnt" "a")) "branch" "--show-current") "issue")
+  (check-equal? (git (path->string (in-issue "mnt" "b")) "branch" "--show-current") "")
+  (repo "b" "(tools (go \"1.30\"))\n")                ; b va avanti fuori: la issue non lo vede
+  (compose)
+  (check-equal? (file->string (in-issue "lock")) lock)
+  (check-equal? (file->string (in-issue "landing")) "go 1.24\nnodejs 22\n")
+  ;; la porta: b si monta in lettura
+  (check-not-false (member (path->string (in-issue "mnt" "b")) (member "--ro-bind" (bwrap-args (in-issue)))))
+  (define flake (file->string (in-issue ".ponteggio" "flake.nix")))
   (check-true (string-contains? flake "projection.lib.ponteggio {"))
   (check-true (string-contains? flake "github:avit-io/bottega"))
-  ;; il lavoro fatto: a passa a 1.24, e la issue si chiude
-  (repo "a" "(tools (go \"1.24\"))\n(services (postgres 5432))\n")
-  (define-values (_ closed?) (compose-issue (build-path dir "issue")))
+  (check-true (string-contains? flake "tools = { };"))   ; nessun repo ha un flake
+  ;; il lavoro fatto nel montaggio: a passa a 1.24, e la issue si chiude
+  (mounted "a" "(tools (go \"1.24\"))\n(services (postgres 5432))\n")
+  (define-values (_ closed?) (compose))
   (check-true closed?)
+  (check-equal? (file->string (in-issue "check" "converged")) "ok\n")
   ;; la proiezione scelta nella issue
   (issue (string-append (uses "write" "read") "(projection \"git+file:///altrove\" \"lib.shell\")\n"))
-  (compose-issue (build-path dir "issue"))
-  (check-true (string-contains? (file->string (build-path dir "issue" "flake.nix")) "projection.lib.shell {"))
+  (compose)
+  (check-true (string-contains? (file->string (in-issue ".ponteggio" "flake.nix")) "projection.lib.shell {"))
   ;; b si legge soltanto: se la issue chiede go 1.27, non si apre, e il messaggio dice perché
   (issue (string-append (uses "write" "read") "(tools (go \"1.27\"))\n"))
-  (check-regexp-match #rx"b si legge soltanto e dichiara go 1.24, ma l'atterraggio è 1.27"
-                      (error-of (λ () (compose-issue (build-path dir "issue")))))
+  (check-regexp-match #rx"b si legge soltanto e dichiara go 1.24, ma l'atterraggio è 1.27" (error-of compose))
+  (check-equal? (file->string (in-issue "status")) "failed\n")
+  (check-equal? (file->string (in-issue "check" "lands")) "fail\n")
   ;; due repo sulla stessa porta
-  (repo "b" "(tools (go \"1.24\"))\n(services (pg 5432))\n")
-  (issue (uses "write" "write"))
-  (check-regexp-match #rx"porta 5432: postgres \\(a\\), pg \\(b\\)" (error-of (λ () (compose-issue (build-path dir "issue")))))
+  (mounted "b" "(tools (go \"1.24\"))\n(services (pg 5432))\n")
+  (issue (uses "write" "read"))
+  (check-regexp-match #rx"porta 5432: postgres \\(a\\), pg \\(b\\)" (error-of compose))
   ;; un repo che usa un altro repo
-  (repo "b" (uses "write" "write"))
-  (check-regexp-match #rx"b: solo una issue ha ingressi" (error-of (λ () (compose-issue (build-path dir "issue")))))
-  ;; un repo senza ponteggio.rkt, una issue senza ingressi, una directory senza issue
-  (delete-file (build-path dir "b" "ponteggio.rkt"))
-  (check-regexp-match #rx"b: .* non ha ponteggio.rkt" (error-of (λ () (compose-issue (build-path dir "issue")))))
+  (mounted "b" (uses "write" "write"))
+  (check-regexp-match #rx"b: solo una issue ha ingressi" (error-of compose))
+  ;; un repo senza ponteggio.rkt non dichiara niente
+  (delete-file (in-issue "mnt" "b" "ponteggio.rkt"))
+  (define-values (only-a __) (compose))
+  (check-equal? (names only-a) '(("go" "1.24")))
+  ;; un ref che non c'è, una directory che non è un repo, una issue senza ingressi, una senza issue
+  (make-directory* (build-path dir "c"))
+  (issue (format "(uses (c ~s main read))\n" (path->string (build-path dir "c"))))
+  (check-regexp-match #rx"c: .* non è un repo git" (error-of compose))
+  (issue (format "(uses (z ~s nope read))\n" (path->string (build-path dir "a"))))
+  (check-regexp-match #rx"z: nope non è un ref" (error-of compose))
   (issue "(tools (go \"1.24\"))\n")
-  (check-regexp-match #rx"non ha ingressi" (error-of (λ () (compose-issue (build-path dir "issue")))))
+  (check-regexp-match #rx"non ha ingressi" (error-of compose))
   (make-directory* (build-path dir "vuota"))
   (check-regexp-match #rx"non ha ponteggio.rkt: la issue" (error-of (λ () (compose-issue (build-path dir "vuota")))))
   (delete-directory/files dir))
