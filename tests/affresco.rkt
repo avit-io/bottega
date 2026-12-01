@@ -118,3 +118,6 @@
   (check-equal? (hash-ref d 'base) "dark"))
 ;; Ghostty: sixteen palette entries
 (check-equal? (length (regexp-match* #px"palette = \\d+=#[0-9a-f]{6}" (ocra-ghostty caddr))) 16)
+;; tmux: six user options per theme; osc: sixteen palette entries, then text, ground and cursor
+(check-equal? (length (regexp-match* #px"set -g @ocra-" (ocra-tmux caddr))) 6)
+(check-equal? (length (regexp-match* #px"\e\\][0-9;]+#[0-9a-f]{6}\a" (ocra-osc cadr))) 19)
