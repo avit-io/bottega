@@ -59,7 +59,7 @@
         '';
         installPhase = ''
           mkdir -p $out/share/bottega
-          cp -r info.rkt bottega prospettiva disegno affresco $out/share/bottega/
+          cp -r info.rkt bottega prospettiva disegno affresco ponteggio $out/share/bottega/
           makeWrapper ${pkgs.racket}/bin/racket $out/bin/racket --set PLTCOLLECTS "$out/share/bottega:"
           makeWrapper ${pkgs.racket}/bin/raco $out/bin/raco --set PLTCOLLECTS "$out/share/bottega:"
         '';
@@ -74,6 +74,48 @@
           export HOME=$TMPDIR
           ${bottega}/bin/racket ${src}/${model} render $out
         '';
+
+      # What reads a repo's ponteggio.rkt: only the core, prospettiva and ponteggio's library, so
+      # that a change elsewhere in bottega does not make every devShell evaluate it again.
+      projector = pkgs.stdenvNoCC.mkDerivation {
+        pname = "ponteggio-project";
+        version = "0.1";
+        src = pkgs.lib.fileset.toSource {
+          root = ./.;
+          fileset = pkgs.lib.fileset.unions [ ./info.rkt ./bottega ./prospettiva ./ponteggio/lib.rkt ./ponteggio/project.rkt ];
+        };
+        nativeBuildInputs = [ pkgs.racket pkgs.makeWrapper ];
+        buildPhase = ''
+          export HOME=$TMPDIR PLTCOLLECTS="$PWD:"
+          raco make ponteggio/project.rkt
+        '';
+        installPhase = ''
+          mkdir -p $out/share && cp -r . $out/share/bottega
+          makeWrapper ${pkgs.racket}/bin/racket $out/bin/ponteggio-project \
+            --set PLTCOLLECTS "$out/share/bottega:" --add-flags "$out/share/bottega/ponteggio/project.rkt"
+        '';
+      };
+
+      # A repo's needs, its ponteggio.rkt, as a devShell: a repo alone is an issue of one repo, and
+      # its landing is what it declares (ponteggio/ARCHITECTURE.md §6). Import from derivation: Nix
+      # runs the declaration to know the packages, once per version of the file.
+      #   devShells.default = bottega.lib.ponteggio { file = ./ponteggio.rkt; };
+      # A tool is a nixpkgs attribute, or one of `tools`, at least at the declared version.
+      # ponytail: a pre-release (1.0.0-beta.28) is compared by its numbers only, like a Version (§5).
+      ponteggio = { file, tools ? { }, shellHook ? "" }:
+        let
+          json = pkgs.runCommand "ponteggio-needs.json" { } ''
+            export HOME=$TMPDIR
+            ${projector}/bin/ponteggio-project ${file} > $out
+          '';
+          needs = builtins.fromJSON (builtins.readFile json);
+          dotted = v: builtins.concatStringsSep "." (map toString v);
+          release = v: builtins.head (builtins.split "-" v);
+          package = t:
+            let p = (pkgs // tools).${t.name} or (throw "ponteggio: ${t.name} is neither in nixpkgs nor in tools");
+            in if pkgs.lib.versionAtLeast (release p.version) (dotted t.version) then p
+               else throw "ponteggio: ${t.name} ${dotted t.version} declared, ${p.version} available";
+        in pkgs.mkShell { packages = map package needs.tools; inherit shellHook; };
 
       # An affresco program: compiling it checks its types and proofs; bin/<name> PORT serves it.
       #   bottega.lib.affresco { src = ./.; program = "app.rkt"; name = "app"; }
@@ -93,12 +135,13 @@
         counter = affresco { src = ./cookbook/affresco; program = "counter.rkt"; name = "counter"; };
       };
 
-      lib = { inherit prospettiva affresco; };
+      lib = { inherit prospettiva affresco ponteggio; };
 
       # nix flake check: the example's theorems, and the test suite.
       checks.${system} = {
         example = self.packages.${system}.example;
         counter = self.packages.${system}.counter;
+        devshell = self.devShells.${system}.default;    # bottega's own ponteggio.rkt, projected
         tests = pkgs.runCommand "bottega-tests" { } ''
           export HOME=$TMPDIR
           cp -r ${self} src && chmod -R u+w src && cd src
@@ -117,9 +160,11 @@
         description = "An affresco program: Elm's architecture, total, on the server; its proofs are its tests";
       };
 
+      # The tools are those ponteggio.rkt declares: bottega is a repo like the others.
       # PLTCOLLECTS: the repository is the bottega collection, without raco pkg install.
-      devShells.${system}.default = pkgs.mkShell {
-        packages = [ pkgs.racket dagger ];
+      devShells.${system}.default = ponteggio {
+        file = ./ponteggio.rkt;
+        tools = { inherit dagger; };
         shellHook = ''
           export PLTCOLLECTS="$PWD:"
           export DAGGER_NO_NAG=1

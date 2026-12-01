@@ -21,7 +21,7 @@
 (require racket/match racket/list racket/string racket/file json
          bottega/check bottega/core/state bottega/core/term bottega/core/eval bottega/core/print
          "dialect.rkt")
-(provide main-program render-text)
+(provide main-program render-text value-json)
 
 (define (main-program file)
   (define args (vector->list (current-command-line-arguments)))
@@ -47,6 +47,19 @@
 (define (render-text file name)
   (parameterize ([current-languages languages])
     (call-with-checked-file file (λ () (yaml (cdr (assoc name (environments))))))))
+
+;; One value of a model, by name, as JSON: the same normal form as the YAML, for Nix to read with
+;; builtins.fromJSON (ponteggio: a repo's needs).
+(define (value-json file name)
+  (parameterize ([current-languages languages])
+    (call-with-checked-file file
+      (λ () (jsexpr->string (jsexpr (term->data (reify 0 (evaluate '() (tglob (resolve name)))))))))))
+
+(define (jsexpr d)
+  (match d
+    [(mapping ps) (for/hasheq ([p ps]) (values (car p) (jsexpr (cdr p))))]
+    [(? list?) (map jsexpr d)]
+    [_ d]))
 
 ;; --- the environments: main applied to every constructor of its domain ---
 

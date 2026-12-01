@@ -137,6 +137,24 @@ differenza non si vede dal comando: si vede da che cosa c'è dentro.
 Rientrare in una issue aperta ritrova lo stesso luogo, non ne monta un altro: il luogo è `term`
 più `lock`, e finché non cambiano è lo stesso.
 
+### Un repo da solo è una issue di un repo
+
+Clonare un repo ed entrarci, come oggi, non è un secondo modo: è il ponteggio con un montaggio
+solo, in scrittura, senza vincoli della issue. L'atterraggio è ciò che il repo dichiara, `Lands` e
+`Converged` sono veri senza lavoro. Il `ponteggio.rkt` del repo è quindi uno solo e serve a tutte
+e due le cose: nel `flake.nix` del repo
+
+```nix
+devShells.default = bottega.lib.ponteggio { file = ./ponteggio.rkt; };
+```
+
+dà la devShell, e si entra con `nix develop` o direnv. Del ponteggio restano la dichiarazione, i
+suoi controlli e la proiezione; il lock è il `flake.lock` del repo, e non ci sono worktree,
+namespace né `term` come file. Per sapere quali pacchetti mettere, Nix deve valutare la
+dichiarazione: è *import from derivation*, lento al primo ingresso e poi in cache finché il file
+non cambia. L'alternativa, un JSON generato e committato accanto, sarebbe una seconda fonte di
+verità.
+
 ## 7. L'ambiente come file
 
 **I repo restano directory vere** (worktree). Sono sintetici solo i metadati e lo stato
@@ -193,7 +211,10 @@ ambienti descrivono dove.
 ## 9. Passi
 
 1. i tipi `Environment`, `Issue` e `Namespace` in prospettiva, con i teoremi del §4;
-2. una issue vera con due repo, dichiarazioni scritte a mano, proiettata in una `devShell` con l'atterraggio;
+2. a. un repo è una issue di un repo: `ponteggio.rkt` nel repo, `bottega.lib.ponteggio` ne fa
+      la devShell (§6); provato su bottega stesso;
+   b. una issue vera con due repo, le dichiarazioni lette dai repo, proiettata in una `devShell`
+      con l'atterraggio;
 3. il lock e il namespace: l'ambiente vede solo i montaggi; `term` e i file generati del §7;
 4. `ponteggio enter`: la sessione sull'ambiente;
 5. la chiusura: `Converged` e `ctl close`, che rifiuta finché i repo non combaciano;
