@@ -8,41 +8,45 @@
 ;;   racket affresco/ocra.rkt css        the stylesheet: tokens in both themes, then the classes
 ;;   racket affresco/ocra.rkt tailwind   a Tailwind v4 @theme block over the same variables
 ;;   racket affresco/ocra.rkt nvim       colors/ocra.lua for Neovim, both themes
-;;   racket affresco/ocra.rkt wezterm    a WezTerm scheme, Ocra Nero (wezterm-light: Ocra)
-;;   racket affresco/ocra.rkt claude     a Claude Code theme, for ~/.claude/themes/ocra.json
+;;   racket affresco/ocra.rkt wezterm    a WezTerm scheme, Ocra Scura (wezterm-light: Ocra)
+;;   racket affresco/ocra.rkt ghostty    a Ghostty theme, Ocra Scura (ghostty-light: Ocra)
+;;   racket affresco/ocra.rkt claude     a Claude Code theme, for ~/.claude/themes/ocra.json (claude-dark: ocra-scura.json)
+;;   raco test affresco/ocra.rkt         every text colour reads 4.5:1 on its grounds, in both themes
 ;; The rule that round means "applies" is a proof, not a guideline: ocra-shapes in lib/html.rkt.
 
 (require racket/string racket/list)
-(provide colors ocra-css ocra-tailwind ocra-nvim ocra-wezterm ocra-claude)
+(provide colors ocra-css ocra-tailwind ocra-nvim ocra-wezterm ocra-ghostty ocra-claude)
 
-;; (name light dark usage): the roles first, then the fixed pigments
+;; (name light dark usage): the roles first, then the fixed pigments. The dark theme is Ocra in the
+;; dark, not black: grounds of burnt ochre and umber, and the light ground becomes the ink.
 (define colors
-  '((surface        "#efe0b4" "#12110e" "The page: the plaster.")
-    (surface-raised "#f7eed6" "#1c1a15" "One level up: cards, dialogs. Elevation is tone, not shadow.")
-    (surface-sunken "#e4d094" "#0a0907" "One level down: code, the REPL, input fields.")
-    (ink            "#15130f" "#ebddb2" "Text on the three surfaces (12:1 and up).")
-    (ink-muted      "#594c33" "#a99b78" "Metadata and captions on the three surfaces (5.4:1 and up).")
-    (line           "#15130f2e" "#ebddb22e" "Decorative rules; control borders use ink.")
+  '((surface        "#efe0b4" "#2a2418" "The page: the plaster.")
+    (surface-raised "#f7eed6" "#342c1e" "One level up: cards, dialogs. Elevation is tone, not shadow.")
+    (surface-sunken "#e4d094" "#201b11" "One level down: code, the REPL, input fields.")
+    (ink            "#15130f" "#efe0b4" "Text on the three surfaces (10:1 and up).")
+    (ink-muted      "#594c33" "#b5a57e" "Metadata and captions on the three surfaces (5.4:1 and up).")
+    (line           "#15130f2e" "#efe0b42e" "Decorative rules; control borders use ink.")
     (primary        "#15130f" "#d6b866" "Apply: buttons, active links. Highest contrast on the ground.")
     (on-primary     "#efe0b4" "#15130f" "Text on primary.")
-    (selection      "#d6b866" "#4a412c" "Selected text, under ink: ochre, not black.")
+    (selection      "#d6b866" "#5a4b2a" "Selected text, under ink: ochre, not black.")
     (focus          "#6e4f12" "#f2d37a" "Focus ring, 2px solid with 2px offset.")
-    (cinabro        "#9a3220" "#e8806a" "Error, always with a word.")
-    (terraverde     "#43603a" "#9dbb86" "Success, a closed proof, always with a word.")
-    (syn-keyword    "#15130f" "#f2e4b8" "Code: special forms, bold.")
-    (syn-string     "#3f7027" "#9dbb86" "Code: strings, the values that evaluate to themselves (terra verde).")
-    (syn-constant   "#9a2f63" "#c48b9f" "Code: numbers, booleans, constants (morellone).")
-    (syn-apply      "#2b5582" "#8fa3b0" "Code: what is applied, functions and methods (blu di Prussia). Bold where defined.")
-    (syn-type       "#1f6b63" "#8fb3a6" "Code: types, italic (verdacqua).")
-    (syn-special    "#94520e" "#d6b866" "Code: escapes, macros, labels, warnings (ocra bruciata).")
-    (syn-member     "#6a4a2a" "#a99b78" "Code: fields and properties, a warm umber.")
-    (search         "#cbd2bd" "#2f3a33" "Search matches: a pale green field, so search and selection never look alike.")
-    (syn-comment    "#62553a" "#9a8c69" "Code: comments, italic.")
-    (syn-paren      "#655535" "#968b6f" "Code: parentheses, dimmed as Lisp likes them, still 4.5:1 on every surface.")
+    (cinabro        "#9a3220" "#ee8f78" "Error, always with a word.")
+    (terraverde     "#43603a" "#a9c592" "Success, a closed proof, always with a word.")
+    ;; Code is coloured by what the evaluator does with it, not by the kind of word (the doc
+    ;; "Ocra eval/apply"). Step 1: the roles that come free; where a role is not known, today's colour.
+    (syn-keyword    "#15130f" "#f6ebc8" "Code: structure, special forms and macros, bold.")
+    (syn-value      "#38641f" "#a9c592" "Code: a value, what evaluates to itself: strings, numbers, booleans, quoted data (terra verde).")
+    (syn-apply      "#2b5582" "#9fb4c2" "Code: what is applied, the operator of a call (blu di Prussia). Bold where a procedure is born.")
+    (syn-type       "#1b5f58" "#9cc1b4" "Code: types, italic (verdacqua).")
+    (syn-special    "#86490a" "#e0bd6a" "Code: escapes, labels, warnings (ocra bruciata).")
+    (syn-member     "#6a4a2a" "#bfa887" "Code: fields and properties, a warm umber.")
+    (search         "#cbd2bd" "#3b4632" "Search matches: a pale green field, so search and selection never look alike.")
+    (syn-comment    "#62553a" "#a6977a" "Code: comments, not evaluated, italic.")
+    (syn-paren      "#655535" "#a0957a" "Code: parentheses, dimmed as Lisp likes them, still 4.5:1 on every surface.")
     (ocra           "#d6b866" "#d6b866" "The pigment: fields of colour, never text on the light theme.")
-    (ocra-pastello  "#efe0b4" "#efe0b4" "Ochre let down: the light ground.")
+    (ocra-pastello  "#efe0b4" "#efe0b4" "Ochre let down: the light ground and the dark ink.")
     (ocra-terra     "#8c6b27" "#8c6b27" "Burnt ochre: marks of 24px and up.")
-    (nero           "#15130f" "#15130f" "Nero di vite: the light ink, the dark ground.")))
+    (nero           "#15130f" "#15130f" "Nero di vite: the light ink.")))
 
 (define fonts
   '((display "\"Alegreya\", \"Iowan Old Style\", Palatino, Georgia, serif")
@@ -71,7 +75,7 @@ h1,h2{font-family:var(--font-display);font-weight:700;line-height:1.2;margin:0}
 .btn:focus-visible,input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 input{font:500 16px/24px var(--font-sans);color:var(--ink);background:var(--surface-sunken);border:1px solid var(--ink);border-radius:var(--radius-1);padding:var(--space-1) var(--space-2)}
 .repl{background:var(--surface-sunken);font:400 15px/24px var(--font-mono);padding:var(--space-6);overflow-x:auto;border-radius:var(--radius-0)}
-.repl .kw{color:var(--syn-keyword);font-weight:600}.repl .str{color:var(--syn-string)}.repl .com{color:var(--syn-comment);font-style:italic}.repl .par{color:var(--syn-paren)}
+.repl .kw{color:var(--syn-keyword);font-weight:600}.repl .str{color:var(--syn-value)}.repl .com{color:var(--syn-comment);font-style:italic}.repl .par{color:var(--syn-paren)}
 .repl .val::before{content:"⇒ ";color:var(--ink-muted)}.err{color:var(--cinabro)}.ok{color:var(--terraverde)}
 CSS
   )
@@ -103,14 +107,18 @@ CSS
 ;; ground by convention. On the light ground the brights are darker, not lighter: bright is emphasis.
 ;; (light dark), in ANSI order: black red green yellow blue magenta cyan white, then the brights.
 (define ansi
-  '(("#15130f" "#15130f") ("#9a3220" "#e8806a") ("#43603a" "#9dbb86") ("#6e4f12" "#d6b866")
-    ("#3d5566" "#8fa3b0") ("#7a3f55" "#c48b9f") ("#3f665b" "#8fb3a6") ("#594c33" "#a99b78")
-    ("#594c33" "#a99b78") ("#7d2716" "#f09a86") ("#33502b" "#b3cf9d") ("#57400e" "#f2d37a")
-    ("#2c4252" "#a9bccb") ("#622f44" "#d6a3b6") ("#2f5048" "#a6c9bc") ("#15130f" "#ebddb2")))
+  '(("#15130f" "#15130f") ("#9a3220" "#ee8f78") ("#43603a" "#a9c592") ("#6e4f12" "#d6b866")
+    ("#3d5566" "#9fb4c2") ("#7a3f55" "#d29aad") ("#3f665b" "#9cc1b4") ("#594c33" "#b5a57e")
+    ("#594c33" "#b5a57e") ("#7d2716" "#f4a894") ("#33502b" "#bcd6a6") ("#57400e" "#f2d37a")
+    ("#2c4252" "#b6c7d3") ("#622f44" "#e0b2c2") ("#2f5048" "#b3d3c7") ("#15130f" "#efe0b4")))
 
+;; a theme is the accessor that picks its column: second, cadr, or anything that does the same
+(define (light? theme) (eq? (theme '(_ light dark)) 'light))
 (define (color name theme) (theme (assq name colors)))      ; theme: second (light) or third (dark)
-(define (ansi-of theme) (map (if (eq? theme second) car cadr) ansi))
+(define (ansi-of theme) (map (if (light? theme) car cadr) ansi))
 (define (lua-list l) (string-join (map (λ (h) (format "~s" h)) l) ", "))
+
+(define (theme-name theme) (if (light? theme) "Ocra" "Ocra Scura"))
 
 ;; WezTerm: a TOML scheme for the colors/ directory beside wezterm.lua
 (define (ocra-wezterm theme)
@@ -118,20 +126,29 @@ CSS
   (define-values (ansi8 bright8) (split-at (map (λ (h) (format "\"~a\"" h)) (ansi-of theme)) 8))
   (string-append
    (format "# Ocra ~a, generated by bottega/affresco/ocra.rkt\n[metadata]\nname = \"~a\"\n\n[colors]\n"
-           (if (eq? theme second) "(light)" "Nero (dark)") (if (eq? theme second) "Ocra" "Ocra Nero"))
+           (if (light? theme) "(light)" "Scura (dark)") (theme-name theme))
    (format "background = ~a\nforeground = ~a\ncursor_bg = ~a\ncursor_fg = ~a\ncursor_border = ~a\n"
            (c 'surface) (c 'ink) (c 'primary) (c 'on-primary) (c 'primary))
    (format "selection_bg = ~a\nselection_fg = ~a\n" (c 'selection) (c 'ink))
    (format "ansi = [~a]\nbrights = [~a]\n" (string-join ansi8 ", ") (string-join bright8 ", "))))
+
+;; Ghostty: a file for ~/.config/ghostty/themes/, chosen with theme = <its file name>
+(define (ocra-ghostty theme)
+  (define (c n) (color n theme))
+  (string-append
+   (format "# ~a, generated by bottega/affresco/ocra.rkt\n" (theme-name theme))
+   (string-append* (for/list ([h (ansi-of theme)] [i (in-naturals)]) (format "palette = ~a=~a\n" i h)))
+   (format "background = ~a\nforeground = ~a\ncursor-color = ~a\ncursor-text = ~a\n" (c 'surface) (c 'ink) (c 'primary) (c 'on-primary))
+   (format "selection-background = ~a\nselection-foreground = ~a\n" (c 'selection) (c 'ink))))
 
 ;; Neovim: one colors/ocra.lua, Nero when background=dark, Ocra when light. Few colours, on purpose:
 ;; keywords stand out by weight, parentheses step back, as on the page.
 (define nvim-groups
   ;; (group fg bg style), colour names from the palette, #f for none
   '((Normal ink surface #f) (NormalFloat ink surface-raised #f) (FloatBorder ink-muted surface-raised #f)
-    (Comment syn-comment #f italic) (String syn-string #f #f) (Character syn-string #f #f)
-    (Number syn-constant #f #f) (Boolean syn-constant #f #f) (Constant syn-constant #f #f)
-    (Identifier ink #f #f) (Call syn-apply #f #f) (Member syn-member #f #f) (Parameter ink #f italic) (Function syn-apply #f bold) (Statement syn-keyword #f bold) (Keyword syn-keyword #f bold)
+    (Comment syn-comment #f italic) (String syn-value #f #f) (Character syn-value #f #f)
+    (Number syn-value #f #f) (Boolean syn-value #f #f) (Constant syn-value #f #f)
+    (Identifier ink #f #f) (Call syn-apply #f #f) (Member syn-member #f #f) (Born ink #f bold) (Function syn-apply #f bold) (Statement syn-keyword #f bold) (Keyword syn-keyword #f bold)
     (Conditional syn-keyword #f bold) (Repeat syn-keyword #f bold) (Operator ink #f #f)
     (PreProc syn-special #f #f) (Type syn-type #f italic) (Special syn-special #f #f) (Delimiter syn-paren #f #f)
     (Title syn-keyword #f bold) (Directory ink #f bold) (Todo on-primary primary bold)
@@ -177,10 +194,20 @@ CSS
     (@comment Comment) (@function Function) (@function.call Call) (@function.builtin Function)
     (@variable Identifier) (@variable.builtin Identifier) (@type Type) (@type.builtin Type) (@operator Operator)
     (@punctuation.bracket Delimiter) (@punctuation.delimiter Delimiter) (@punctuation.special Delimiter)
-    (@tag Keyword) (@function.macro PreProc) (@keyword.import PreProc) (@string.special String) (@variable.parameter Parameter) (@markup.heading Title) (@markup.raw String)
+    (@tag Keyword) (@function.macro Keyword) (@keyword.import PreProc) (@string.special String) (@string.special.symbol String) (@variable.parameter Born) (@markup.heading Title) (@markup.raw String)
     (@variable.member Member) (@property Member)
     (@function.method Function) (@function.method.call Call) (@constructor Type)
-    (@keyword.operator Keyword) (@string.escape Special) (@module Type) (@label Special)))
+    (@keyword.operator Keyword) (@string.escape Special) (@module Type) (@label Special)
+    ;; the language server's semantic tokens, over treesitter: the role when the server knows it.
+    ;; A call is applied, not born, so it is not bold: in Racket every list head stops shouting.
+    (@lsp.type.function Call) (@lsp.type.method Call) (@lsp.type.macro Keyword) (@lsp.type.keyword Keyword)
+    (@lsp.typemod.function.definition Function) (@lsp.typemod.function.declaration Function)
+    (@lsp.typemod.method.definition Function) (@lsp.typemod.method.declaration Function)
+    (@lsp.type.parameter Identifier) (@lsp.type.variable Identifier)
+    (@lsp.typemod.parameter.definition Born) (@lsp.typemod.parameter.declaration Born)
+    (@lsp.typemod.variable.definition Born) (@lsp.typemod.variable.declaration Born)
+    (@lsp.type.string String) (@lsp.type.number String) (@lsp.type.comment Comment) (@lsp.type.property Member)
+    (@lsp.type.type Type) (@lsp.type.class Type) (@lsp.type.struct Type) (@lsp.type.interface Type) (@lsp.type.namespace Type)))
 
 ;; gitsigns derives these from colours made for dark grounds: they follow the plain ones instead
 (define gitsigns-links
@@ -210,37 +237,73 @@ CSS
    "for i, c in ipairs(ansi[vim.o.background] or ansi.dark) do vim.g['terminal_color_' .. (i - 1)] = c end\n"))
 
 ;; --- Claude Code: a custom theme, ~/.claude/themes/ocra.json, chosen with "theme": "custom:ocra" ---
-;; On the light base: muted ochre, nero for text, diff lines as tints of terraverde and cinabro over
-;; the plaster (ink reads 7:1 or more on each). Keys the theme leaves out keep the base's colour.
+;; Light on the light base: muted ochre, nero for text. Dark on the dark base: ochre in the dark, the
+;; pastel for text. Diff lines are tints of terraverde and cinabro over the ground (ink reads 7:1 or
+;; more on each). Keys the theme leaves out keep the base's colour. (key light dark)
 (define claude-overrides
-  '((text "#15130f") (inverseText "#efe0b4") (inactive "#594c33") (inactiveShimmer "#7d6c48") (subtle "#655535")
-    (claude "#6e4f12") (claudeShimmer "#8c6b27") (clawd_body "#8c6b27") (clawd_background "#efe0b4")
-    (claudeBlue_FOR_SYSTEM_SPINNER "#3d5566") (claudeBlueShimmer_FOR_SYSTEM_SPINNER "#5a7080")
-    (permission "#3d5566") (permissionShimmer "#5a7080") (suggestion "#3d5566") (remember "#3d5566")
-    (planMode "#3f665b") (ide "#3d5566") (background "#3f665b")
-    (promptBorder "#7d6c48") (promptBorderShimmer "#a08e66")
-    (autoAccept "#7a3f55") (autoAcceptShimmer "#9c6178") (skill "#7a3f55") (bashBorder "#7a3f55") (merged "#7a3f55")
-    (success "#43603a") (error "#9a3220") (warning "#6e4f12") (warningShimmer "#8c6b27")
-    (diffAdded "#bfbc92") (diffRemoved "#dcba93") (diffAddedDimmed "#dad1a5") (diffRemovedDimmed "#e7cfa5")
-    (diffAddedWord "#a2a67d") (diffRemovedWord "#cf9e7c")
-    (red_FOR_SUBAGENTS_ONLY "#9a3220") (blue_FOR_SUBAGENTS_ONLY "#3d5566") (green_FOR_SUBAGENTS_ONLY "#43603a")
-    (yellow_FOR_SUBAGENTS_ONLY "#6e4f12") (purple_FOR_SUBAGENTS_ONLY "#7a3f55") (orange_FOR_SUBAGENTS_ONLY "#8c5a2b")
-    (pink_FOR_SUBAGENTS_ONLY "#8a4a5e") (cyan_FOR_SUBAGENTS_ONLY "#3f665b")
-    (professionalBlue "#3d5566") (chromeYellow "#8c6b27")
-    (userMessageBackground "#e2d4aa") (userMessageBackgroundHover "#dccc9c") (composerSidebarBackground "#e8d9ad")
-    (selectionBg "#d6b866") (bashMessageBackgroundColor "#e2d4aa") (memoryBackgroundColor "#e2d4aa")
-    (rate_limit_fill "#6e4f12") (rate_limit_empty "#d4c391") (fastMode "#8c5a2b") (fastModeShimmer "#a87a46")
-    (effortUltra "#7a3f55") (briefLabelYou "#3d5566") (briefLabelClaude "#6e4f12")))
+  '((text "#15130f" "#efe0b4") (inverseText "#efe0b4" "#2a2418") (inactive "#594c33" "#b5a57e")
+    (inactiveShimmer "#7d6c48" "#cbbb92") (subtle "#655535" "#a0957a")
+    (claude "#6e4f12" "#d6b866") (claudeShimmer "#8c6b27" "#f2d37a") (clawd_body "#8c6b27" "#d6b866")
+    (clawd_background "#efe0b4" "#2a2418")
+    (claudeBlue_FOR_SYSTEM_SPINNER "#3d5566" "#9fb4c2") (claudeBlueShimmer_FOR_SYSTEM_SPINNER "#5a7080" "#b6c7d3")
+    (permission "#3d5566" "#9fb4c2") (permissionShimmer "#5a7080" "#b6c7d3") (suggestion "#3d5566" "#9fb4c2")
+    (remember "#3d5566" "#9fb4c2") (planMode "#3f665b" "#9cc1b4") (ide "#3d5566" "#9fb4c2") (background "#3f665b" "#9cc1b4")
+    (promptBorder "#7d6c48" "#8a7b58") (promptBorderShimmer "#a08e66" "#a6977a")
+    (autoAccept "#7a3f55" "#d29aad") (autoAcceptShimmer "#9c6178" "#e0b2c2") (skill "#7a3f55" "#d29aad")
+    (bashBorder "#7a3f55" "#d29aad") (merged "#7a3f55" "#d29aad")
+    (success "#43603a" "#a9c592") (error "#9a3220" "#ee8f78") (warning "#6e4f12" "#e0bd6a") (warningShimmer "#8c6b27" "#f2d37a")
+    (diffAdded "#bfbc92" "#3d4a2f") (diffRemoved "#dcba93" "#553222") (diffAddedDimmed "#dad1a5" "#343a26")
+    (diffRemovedDimmed "#e7cfa5" "#42291d") (diffAddedWord "#a2a67d" "#50633c") (diffRemovedWord "#cf9e7c" "#74402b")
+    (red_FOR_SUBAGENTS_ONLY "#9a3220" "#ee8f78") (blue_FOR_SUBAGENTS_ONLY "#3d5566" "#9fb4c2")
+    (green_FOR_SUBAGENTS_ONLY "#43603a" "#a9c592") (yellow_FOR_SUBAGENTS_ONLY "#6e4f12" "#d6b866")
+    (purple_FOR_SUBAGENTS_ONLY "#7a3f55" "#d29aad") (orange_FOR_SUBAGENTS_ONLY "#8c5a2b" "#e0a070")
+    (pink_FOR_SUBAGENTS_ONLY "#8a4a5e" "#e0b2c2") (cyan_FOR_SUBAGENTS_ONLY "#3f665b" "#9cc1b4")
+    (professionalBlue "#3d5566" "#9fb4c2") (chromeYellow "#8c6b27" "#d6b866")
+    (userMessageBackground "#e2d4aa" "#3a3122") (userMessageBackgroundHover "#dccc9c" "#43392a")
+    (composerSidebarBackground "#e8d9ad" "#312a1d") (selectionBg "#d6b866" "#5a4b2a")
+    (bashMessageBackgroundColor "#e2d4aa" "#3a3122") (memoryBackgroundColor "#e2d4aa" "#3a3122")
+    (rate_limit_fill "#6e4f12" "#d6b866") (rate_limit_empty "#d4c391" "#4a4030") (fastMode "#8c5a2b" "#e0a070")
+    (fastModeShimmer "#a87a46" "#f0b98c") (effortUltra "#7a3f55" "#d29aad") (briefLabelYou "#3d5566" "#9fb4c2")
+    (briefLabelClaude "#6e4f12" "#d6b866")))
 
-(define (ocra-claude)
+(define (ocra-claude theme)
   (string-append
-   "{\n  \"name\": \"Ocra\",\n  \"base\": \"light\",\n  \"overrides\": {\n"
-   (string-join (for/list ([o claude-overrides]) (format "    ~s: ~s" (symbol->string (car o)) (cadr o))) ",\n")
+   (format "{\n  \"name\": ~s,\n  \"base\": ~s,\n  \"overrides\": {\n"
+           (theme-name theme) (if (light? theme) "light" "dark"))
+   (string-join (for/list ([o claude-overrides]) (format "    ~s: ~s" (symbol->string (car o)) (theme o))) ",\n")
    "\n  }\n}\n"))
 
 (module+ main
   (define what (vector-ref (current-command-line-arguments) 0))
   (display (case what
              [("css") (ocra-css)] [("tailwind") (ocra-tailwind)] [("nvim") (ocra-nvim)]
-             [("wezterm") (ocra-wezterm third)] [("wezterm-light") (ocra-wezterm second)] [("claude") (ocra-claude)]
-             [else (error 'ocra "css, tailwind, nvim, wezterm, wezterm-light or claude, not ~a" what)])))
+             [("wezterm") (ocra-wezterm third)] [("wezterm-light") (ocra-wezterm second)]
+             [("ghostty") (ocra-ghostty third)] [("ghostty-light") (ocra-ghostty second)]
+             [("claude") (ocra-claude second)] [("claude-dark") (ocra-claude third)]
+             [else (error 'ocra "css, tailwind, nvim, wezterm[-light], ghostty[-light] or claude[-dark], not ~a" what)])))
+
+;; Contrast is measured, not judged by eye (WCAG relative luminance).
+(module+ test
+  (require rackunit)
+  (define (lum h)
+    (define (ch i) (let ([x (/ (string->number (substring h i (+ i 2)) 16) 255.)])
+                     (if (<= x 0.03928) (/ x 12.92) (expt (/ (+ x 0.055) 1.055) 2.4))))
+    (+ (* 0.2126 (ch 1)) (* 0.7152 (ch 3)) (* 0.0722 (ch 5))))
+  (define (ratio a b) (let ([a (lum a)] [b (lum b)]) (/ (+ (max a b) 0.05) (+ (min a b) 0.05))))
+  (define grounds '(surface surface-raised surface-sunken))
+  (define texts '(ink ink-muted focus cinabro terraverde syn-keyword syn-value syn-apply syn-type
+                  syn-special syn-member syn-comment syn-paren))
+  (for* ([theme (list second third)] [t texts] [g grounds])
+    (check-true (>= (ratio (color t theme) (color g theme)) 4.5) (format "~a on ~a" t g)))
+  (for ([theme (list second third)])
+    (check-true (>= (ratio (color 'on-primary theme) (color 'primary theme)) 4.5) "on-primary")
+    (check-true (>= (ratio (color 'ink theme) (color 'selection theme)) 4.5) "ink on selection")
+    (check-true (>= (ratio (color 'ink theme) (color 'search theme)) 4.5) "ink on search")
+    ;; ANSI 1..15 on the ground: black is the ground by convention on the dark theme
+    (for ([h (cdr (ansi-of theme))] [i (in-naturals 1)])
+      (check-true (>= (ratio h (color 'surface theme)) 4.5) (format "ansi ~a" i))))
+  ;; Claude: the text keys on the ground and on the message backgrounds and diff lines
+  (for* ([theme (list second third)]
+         [bg '(clawd_background userMessageBackground diffAdded diffRemoved diffAddedWord diffRemovedWord)])
+    (define (k key) (theme (assq key claude-overrides)))
+    (check-true (>= (ratio (k 'text) (k bg)) 4.5) (format "claude text on ~a" bg))))

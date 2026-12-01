@@ -112,6 +112,9 @@
   (check-true (string-contains? nv "set(\"Normal\", { fg = p[\"ink\"], bg = p[\"surface\"] })"))
   (check-true (string-contains? nv "set(\"@punctuation.bracket\", { link = \"Delimiter\" })")))       ; parentheses step back
 ;; Claude Code: a theme file Claude reads, with the diff as tints, not bright green
-(let ([j (string->jsexpr (ocra-claude))])
+(let ([j (string->jsexpr (ocra-claude cadr))] [d (string->jsexpr (ocra-claude caddr))])
   (check-equal? (hash-ref j 'base) "light")
-  (check-equal? (hash-ref (hash-ref j 'overrides) 'diffAdded) "#bfbc92"))
+  (check-equal? (hash-ref (hash-ref j 'overrides) 'diffAdded) "#bfbc92")
+  (check-equal? (hash-ref d 'base) "dark"))
+;; Ghostty: sixteen palette entries
+(check-equal? (length (regexp-match* #px"palette = \\d+=#[0-9a-f]{6}" (ocra-ghostty caddr))) 16)
