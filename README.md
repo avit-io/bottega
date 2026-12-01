@@ -85,7 +85,7 @@ Chez Scheme: il nucleo è lo stesso, ora comune a tutti i dialetti.
 
 ### Dietro un proxy TLS
 
-Dietro un proxy che ispeziona il TLS (Netskope, per esempio) il motore Dagger avviato dalla CLI
+Dietro un proxy che ispeziona il TLS il motore Dagger avviato dalla CLI
 non riesce a scaricare le immagini. `nix develop` avvia allora un motore suo,
 `bottega-engine-v<versione>`, con il bundle CA dell'host montato: il motore installa le CA e le
 passa ai container che esegue. Il bundle si sceglie con `BOTTEGA_HOST_CA` (un percorso, o `none`);

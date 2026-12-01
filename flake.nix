@@ -22,7 +22,7 @@
         installPhase = "install -Dm755 dagger $out/bin/dagger";
       };
 
-      # The Dagger engine, behind a TLS-inspecting proxy (Netskope). Normally the CLI starts its
+      # The Dagger engine, behind a TLS-inspecting proxy. Normally the CLI starts its
       # own engine on the host's Docker; behind the proxy that engine cannot pull images. So
       # Bottega starts one with the host's CA bundle mounted: the engine installs the CAs from
       # /usr/local/share/ca-certificates and passes them to the containers it runs.
