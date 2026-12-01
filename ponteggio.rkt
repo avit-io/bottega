@@ -1,13 +1,6 @@
-#lang prospettiva
-; Che cosa serve per lavorare su bottega. flake.nix ne fa la devShell (bottega.lib.ponteggio), e
-; una issue che monta bottega la legge da qui: un repo da solo è una issue di un repo.
+#lang ponteggio
+; Che cosa serve per lavorare su bottega: un luogo senza ingressi (ponteggio/ARCHITECTURE.md §3).
+; flake.nix ne fa la devShell; una issue che monta bottega legge i suoi vincoli da qui.
 
-(require ponteggio/lib)
-
-(claim needs Environment)
-(define needs
-  (environment (list (tool "racket" (list 9 1))
-                     (tool "dagger" (list 1 0 0)))
-               (list)
-               (list)
-               auto))
+(tools (racket "9.1")
+       (dagger "1.0.0"))

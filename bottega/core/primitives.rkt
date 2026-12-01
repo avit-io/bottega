@@ -3,7 +3,7 @@
 ;; nothing here observes the world. Trusted, like the kernel.
 
 (require racket/string racket/list "state.rkt")
-(provide primitives literal-readers segment? nat->ip)
+(provide primitives literal-readers segment? nat->ip version<=?)
 
 ;; --- primitives: name → (arity procedure); a procedure returns a string, a number or a boolean ---
 
@@ -15,6 +15,7 @@
           '%distinct? (list 2 (λ (a b) (not (string=? a b))))
           '%re?       (list 2 (λ (pattern s) (re? pattern s)))
           '%image-ref? (list 1 (λ (s) (image-ref? s)))
+          '%version<=? (list 2 (λ (a b) (version<=? a b)))
           '%segment?  (list 1 (λ (s) (segment? s)))))
 
 ;; A regular expression matched against the whole string. A malformed pattern is a type error.
@@ -22,6 +23,20 @@
   (define rx (with-handlers ([exn:fail? (λ (_) (oops "re?: malformed regular expression: ~s" pattern))])
                (pregexp (string-append "^(?:" pattern ")$"))))  ; anchored: the whole of s, with backtracking
   (regexp-match? rx s))
+
+;; Versions: "1.24", "2.5.1", or "" (any). Compared number by number: "1.9" ≤ "1.24"; a version is
+;; below its extensions, "1.24" ≤ "1.24.0"; "" is below everything.
+(define (version-parts s)
+  (cond [(string=? s "") '()]
+        [(regexp-match-exact? #px"[0-9]+([.][0-9]+)*" s) (map string->number (string-split s "."))]
+        [else (oops "version≤?: ~s is not a version" s)]))
+
+(define (version<=? a b)
+  (let loop ([xs (version-parts a)] [ys (version-parts b)])
+    (cond [(null? xs) #t]
+          [(null? ys) #f]
+          [(= (car xs) (car ys)) (loop (cdr xs) (cdr ys))]
+          [else (< (car xs) (car ys))])))
 
 ;; A path step: not empty, no /, neither . nor ..
 (define (segment? s)
@@ -120,5 +135,11 @@
   (check-equal? (read-cidr "10.0.1.0/24") '(655361 24))   ; the prefix counts blocks of 256
   (check-false (read-cidr "10.0.1.1/24"))
   (check-equal? (nat->ip 167772165) "10.0.0.5")
+  (check-true (version<=? "1.9" "1.24"))
+  (check-false (version<=? "1.24" "1.9"))
+  (check-true (version<=? "1.24" "1.24.0"))
+  (check-false (version<=? "1.24.0" "1.24"))
+  (check-true (version<=? "" "0"))
+  (check-false (version<=? "1" ""))
   (check-true (re? "[a-z]+(-[a-z]+)*" "eu-west-x"))
   (check-false (re? "[a-z]+" "abc1")))                 ; the whole string must match

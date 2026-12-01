@@ -1,48 +1,68 @@
 #lang prospettiva
-; Una issue d'esempio: api va portato al go di web, che si legge soltanto (ARCHITECTURE.md §2).
+; Una issue d'esempio, scritta con il modello invece che in #lang ponteggio: api va portato al go
+; di web, che si legge soltanto (ARCHITECTURE.md §2).
 ;
 ;   racket ponteggio/issue.rkt          controlla tipi e teoremi
 
 (require ponteggio/lib)
 
-(claim web Environment)
+(claim web Place)
 (define web
-  (environment (list (tool "node" (list 22)) (tool "go" (list 1 24)))
-               (list (service "vite" 5173))
-               (list) auto))
+  (place (list)
+         (list (tool "node" "22") (tool "go" "1.24"))
+         (list (service "vite" 5173))
+         (list)
+         nothing
+         auto))
 
-(claim api-before Environment)
+(claim api-before Place)
 (define api-before
-  (environment (list (tool "go" (list 1 22)) (tool "golangci-lint" (list 1 61)))
-               (list (service "postgres" 5432))
-               (list (secret "DB_PASSWORD")) auto))
+  (place (list)
+         (list (tool "go" "1.22") (tool "golangci-lint" "1.61"))
+         (list (service "postgres" 5432))
+         (list (secret "DB_PASSWORD"))
+         nothing
+         auto))
 
-(claim api-after Environment)                          ; il lavoro della issue
+(claim api-after Place)                               ; il lavoro della issue
 (define api-after
-  (environment (list (tool "go" (list 1 24)) (tool "golangci-lint" (list 1 61)))
-               (list (service "postgres" 5432))
-               (list (secret "DB_PASSWORD")) auto))
+  (place (list)
+         (list (tool "go" "1.24") (tool "golangci-lint" "1.61"))
+         (list (service "postgres" 5432))
+         (list (secret "DB_PASSWORD"))
+         nothing
+         auto))
 
-(claim example (→ Environment Issue))
-(define (example api)
-  (issue (list (repo "api" "main" read-write api)
-               (repo "web" "main" read-only web))
-         (list (tool "go" (list 1 24)))))
+(claim example Place)                                 ; la issue: un luogo con due ingressi
+(define example
+  (place (list (input "api" "~/src/api" "main" read-write)
+               (input "web" "~/src/web" "main" read-only))
+         (list (tool "go" "1.24"))
+         (list)
+         (list)
+         nothing
+         auto))
+
+(claim before Namespace)
+(define before (enter example (list api-before web)))
+
+(claim after Namespace)
+(define after (enter example (list api-after web)))
 
 ; Si entra: percorsi e porte distinti, e l'atterraggio esiste (go 1.24).
-(claim paths-ok (Distinct-paths (compose (example api-before))))
+(claim paths-ok (Distinct-paths before))
 (define paths-ok auto)
 
-(claim ports-ok (Distinct-ports (compose (example api-before))))
+(claim ports-ok (Distinct-ports before))
 (define ports-ok auto)
 
-(claim lands (Lands (compose (example api-before))))
+(claim lands (Lands before))
 (define lands auto)
 
 ; Il luogo è aperto: api dichiara ancora go 1.22.
-(claim still-open (¬ (Converged (compose (example api-before)))))
+(claim still-open (¬ (Converged before)))
 (define still-open auto)
 
 ; Il lavoro fatto: api dichiara go 1.24, e la issue si chiude.
-(claim closes (Converged (compose (example api-after))))
+(claim closes (Converged after))
 (define closes auto)

@@ -50,8 +50,8 @@
 
 ;; One value of a model, by name, as JSON: the same normal form as the YAML, for Nix to read with
 ;; builtins.fromJSON (ponteggio: a repo's needs).
-(define (value-json file name)
-  (parameterize ([current-languages languages])
+(define (value-json file name #:languages [langs languages])
+  (parameterize ([current-languages langs])
     (call-with-checked-file file
       (λ () (jsexpr->string (jsexpr (term->data (reify 0 (evaluate '() (tglob (resolve name)))))))))))
 

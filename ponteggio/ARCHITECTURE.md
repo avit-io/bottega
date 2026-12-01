@@ -1,6 +1,6 @@
 # ponteggio: ambienti guidati dalle issue
 
-Stato: **passi 1 e 2 fatti** (`lib.rkt`, `compose.rkt`, `tests/ponteggio.rkt`), il resto è idea. Viene prima dei flussi (`flussi/ARCHITECTURE.md`), che restano
+Stato: **passi 1 e 2 fatti** (`lib.rkt`, `surface.rkt`, `compose.rkt`, `tests/ponteggio.rkt`), il resto è idea. Viene prima dei flussi (`flussi/ARCHITECTURE.md`), che restano
 fermi: questo documento ne è la parte `world/`, e serve anche senza agenti.
 
 Il nome: il ponteggio si monta intorno alla parete per lavorarci, senza toccarla, e si smonta a
@@ -121,62 +121,54 @@ ingressi sono zero, e l'atterraggio è ciò che dichiara: la devShell di un repo
 un caso a parte. Se un vincolo cambia, cambia il commit nel lock e quindi l'ambiente: la
 riproducibilità viene dal lock, non dalla buona volontà.
 
-Nel modello, `Environment` e `Issue` diventano un tipo solo, `Place`; `Lands` e `Converged`
-parlano degli ingressi, e senza ingressi sono veri senza lavoro.
+Nel modello c'è un tipo solo, `Place`; `Lands` e `Converged` parlano degli ingressi, e senza
+ingressi sono veri senza lavoro.
 
-### Come si apre oggi (passo 2b, prima del dialetto)
+### Come si apre una issue
 
-La forma qui sopra è quella d'arrivo, con `#lang ponteggio`. Oggi i due ruoli sono ancora
-separati nel codice: il repo ha un `ponteggio.rkt` in `#lang prospettiva` con un valore
-`needs`, e la issue ha una richiesta a parte.
+Una issue è una directory con il suo `ponteggio.rkt`, quello con `uses`.
+`nix run github:avit-io/bottega#ponteggio -- DIR` legge il `ponteggio.rkt` di ogni ingresso e
+scrive due file, da non modificare a mano:
 
-Una issue è una directory con la sua richiesta, `issue.rkt`, scritta a mano:
-
-```racket
-(define wants
-  (request (list (checkout "bottega" "~/personal/bottega" "main" read-write)
-                 (checkout "sito" "~/personal/avit-io.github.io" "main" read-write))
-           (list)))                                     ; i vincoli della issue
-```
-
-`nix run github:avit-io/bottega#ponteggio -- DIR` legge il `ponteggio.rkt` di ogni repo e scrive
-due file, da non modificare a mano:
-
-- `term.rkt`: il termine della issue. Le dichiarazioni dei repo, la composizione, i teoremi
-  d'ingresso provati con `auto`, `converged` e `needs`: **il luogo presentato come un repo**, con
-  l'atterraggio come strumenti. Se un teorema non vale, la issue non si compone e il messaggio
-  dice quale;
-- `flake.nix`: `bottega.lib.ponteggio { file = ./term.rkt; }`, la stessa funzione di un repo da
-  solo. Dentro la directory, `nix develop` dà l'ambiente della issue.
+- `term.rkt`: il termine della issue. I luoghi degli ingressi, la composizione (`enter`), i
+  teoremi d'ingresso provati con `auto`, `converged` e `the-place`: **il luogo con l'atterraggio,
+  presentato come un repo**. Se un teorema non vale la issue non si compone, e il messaggio lo
+  dice con i nomi: «sito si legge soltanto e dichiara go 1.24, ma l'atterraggio è 1.27»;
+- `flake.nix`: la proiezione su `term.rkt`. Di default `bottega.lib.ponteggio`, la stessa
+  funzione di un repo da solo; `(projection "flake" "attributo")` nella issue ne sceglie
+  un'altra, con la stessa forma `{ file, tools }`. Dentro la directory, `nix develop` dà
+  l'ambiente della issue.
 
 Uno strumento è un attributo di nixpkgs, o un pacchetto che il flake di un repo esporta (dagger
 da bottega, agda da piforge attraverso il sito). Un pacchetto senza versione, come un wrapper, si
-dichiara senza: `(tool "agda" (list))`, «qualunque». Il lock (passo 3) sostituirà i path con i
-commit.
+dichiara senza: `(agda)`, «qualunque». Il lock (passo 3) sostituirà i path con i commit.
 
-## 4. Abbozzo
+## 4. Il dialetto e il modello
 
-La forma è in `ponteggio/issue.rkt`, controllata dal kernel. In breve:
+Un luogo si scrive in `#lang ponteggio`, a sezioni, tutte facoltative e ciascuna una volta:
 
 ```racket
-; nel repo: che cosa gli serve. Una versione è una sequenza di naturali.
-(define api
-  (environment (list (tool "go" (list 1 22)) (tool "golangci-lint" (list 1 61)))   ; strumenti
-               (list (service "postgres" 5432))                              ; servizi
-               (list (secret "DB_PASSWORD"))))                               ; segreti: solo il nome
-
-; nella issue: quali repo, come, e i vincoli propri della issue
-(define example
-  (issue (list (repo "api" "main" read-write api)      ; scrittura: «almeno» la sua versione
-               (repo "web" "main" read-only web))      ; lettura: «esattamente» la sua versione
-         (list (tool "go" (list 1 24)))))                 ; la issue: almeno go 1.24
+#lang ponteggio
+(uses (api "~/src/api" main write)                   ; solo una issue: gli ingressi
+      (web "~/src/web" main read))
+(tools (go "1.24") (golangci-lint "1.61") (agda))    ; «almeno»; senza versione: qualunque
+(services (postgres 5432))                           ; due servizi sulla stessa porta: errore
+(secrets DB_PASSWORD)                                ; solo il nome
+(projection "github:avit-io/bottega" "lib.ponteggio") ; solo una issue: chi fa la devShell
 ```
+
+La superficie (`surface.rkt`) lo riscrive in un valore `the-place : Place` di
+`ponteggio/lib.rkt`, e il kernel lo controlla: una versione che non è una versione (`"1.x"`) è
+un errore di tipo, come una regione che non esiste. La superficie nomina, con riga e colonna,
+ciò che vede dalla forma sola (una sezione sconosciuta, un nome ripetuto, due servizi sulla
+stessa porta); il resto lo prova il kernel. `ponteggio/issue.rkt` è un esempio scritto
+direttamente con il modello.
 
 Il tipo d'accesso decide il vincolo: chi si può scrivere può salire, chi si legge no. Teoremi:
 
 - all'ingresso: nessun percorso montato due volte; le porte dei servizi non collidono;
-  l'unificazione non è ⊥ (`Lands`): nessun repo in lettura è sotto l'atterraggio;
-- alla chiusura: ogni repo in scrittura dichiara esattamente l'atterraggio (`Converged`);
+  l'unificazione non è ⊥ (`Lands`): nessun ingresso in lettura è sotto l'atterraggio;
+- alla chiusura: ogni ingresso in scrittura dichiara esattamente l'atterraggio (`Converged`);
 - i segreti compaiono solo come nomi: non è un teorema, è la forma del dato.
 
 ## 5. Che cosa resta fuori, per ora
@@ -284,11 +276,11 @@ ambienti descrivono dove.
 2. a. un repo è una issue di un repo: `ponteggio.rkt` nel repo, `bottega.lib.ponteggio` ne fa
       la devShell (§6); provato su bottega stesso;
    b. una issue vera con due repo, le dichiarazioni lette dai repo, proiettata in una `devShell`
-      con l'atterraggio (§3, «Come si apre oggi»); provato con bottega e il sito;
-   c. il luogo (§3): `Version` come letterale (`"1.24"`, come `Port` e `Ip`); `Place` al posto
-      di `Environment` e `Issue`; `#lang ponteggio` con `uses`, `tools`, `services`, `secrets`,
-      le prove implicite, errori che nominano ciò che non va; la proiezione scelta nel luogo,
-      non fissa in `compose`;
+      con l'atterraggio; provato con bottega e il sito;
+   c. il luogo (§3, §4): `Version` come letterale (`"1.24"`, come `Port` e `Ip`); `Place` al
+      posto di `Environment` e `Issue`; `#lang ponteggio` con `uses`, `tools`, `services`,
+      `secrets`, `projection`, le prove implicite, errori che nominano ciò che non va; la
+      proiezione scelta nel luogo, non fissa in `compose`. Fatto;
 3. il lock e il namespace: il ref degli ingressi diventa vero; l'ambiente vede solo i montaggi;
    `term` e i file generati del §7;
 4. `ponteggio enter`: la sessione sull'ambiente;

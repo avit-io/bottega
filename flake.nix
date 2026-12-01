@@ -55,7 +55,8 @@
           export HOME=$TMPDIR PLTCOLLECTS="$PWD:"
           raco make bottega/main.rkt bottega/lib/*.rkt prospettiva/render.rkt prospettiva/language.rkt \
                     disegno/run.rkt disegno/language.rkt disegno/lib/*.rkt \
-                    affresco/run.rkt affresco/language.rkt affresco/lib/*.rkt
+                    affresco/run.rkt affresco/language.rkt affresco/lib/*.rkt \
+                    ponteggio/language.rkt ponteggio/lang/reader.rkt
         '';
         installPhase = ''
           mkdir -p $out/share/bottega
@@ -82,13 +83,15 @@
         version = "0.1";
         src = pkgs.lib.fileset.toSource {
           root = ./.;
-          fileset = pkgs.lib.fileset.unions [ ./info.rkt ./bottega ./prospettiva ./ponteggio/lib.rkt ./ponteggio/project.rkt ./ponteggio/compose.rkt ];
+          fileset = pkgs.lib.fileset.unions [ ./info.rkt ./bottega ./prospettiva
+            ./ponteggio/lib.rkt ./ponteggio/project.rkt ./ponteggio/compose.rkt ./ponteggio/read.rkt
+            ./ponteggio/dialect.rkt ./ponteggio/surface.rkt ./ponteggio/language.rkt ./ponteggio/lang ];
         };
         nativeBuildInputs = [ pkgs.racket pkgs.makeWrapper ];
         meta.mainProgram = "ponteggio-compose";
         buildPhase = ''
           export HOME=$TMPDIR PLTCOLLECTS="$PWD:"
-          raco make ponteggio/project.rkt ponteggio/compose.rkt
+          raco make ponteggio/project.rkt ponteggio/compose.rkt ponteggio/language.rkt ponteggio/lang/reader.rkt
         '';
         installPhase = ''
           mkdir -p $out/share && cp -r . $out/share/bottega
@@ -99,29 +102,28 @@
         '';
       };
 
-      # A repo's needs, its ponteggio.rkt, as a devShell: a repo alone is an issue of one repo, and
-      # its landing is what it declares (ponteggio/ARCHITECTURE.md §6). Import from derivation: Nix
-      # runs the declaration to know the packages, once per version of the file.
+      # A place as a devShell: a repo's ponteggio.rkt, or an issue's term.rkt, whose tools are the
+      # landing (ponteggio/ARCHITECTURE.md §3). Import from derivation: Nix runs the place to know
+      # the packages, once per version of the file.
       #   devShells.default = bottega.lib.ponteggio { file = ./ponteggio.rkt; };
       # A tool is a nixpkgs attribute, or one of `tools`, at least at the declared version.
       # ponytail: a pre-release (1.0.0-beta.28) is compared by its numbers only, like a Version (§5).
       ponteggio = { file, tools ? { }, shellHook ? "" }:
         let
-          json = pkgs.runCommand "ponteggio-needs.json" { } ''
+          json = pkgs.runCommand "ponteggio-place.json" { } ''
             export HOME=$TMPDIR
             ${projector}/bin/ponteggio-project ${file} > $out
           '';
-          needs = builtins.fromJSON (builtins.readFile json);
-          dotted = v: builtins.concatStringsSep "." (map toString v);
+          place = builtins.fromJSON (builtins.readFile json);
           release = v: builtins.head (builtins.split "-" v);
-          # A package without a version (a wrapper) passes only a declaration without one: (list).
+          # A package without a version (a wrapper) passes only a tool declared without one.
           package = t:
             let p = (pkgs // tools).${t.name} or (throw "ponteggio: ${t.name} is neither in nixpkgs nor in tools");
-            in if t.version == [ ] then p
-               else if !(p ? version) then throw "ponteggio: ${t.name} ${dotted t.version} declared, but the package has no version"
-               else if pkgs.lib.versionAtLeast (release p.version) (dotted t.version) then p
-               else throw "ponteggio: ${t.name} ${dotted t.version} declared, ${p.version} available";
-        in pkgs.mkShell { packages = map package needs.tools; inherit shellHook; };
+            in if t.version == "" then p
+               else if !(p ? version) then throw "ponteggio: ${t.name} ${t.version} declared, but the package has no version"
+               else if pkgs.lib.versionAtLeast (release p.version) t.version then p
+               else throw "ponteggio: ${t.name} ${t.version} declared, ${p.version} available";
+        in pkgs.mkShell { packages = map package place.tools; inherit shellHook; };
 
       # An affresco program: compiling it checks its types and proofs; bin/<name> PORT serves it.
       #   bottega.lib.affresco { src = ./.; program = "app.rkt"; name = "app"; }

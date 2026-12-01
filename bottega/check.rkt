@@ -8,7 +8,7 @@
 (require racket/runtime-path racket/path racket/string racket/list racket/match syntax/modresolve
          "core/state.rkt" "core/surface.rkt" "core/define.rkt" "core/ast.rkt" "core/eval.rkt" "core/print.rkt")
 (provide check-module check-file check-string call-with-checked-file call-with-prelude
-         split-requires prelude? register-library! current-languages current-implicit)
+         split-requires prelude? register-library! current-languages current-implicit current-surfaces)
 
 (define-runtime-path lib-dir "lib")
 (define-runtime-path prelude-path "lib/prelude.rkt")
@@ -30,6 +30,11 @@
 ;; The modules a dialect's programs require without saying so (affresco: its Html).
 (define current-implicit (make-parameter '()))
 
+;; A dialect with a surface of its own: #lang name → a procedure from the module's forms to
+;; bottega forms (ponteggio: (tools (go "1.24")) becomes a Place). Applied wherever a module of
+;; that #lang is read, so the editor, the checker and the runners see the same program.
+(define current-surfaces (make-parameter (hash)))
+
 ;; --- reading ---
 
 ;; The forms of a module file, after its #lang line.
@@ -41,7 +46,7 @@
       (unless (member lang (current-languages))
         (error 'bottega "~a: only modules in ~a can be required here" path
                (string-join (map (λ (l) (string-append "#lang " l)) (current-languages)) " or ")))
-      (read-forms path in))))
+      ((hash-ref (current-surfaces) lang (λ () values)) (read-forms path in)))))
 
 (define (read-forms name in)
   (let loop ([acc '()])
