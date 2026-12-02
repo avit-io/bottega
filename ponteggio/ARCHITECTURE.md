@@ -227,7 +227,12 @@ luogo, e la vede col nome di sempre: uno split con `#{pane_current_path}` ripart
 
 Resta da sapere: dentro, `git worktree list` mostra ancora `mnt/<repo>` (è il percorso che il `.git`
 comune conosce); una directory nata solo nella issue fuori non esiste, e uno split aperto lì
-riparte dalla radice; un editor lanciato fuori dal luogo vede il checkout di sempre, come deve.
+riparte dalla radice; un editor lanciato fuori dal luogo vede il checkout di sempre, come deve. Il
+contrario: una directory che c'è solo nel checkout di sempre (ignorata da git) dentro non esiste, e la
+porta parte dalla radice del repo. Una issue la cui directory sta sotto il percorso di sempre di un
+repo che monta resterebbe coperta: per ora non si fa, poi `compose` lo rifiuterà. Dentro, gli altri
+worktree del repo non esistono: un `git worktree prune` nel luogo ne cancellerebbe i metadati nel
+`.git` comune.
 
 ### Un repo da solo è una issue di un repo
 

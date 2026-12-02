@@ -98,7 +98,13 @@
    (string-append*
     (for/list ([m ms])
       (format "  ~a/*) here=~a${PWD#~a} ;;\n" (sh-quote (mount-mnt m)) (sh-quote (mount-home m)) (sh-quote (mount-mnt m)))))
-   (string-append* (for/list ([m ms]) (format "  ~a/*) here=$PWD ;;\n" (sh-quote (mount-home m)))))
+   ;; una directory che c'è solo nel checkout di sempre (ignorata da git) dentro non esiste: lo si
+   ;; chiede da fuori a mnt/<nome>, e se manca si parte dalla radice del repo, invece di un bwrap che
+   ;; non riesce a entrarci e chiude la finestra
+   (string-append*
+    (for/list ([m ms])
+      (define-values (h n) (values (sh-quote (mount-home m)) (sh-quote (mount-mnt m))))
+      (format "  ~a/*) if [ -d ~a\"${PWD#~a}\" ]; then here=$PWD; else here=~a; fi ;;\n" h n h h)))
    (format "  ~a/*) here=$PWD ;;\nesac\n" (sh-quote d))
    (format "exec ~a \\\n  ~a \\\n  --chdir \"$here\" \\\n  bash --rcfile ~a -i\n"
            (sh-quote bwrap)
