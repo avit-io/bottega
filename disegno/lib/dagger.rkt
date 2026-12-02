@@ -8,7 +8,7 @@
 ; is not a Bool: it is a step of the plan that asks the world.
 ; The plan is the common one (bottega/lib/plan.rkt): disegno brings descriptions, Obj, and two
 ; lines of the table of primitives: (effect e) and (observation o). Its handler (disegno/run.rkt)
-; answers them; then, branch and otherwise are not disegno's.
+; answers them; then, branch and or-else are not disegno's.
 ; ponytail: the argument of Export is documentation; there are only directory exports.
 
 (claim Remote (→ Type (Type 1)))
@@ -169,7 +169,7 @@
     ((ask (observation o)) (just (nodes o)))
     ((branch c a b)        (both (descriptions c) (both (descriptions a) (descriptions b))))
     ((then a b)            (both (descriptions a) (descriptions b)))
-    ((otherwise a b)       (both (descriptions a) (descriptions b)))
+    ((or-else a b)         (both (descriptions a) (descriptions b)))
     ((attempt a)           (descriptions a))
     ((read-as _ a)         (descriptions a))
     ((bind _ _)            nothing)
@@ -221,7 +221,7 @@
   (match n
     ((branch c a b)    (chosen (observed c) (histories c) (histories a) (histories b)))
     ((then a b)        (after (histories a) (histories b)))
-    ((otherwise a b)   (++ (histories a) (histories b)))   ; b after a failure of a: the worst case, b alone
+    ((or-else a b)     (++ (histories a) (histories b)))   ; a, or b after a failure of a: the worst case, b alone
     ((ask (effect e))  (list (list (did e))))
     ((attempt a)       (histories a))
     ((read-as _ a)     (histories a))

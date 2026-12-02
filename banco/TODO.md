@@ -41,6 +41,13 @@ Le cose che mancano per usarlo ogni giorno, nell'ordine in cui le farei. Il perc
 - [x] **Liste.** `for-each` (un passo per elemento) ed `each` (ne raccoglie le risposte). Una
       lista di piani non si scrive: `List` vuole un `Type`, `Cmd` è un universo su.
 - [x] **Testo.** `lines`, `trim`.
+- [x] **`||`.** `(or-else a b)`, forma di controllo del piano: se `a` fallisce, `b`, con la sua
+      risposta; `a` parla al terminale. Ha preso il posto di `otherwise` (pulisci e rilancia),
+      che nessuno usava: si scrive `(or-else a (then pulizia (fail "…")))`.
+- [x] **stderr.** `(errors-to "f" p)` per ogni programma di `p`; `(quiet p)` lo butta.
+- [x] **Argomenti.** `args : Cmd (List String)`, una richiesta (riga `arguments`): `banco script.rkt a b`.
+- [x] **Prompt semplice.** Con expeditor il prompt è senza colori: expeditor riempie le righe
+      dopo la prima con la lunghezza grezza del prompt, escape compresi, e la riga si rompeva.
 - [ ] **Completamento con Tab, per tipo.** Si mette un `TODO` dove sta il cursore e si chiede al
       checker l'obiettivo; le proposte sono i nomi che hanno il tipo giusto (R2). L'editor di riga
       (expeditor) passa al completatore solo il prefisso, non la riga: serve un tasto Tab nostro.

@@ -116,7 +116,7 @@
               (sort (hash-ref t 'fields) string<? #:key (λ (f) (hash-ref f 'name)))))
 
 ;; The junctions the runner realizes itself: constructors too, not engine fields. The control
-;; (then, branch, otherwise) is the common plan's (bottega/lib/plan.rkt): here only descriptions.
+;; (then, branch, or-else) is the common plan's (bottega/lib/plan.rkt): here only descriptions.
 ;; A name ending in ! is a description the plan hands to the world: an effect (Obj Kind.export),
 ;; (ask (effect d)), or an observation (Obj Kind.bool), (ask (observation d)).
 (define core-nodes
