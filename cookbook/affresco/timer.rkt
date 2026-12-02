@@ -5,9 +5,9 @@
 ; tempo, un tick al secondo, ma solo mentre corre. Il runtime accende e spegne i timer quando
 ; le iscrizioni cambiano, e manda al browser le differenze anche senza un clic.
 ;
-;   racket cookbook/affresco/timer.rkt serve 8080   il cronometro, su http://localhost:8080
+;   racket cookbook/affresco/timer.rkt run 8080     il cronometro, su http://localhost:8080
 
-(require bottega/lib/text)
+(require bottega/lib/text affresco/lib/html)
 
 (record Model
   (seconds Nat)

@@ -5,8 +5,8 @@
 ; I teoremi sono le invarianti della proiezione: che cosa resta uguale passando da un ambiente
 ; all'altro, e che cosa una piattaforma non ammette. Si provano compilando, per ogni ambiente.
 ;
-;   racket cookbook/prospettiva/service.rkt show qa         il YAML di qa
-;   racket cookbook/prospettiva/service.rkt render out      out/<ambiente>/values.yaml
+;   racket cookbook/prospettiva/service.rkt plan qa         il YAML di qa
+;   racket cookbook/prospettiva/service.rkt run out         out/<ambiente>/values.yaml
 ;   nix build .#example                                     lo stesso, come derivazione
 
 (require bottega/lib/text bottega/lib/net bottega/lib/aws)
