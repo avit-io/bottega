@@ -6,8 +6,7 @@
 (provide (struct-out exn:fail:bottega) here at oops
          (struct-out global) lookup define-global! global-kind? constructor?
          current-scope current-own current-origin resolve scope-ref declare! import-scope! display-name
-         register-builtin-keys! builtin-key-kind builtin builtin? builtin-key bind-builtin!
-         register-root-namespace! root-field
+         builtin-key-kind builtin builtin? builtin-key bind-builtin!
          privileged
          new-meta! meta-solution meta-name meta-type solve-meta!
          record-signature! signature-of
@@ -92,12 +91,12 @@
 
 ;; --- builtins -------------------------------------------------------------------------------
 
-;; The library names the core knows about, like Agda's BUILTIN. The keys are a closed list; the
-;; library binds each key to one of its names with (builtin key name). So the checker never
+;; The library names the core knows about, like Agda's BUILTIN. The core's keys are a closed list;
+;; the library binds each key to one of its names with (builtin key name). So the checker never
 ;; names the library: numerals, strings, paths, lists, auto and acceleration go through here.
-;; key → the kind of global it must name. A dialect adds its own keys (disegno: the plan's Obj
-;; and main's inputs) with register-builtin-keys!.
-(define (register-builtin-keys! keys) (for ([k keys]) (hash-set! builtin-keys (car k) (cdr k))))
+;; key → the kind of global it must name. A library may also bind a key of its own (disegno: Obj,
+;; affresco: the view's nodes), so that its handler finds a constructor whatever it is called: the
+;; core does not know those keys, and checks no kind for them (PRINCIPLES.md L5).
 (define (builtin-key-kind key) (hash-ref builtin-keys key #f))
 (define builtin-keys
   (make-hasheq
@@ -109,15 +108,6 @@
     (abs . data) (root . con) (slash . con) (rel . data) (here . con) (step . con) (segment . data)
     (duration . data) (instant . data) (ip . data) (cidr . data)
     (plus . def) (monus . def) (times . def) (leq? . def) (lt? . def) (nat-eq? . def) (pow2 . def))))
-
-;; Root namespaces: a name x that is not defined is looked up as Prefix.x. Disegno registers
-;; "Query", so (container) is the schema's root field Query.container.
-(define root-namespaces '())
-(define (register-root-namespace! prefix) (set! root-namespaces (append root-namespaces (list prefix))))
-(define (root-field x)
-  (for/or ([p root-namespaces])
-    (define n (resolve (string->symbol (format "~a.~a" p x))))
-    (and (lookup n) n)))
 
 (define current-builtins (make-parameter (make-hasheq)))     ; key → name
 (define current-builtin-of (make-parameter (make-hasheq)))   ; name → key

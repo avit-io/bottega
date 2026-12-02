@@ -8,7 +8,7 @@
 ;; Syntax objects come in, ast.rkt nodes go out; positions are kept on every node.
 
 (require racket/list racket/string syntax/parse "ast.rkt" "state.rkt")
-(provide parse-program parse-expr syntax-loc register-sugar!)
+(provide parse-program parse-expr syntax-loc)
 
 (define (syntax-loc s)
   (srcloc (syntax-source s) (syntax-line s) (syntax-column s) (syntax-position s) (syntax-span s)))
@@ -17,10 +17,19 @@
 
 (define declaration-keywords '(claim define data record extern builtin))
 
-;; Sugar of a dialect: a form whose head is registered here is rewritten, syntax to syntax, into
-;; forms of the core before parsing. Disegno: (begin a b) is (then a b), (when c a) is (branch c a skip).
-(define sugar (make-hasheq))                     ; head → (syntax → syntax)
-(define (register-sugar! head rewrite) (hash-set! sugar head rewrite))
+;; The plan's sugar, as in Scheme, the same for every world (PRINCIPLES.md L5): rewritten, syntax
+;; to syntax, into the common plan (bottega/lib/plan.rkt) before parsing. No world adds its own.
+;;   (begin a b c)     (then a (then b c))
+;;   (when c a)        (branch c (then a skip) skip)      a step of any type; the answer is ⊤
+;;   (unless c a)      (branch c skip (then a skip))
+(define sugar
+  (hasheq
+   'begin (λ (stx)
+            (define xs (cdr (syntax->list stx)))
+            (when (null? xs) (raise-syntax-error 'begin "empty begin" stx))
+            (let loop ([xs xs]) (if (null? (cdr xs)) (car xs) (rebuild stx `(then ,(car xs) ,(loop (cdr xs)))))))
+   'when (λ (stx) (syntax-parse stx [(_ c a) (rebuild stx `(branch ,#'c (then ,#'a skip) skip))]))
+   'unless (λ (stx) (syntax-parse stx [(_ c a) (rebuild stx `(branch ,#'c skip (then ,#'a skip)))]))))
 
 (define (sugar-of stx)
   (syntax-parse stx
@@ -211,10 +220,15 @@
 ;; single constructor service, and the projections Service.name, Service.replicas, …
 ;; In the types of later fields an earlier field f becomes (Service.f r).
 ;; With parameters, (record (Affine P V (≤ (→ P P Type))) …): implicit in constructor and projections;
-;; a parameter without a type is a Type.
+;; a parameter without a type is a Type. (record R : (Type 1) …) lives a universe up: a field
+;; that is a plan, or a function to one (disegno's Registry).
 (define (record->declarations stx)
-  (syntax-parse stx
-    [(_ head (f:id T) ...)
+  (syntax-parse stx #:datum-literals (:)
+    [(_ head : U (f:id T) ...) (record->declarations* stx #'head #'U #'(f ...) #'(T ...))]
+    [(_ head (f:id T) ...) (record->declarations* stx #'head #'Type #'(f ...) #'(T ...))]))
+
+(define (record->declarations* stx head U fs Ts)
+  (with-syntax ([head head] [U U] [(f ...) fs] [(T ...) Ts])
      (define-values (name params)
        (syntax-parse #'head
          [n:id (values (syntax-e #'n) '())]
@@ -229,7 +243,7 @@
      (define (proj f) (string->symbol (format "~a.~a" name f)))
      (define (forall body) (if (null? params) body `(∀ ,params ,body)))
      (define (pi bs body) (if (null? bs) body `(Π ,bs ,body)))
-     (define data-type (if (null? params) 'Type `(Π ,params Type)))
+     (define data-type (if (null? params) (syntax->datum #'U) `(Π ,params ,(syntax->datum #'U))))
      (cons (rebuild stx `(data ,name : ,data-type (,k : ,(forall (pi fields self)))))
            (append-map
             (λ (field i)
@@ -238,7 +252,7 @@
              (define pattern `(,k ,@(for/list ([j (length fields)]) (if (= i j) '%v '_))))
              (list (rebuild stx `(claim ,(proj (car field)) ,(forall `(Π ((%r ,self)) ,type))))
                    (rebuild stx `(define (,(proj (car field)) %r) (match %r (,pattern %v))))))
-            fields (range (length fields))))]))
+            fields (range (length fields))))))
 
 (define (replace-fields t earlier proj)          ; t: syntax; an earlier field f → (proj-f %r)
   (syntax-parse t

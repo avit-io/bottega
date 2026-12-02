@@ -2,6 +2,9 @@
 ;; banco: the prompt, and the world of processes (banco/IDEA.md). A line is a bottega term: it is
 ;; checked, computed into a value, and only if that value is a plan (Cmd, or a Proc) does apply
 ;; (bottega/apply.rkt) touch the world. Every run ends in an Outcome, never in an exception.
+;; One language, one environment (PRINCIPLES.md L5): the vocabularies of the worlds are in scope
+;; from the start, as Lisp's primitives, so a line mixes them with no require: a pipeline of
+;; disegno, a process, the place of an issue. Each request goes to its world's handler.
 ;;   racket banco/main.rkt          the prompt, in Ocra Scura
 ;;   ,plan e   the plan of e, without running it      ,type e   its type      ,quit
 ;; At the prompt a call to a name that is not in scope but is a program, (git "status"), is
@@ -9,11 +12,12 @@
 ;; ponytail: the programs come from PATH; inside a ponteggio place they will be the landing's tools (P5).
 ;; ponytail: the line is coloured as Racket (expeditor), not yet by what it does (Ocra roles, after the check).
 
-(require racket/match racket/list racket/string racket/port racket/pretty bottega/apply disegno/run
+(require racket/match racket/list racket/string racket/port racket/pretty bottega/apply
+         disegno/run ponteggio/world
          bottega/check bottega/core/state bottega/core/surface bottega/core/elab
          bottega/core/eval bottega/core/print bottega/core/term bottega/core/kernel json
          (only-in affresco/ocra colors) expeditor racket/file)
-(provide call-with-session eval-line check-session replay)
+(provide call-with-session eval-line show-line check-session replay)
 
 ;; --- Ocra Scura, from the one source ---
 
@@ -34,52 +38,35 @@
 (define pending (make-parameter #f))        ; box: claims waiting for their define
 (define names (make-parameter #f))          ; banco's world's names, as the checker knows them
 
+;; The environment of the prompt: the plan, and every world's vocabulary.
+(define vocabulary '(bottega/lib/plan banco/lib/proc banco/lib/cmd disegno/lib/dagger ponteggio/lib/place))
+
 (define (call-with-session thunk)
   (with-fresh-state
    (λ ()
      (parameterize ([loaded (make-hash)] [pending (box '())])
-       (current-languages (list "bottega" "disegno"))   ; a line may require a disegno module, and run it
-       (check-forms #f (list (datum->syntax #f '(require bottega/lib/plan banco/lib/cmd))) (loaded))
-       (parameterize ([names (for/hasheq ([n '(Proc Out Chdir exec into out)]) (values n (resolve n)))])
+       (check-forms #f (list (datum->syntax #f `(require ,@vocabulary))) (loaded))
+       (parameterize ([names (for/hasheq ([n '(Proc Out exec into out)]) (values n (resolve n)))])
          (with-plan thunk))))))
 
 (define (N x) (hash-ref (names) x))
 
-;; (git "status") → (run (exec "git" (list "status"))), for a head that is a program and not a name.
-;; A call that gives a disegno Export, (build (host ".")), → (the (Cmd ⊤) (ask (build …))): a step
-;; of the plan that disegno answers (B6: the type says who runs it, nobody writes it).
-;; (host "dir") → the host directory dir, from here: the one way a line reads the host for Dagger.
-;; The binders of λ, claim, define, data and record are left alone.
-(define (core-name? x) (and (symbol? x) (regexp-match? #rx"^%" (symbol->string x))))
-
+;; The sugar of the prompt, a function from term to term that ,plan shows (L1):
+;;   (git "status")   → (run (exec "git" (list "status"))), for a head that is a program and not a name
+;;   (host "src")     → (host "/abs/src"): a host path is from where the line is written
+;;   (cd)             → (cd "~")
+;; The binders of λ, claim, define, data and record are left alone. Nothing else: which world
+;; answers a step is said by its request, in the plan (B6).
 (define (program? x)
   (and (symbol? x) (not (scope-ref x)) (find-executable-path (symbol->string x)) #t))
 
-(define (gives-export? x)                       ; a name in scope whose type ends in an Export
-  (define g (and (symbol? x) (scope-ref x)))
-  (define gl (and g (not (core-name? g)) (lookup g)))
-  (and gl (global-type gl)
-       (let loop ([t (force (global-type gl))] [l 0])
-         (match t
-           [(vpi _ _ _ _ _) (loop (force (pi-codomain t (vvar l))) (+ l 1))]
-           [_ (export-type? t)]))))
-
-(define (hosts d)                               ; (host "dir") → (%host-dir "/abs/dir")
+(define (hosts d)
   (match d
-    [(list 'host (? string? p)) `(%host-dir ,(path->string (simplify-path (path->complete-path (expand-user-path p)))))]
+    [(list 'host (? string? p)) `(host ,(path->string (simplify-path (path->complete-path (expand-user-path p)))))]
     [(? list?) (map hosts d)]
     [_ d]))
 
-(define (reserved d)                            ; a % name written by hand is refused: only (host …) makes one
-  (match d
-    [(? symbol?) (and (core-name? d) d)]
-    [(? list?) (ormap reserved d)]
-    [_ #f]))
-
-;; A line as written → the line the checker sees. A % name written by hand stops it here.
-(define (prepare written)
-  (let ([r (reserved written)]) (when r (oops "~a is reserved to the core" r)))
-  (hosts (rewrite written)))
+(define (prepare written) (hosts (rewrite written)))
 
 ;; Inside into a program is a Proc, a piece of the pipe; everywhere else it is a Cmd Out.
 (define (rewrite d #:proc [proc? #f])
@@ -93,7 +80,6 @@
     [(cons (? program? p) args)
      (define e `(exec ,(symbol->string p) (list ,@(map rewrite args))))
      (if proc? e `(run ,e))]
-    [(cons (? gives-export? f) args) `(the (Cmd ⊤) (ask ,(hosts d)))]   ; its arguments are disegno's
     [(? list?) (map rewrite d)]
     [_ d]))
 
@@ -109,7 +95,6 @@
                                        (if strict? (raise e) (begin (fail-line (exn-message e)) (quote rejected))))])
     (define d (prepare written))
     (define form (datum->syntax #f d stx))
-    (parameterize ([privileged (not (and (pair? d) (eq? (car d) (quote require))))])   ; the % names here come from (host …) only; a required module is checked as it is
     (match d
       [(list 'claim _ _) (set-box! (pending) (append (unbox (pending)) (list form))) 'pending]
       [(cons (or 'define 'data 'record 'require) _)
@@ -119,7 +104,7 @@
          (check-forms #f forms (loaded) #:prelude #f))
        (unless (check-only?) (printf "~a ~a\n" (paint 'terraverde "✓") (declared d)))
        'done]
-      [_ (evaluate-line form)]))))
+      [_ (evaluate-line form)])))
 
 (define (declared d)
   (match d
@@ -134,7 +119,6 @@
   (cond
     [(check-only?) 'done]
     [(eq? (head ty) (N 'Proc)) (evaluate-line (datum->syntax #f `(run ,(syntax->datum form))))]   ; a pipe at the prompt runs
-    [(export-type? ty) (evaluate-line (datum->syntax #f `(the (Cmd ⊤) (ask ,(syntax->datum form)))))]   ; a pipeline at the prompt runs
     [(eq? (head ty) (P 'Cmd))
      (define a (car (explicit ty)))
      (report (apply-plan v #t) (and (not (memq (head a) (list (N 'Out) (builtin 'unit)))) a))]
@@ -170,22 +154,21 @@
 
 (define (file-stream? p) (and (file-stream-port? p) p))
 
-(define (run-proc p _A tty?)
-  (define steps (pipeline p))
+(define (run-proc r tty?)                       ; (process p)
+  (define steps (pipeline (car (explicit r))))
   (define missing (for/first ([s steps] #:unless (find-executable-path (car s))) (car s)))
   (if missing
       (cons 'failed (failure 'missing missing))
       (spawn steps tty?)))
 
-(define (chdir c _A _tty?)
-  (define dir (vstr-s (force (car (explicit c)))))
+(define (chdir r _tty?)                         ; (chdir dir)
+  (define dir (vstr-s (force (car (explicit r)))))
   (define d (path->complete-path (expand-user-path dir)))
   (cond [(directory-exists? d) (current-directory (simplify-path d)) (cons 'done (vglob (builtin 'tt) '()))]
         [else (cons 'failed (failure 'refused (format "cd ~a: no such directory" dir)))]))
 
-;; The names are the session's: a world owns a type by its head, looked up when asked.
-(register-world! (λ (D) (and (names) (eq? (head D) (N 'Proc)))) run-proc)
-(register-world! (λ (D) (and (names) (eq? (head D) (N 'Chdir)))) chdir)
+(register-request! 'process run-proc)
+(register-request! 'chdir chdir)
 
 ;; Each step's stdout is the next one's stdin. The last one writes to the terminal (tty?) or is
 ;; captured. stderr always goes to the terminal. Like pipefail: the last code ≠ 0 is the outcome.
@@ -239,6 +222,12 @@
        (λ (o) (for ([d data]) (newline o) (pretty-write d o)))))
    (λ () (and started? file))))
 
+
+;; ,plan e and ,type e: e's plan (its value: nothing runs) or its type.
+(define (show-line cmd e)
+  (with-handlers ([exn:fail:bottega? (λ (x) (fail-line (exn-message x)))])
+    (define-values (v ty) (compute (datum->syntax #f (prepare (syntax->datum e)) e)))
+    (displayln (if (eq? cmd 'plan) (pretty (show-term v)) (paint 'syn-type (pretty (show-term ty)) #:italic #t)))))
 
 ;; Checks every form, runs nothing. Raises the first rejection.
 (define (check-session forms)
@@ -298,10 +287,7 @@
          [(list 'unquote 'quit) (loop-end saved-file)]
          [(list 'unquote (and cmd (or 'plan 'type)))
           (define e (next))
-          (unless (eof-object? e)
-            (with-handlers ([exn:fail:bottega? (λ (x) (fail-line (exn-message x)))])
-              (define-values (v ty) (parameterize ([privileged #t]) (compute (datum->syntax #f (prepare (syntax->datum e)) e))))
-              (displayln (if (eq? cmd 'plan) (pretty (show-term v)) (paint 'syn-type (pretty (show-term ty)) #:italic #t)))))
+          (unless (eof-object? e) (show-line cmd e))
           (loop)]
          [d
           (define status (with-handlers ([exn:break? (λ (_) (newline) (fail-line "interrupted") 'failed)])

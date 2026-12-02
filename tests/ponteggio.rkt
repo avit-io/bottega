@@ -5,7 +5,7 @@
 
 (require rackunit racket/file racket/string racket/list racket/runtime-path racket/port racket/system json
          racket/unix-socket net/base64
-         bottega/check (only-in prospettiva/dialect languages)
+         bottega/check
          ponteggio/read ponteggio/compose ponteggio/main ponteggio/factotum)
 
 (define-runtime-path root "..")
@@ -15,7 +15,7 @@
 
 (define (check-source src)
   (with-handlers ([exn:fail? exn-message])
-    (parameterize ([current-languages languages])
+    (let ()
       (check-string (cadr (regexp-match #px"^#lang prospettiva\n(.*)$" src))))
     #f))
 

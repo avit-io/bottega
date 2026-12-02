@@ -1,5 +1,5 @@
 {
-  description = "Bottega: a Racket core with three dialects, disegno, prospettiva and affresco";
+  description = "Bottega: one language, many worlds (disegno, banco, ponteggio, prospettiva, affresco)";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
 
@@ -56,8 +56,8 @@
           raco make bottega/main.rkt bottega/lib/*.rkt prospettiva/render.rkt prospettiva/language.rkt \
                     disegno/run.rkt disegno/language.rkt disegno/lib/*.rkt \
                     affresco/run.rkt affresco/language.rkt affresco/lib/*.rkt \
-                    ponteggio/language.rkt ponteggio/lang/reader.rkt \
-                    banco/main.rkt banco/language.rkt banco/lang/reader.rkt
+                    ponteggio/language.rkt ponteggio/lang/reader.rkt ponteggio/world.rkt ponteggio/lib/*.rkt \
+                    banco/main.rkt banco/language.rkt banco/lang/reader.rkt banco/lib/*.rkt
         '';
         installPhase = ''
           mkdir -p $out/share/bottega
@@ -88,7 +88,7 @@
           root = ./.;
           fileset = pkgs.lib.fileset.unions [ ./info.rkt ./bottega ./prospettiva
             ./ponteggio/lib.rkt ./ponteggio/project.rkt ./ponteggio/compose.rkt ./ponteggio/main.rkt ./ponteggio/factotum.rkt ./ponteggio/read.rkt
-            ./ponteggio/dialect.rkt ./ponteggio/surface.rkt ./ponteggio/language.rkt ./ponteggio/lang ];
+            ./ponteggio/surface.rkt ./ponteggio/language.rkt ./ponteggio/lang ];
         };
         nativeBuildInputs = [ pkgs.racket pkgs.makeWrapper ];
         meta.mainProgram = "ponteggio";

@@ -21,15 +21,15 @@
 
 ; --- the interfaces ---
 
-(record Registry
+(record Registry : (Type 1)
   (image (→ String String String))                   ; repo, tag → the reference
   (push (→ Container String String (Export Dir)))   ; container, repo, tag
   (has? (→ String String (Remote Bool))))           ; is repo:tag already there?
 
-(record Gitops                                         ; a single commit for all the folders
+(record Gitops : (Type 1)                              ; a single commit for all the folders
   (set-image (→ (List Rel) String String (Export Dir))))   ; where, image, commit message
 
-(record Deployer
+(record Deployer : (Type 1)
   (deploy (→ String (Export Dir)))                 ; an application
   (healthy? (→ String (Remote Bool)))
   (restart (→ String (Export Dir))))                ; restarts, without changing the desired state

@@ -51,10 +51,10 @@
 (claim argocd-restart (→ Argocd String String (Export Dir)))   ; app, resource kind (Deployment, StatefulSet)
 (define (argocd-restart ac app kind) (apply (argocd-cli ac) (argocd-args (list "app" "actions" "run" app "restart" "--kind" kind))))
 
-(claim argocd-command? (→ String (Export Dir) Bool))   ; (argocd-command? "sync"): for Before and Precedes
+(claim argocd-command? (→ String Effect Bool))   ; (argocd-command? "sync"): for Before and Precedes
 (define (argocd-command? op n)
   (match n
-    ((apply _ (:: _ (:: _ (:: _ (:: (arg-text a) (:: (arg-text b) (:: (arg-text c) _)))))))
+    ((apply! _ (:: _ (:: _ (:: _ (:: (arg-text a) (:: (arg-text b) (:: (arg-text c) _)))))))
      (and (same? a "argocd") (and (same? b "app") (same? c op))))
     (_ false)))
 

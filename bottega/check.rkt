@@ -1,14 +1,14 @@
 #lang racket/base
 ;; Checking a bottega module: the prelude, then its requires (each module once, from its
-;; source), then its declarations in order. The modules in a library directory (bottega/lib,
-;; and those dialects register) are the standard library: only there are extern and builtin allowed.
+;; source), then its declarations in order. The modules in a world's lib directory (bottega/lib,
+;; disegno/lib…) are the standard library: only there are extern and builtin allowed.
 ;; ponytail: dependencies are rechecked from source on every check; cache them if it gets slow.
 ;; ponytail: the first error stops the module.
 
 (require racket/runtime-path racket/path racket/string racket/list racket/match syntax/modresolve
          "core/state.rkt" "core/surface.rkt" "core/define.rkt" "core/ast.rkt" "core/eval.rkt" "core/print.rkt")
 (provide check-module check-file check-string call-with-checked-file call-with-prelude check-forms
-         split-requires prelude? register-library! current-languages current-implicit current-surfaces)
+         split-requires prelude? current-implicit)
 
 (define-runtime-path lib-dir "lib")
 (define-runtime-path prelude-path "lib/prelude.rkt")
@@ -17,23 +17,26 @@
 
 (define (prelude? path) (and (path? path) (equal? (normal path) (normal prelude-path))))
 
-;; The library directories: bottega/lib, and those of the dialects.
-(define library-dirs (list lib-dir))
-(define (register-library! dir) (unless (member dir library-dirs) (set! library-dirs (append library-dirs (list dir)))))
-
+;; The curated libraries: the lib directory of every world next to bottega (bottega/lib,
+;; disegno/lib, banco/lib…). Nobody registers them: a world is a library (PRINCIPLES.md L5).
+(define root (simplify-path (build-path lib-dir 'up 'up)))
 (define (in-library? path)
-  (and path (for/or ([d library-dirs]) (string-prefix? (path->string (normal path)) (path->string (normal d))))))
-
-;; The #lang names a module may require: bottega, and the dialect being compiled.
-(define current-languages (make-parameter '("bottega")))
+  (and path
+       (let*-values ([(dir) (path-only (normal path))]
+                     [(world name _) (split-path dir)])
+         (and (path? name) (equal? (path->string name) "lib") (path? world)
+              (equal? (simplify-path (build-path world 'up)) root)))))
 
 ;; The modules a dialect's programs require without saying so (affresco: its Html).
 (define current-implicit (make-parameter '()))
 
-;; A dialect with a surface of its own: #lang name → a procedure from the module's forms to
-;; bottega forms (ponteggio: (tools (go "1.24")) becomes a Place). Applied wherever a module of
-;; that #lang is read, so the editor, the checker and the runners see the same program.
-(define current-surfaces (make-parameter (hash)))
+;; A notation (PRINCIPLES.md L5): #lang X reads a file with X/surface.rkt's surface, a procedure
+;; from the module's forms to bottega forms (ponteggio: (tools (go "1.24")) becomes a Place), if
+;; X has one. It says how a file is read, never what it means; any module may require any other.
+(define (surface-of lang)
+  (with-handlers ([exn:fail:filesystem:missing-module? (λ (_) values)]
+                  [exn:fail:contract? (λ (_) values)])          ; X/surface.rkt without a surface
+    (dynamic-require (string->symbol (format "~a/surface" lang)) 'surface)))
 
 ;; --- reading ---
 
@@ -43,10 +46,8 @@
     (λ (in)
       (port-count-lines! in)
       (define lang (let ([m (regexp-match #px"^#lang ([a-z]+)[ \t]*$" (read-line in))]) (and m (cadr m))))
-      (unless (member lang (current-languages))
-        (error 'bottega "~a: only modules in ~a can be required here" path
-               (string-join (map (λ (l) (string-append "#lang " l)) (current-languages)) " or ")))
-      ((hash-ref (current-surfaces) lang (λ () values)) (read-forms path in)))))
+      (unless lang (error 'bottega "~a: not a bottega module" path))
+      ((surface-of lang) (read-forms path in)))))
 
 (define (read-forms name in)
   (let loop ([acc '()])

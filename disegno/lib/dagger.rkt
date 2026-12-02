@@ -1,18 +1,61 @@
 #lang disegno
 ; Dagger: the plan as data, the short names and the plan's properties.
 
-(require bottega/lib/text bottega/lib/paths bottega/lib/net "values.rkt" "engine.rkt")
+(require bottega/lib/text bottega/lib/paths bottega/lib/net bottega/lib/plan "values.rkt" "engine.rkt")
 
 ; Two times, two conditionals: if (in the prelude) decides on known values when the plan is built;
-; branch on observations, which exist only during execution. A (Remote Bool) is not a Bool.
-; ponytail: the argument of Remote and Export is documentation; there are only boolean observations
-; and directory exports. An indexed Kind will be needed when there are others.
+; branch (the common plan's) on observations, which exist only during execution. A (Remote Bool)
+; is not a Bool: it is a step of the plan that asks the world.
+; The plan is the common one (bottega/lib/plan.rkt): disegno brings descriptions, Obj, and two
+; lines of the table of primitives: (effect e) and (observation o). Its handler (disegno/run.rkt)
+; answers them; then, branch and otherwise are not disegno's.
+; ponytail: the argument of Export is documentation; there are only directory exports.
 
-(claim Remote (→ Type Type))
-(define (Remote _) (Obj Kind.bool))
+(claim Remote (→ Type (Type 1)))
+(define (Remote A) (Cmd A))
 
-(claim Export (→ Type Type))
-(define (Export _) (Obj Kind.export))
+(claim Export (→ Type (Type 1)))
+(define (Export _) (Cmd ⊤))
+
+; The descriptions the plan hands to the world: what an effect does, what an observation asks.
+(claim Effect Type)
+(define Effect (Obj Kind.export))
+
+(claim Observation Type)
+(define Observation (Obj Kind.bool))
+
+(claim observe (→ Observation (Remote Bool)))
+(define (observe o) (ask (observation o)))
+
+(claim export (→ Effect (Export Directory)))
+(define (export e) (ask (effect e)))
+
+; --- the effects and the observations, as steps of the plan ---
+
+(claim overlay (→ String Directory (Export Directory)))     ; adds to what is at the destination
+(define (overlay path d) (export (overlay! path d)))
+
+(claim replace (→ String Directory (Export Directory)))     ; replaces it
+(define (replace path d) (export (replace! path d)))
+
+(claim publish (→ Container Image (Export Directory)))
+(define (publish c address) (export (publish! c address)))
+
+(claim apply (→ Container (List Arg) (Export Directory)))   ; a command as an effect, outside the cache
+(define (apply c args) (export (apply! c args)))
+
+(claim start (→ Service (Export Directory)))          ; a service alive until the end of the session
+(define (start s) (export (start! s)))
+
+(claim passes? (→ Container (Remote Bool)))      ; the exit code of a try-exec is 0
+(define (passes? c) (observe (passes! c)))
+
+(claim probe (→ Container (List Arg) (Remote Bool)))   ; a command on the world, outside the cache
+(define (probe c args) (observe (probe! c args)))
+
+; The schema's root: an empty container.
+(claim container Container)
+(define container Query.container)
 
 ; The boundary with the host: the user reads the host only through (Host "path") in main's signature.
 
@@ -65,7 +108,7 @@
 (define (put d path source) (Directory.with-directory d path source))
 
 (claim exists? (→ Dir Abs (Remote Bool)))
-(define (exists? d path) (Directory.exists d path))
+(define (exists? d path) (observe (Directory.exists d path)))
 
 ; --- container: with-exec declares a command, it does not run it ---
 ; Schema fields are written without a prefix: (from c "alpine") is Container.from because c is
@@ -110,80 +153,133 @@
 (claim images (→ (Obj k) (List Image)))
 (define (images p) (concat-map image-of (nodes p)))
 
+(claim both (→ (Maybe (List Any)) (Maybe (List Any)) (Maybe (List Any))))
+(define (both x y)
+  (match* (x y)
+    (((just a) (just b)) (just (++ a b)))
+    ((_ _)               nothing)))
+
+; The descriptions a plan hands to the world, in every branch, with all their sub-plans; nothing
+; if a bind hides what follows (it is known only while running). (Described P p): P holds for
+; them, and there is no bind: a property of what a plan asks, proved by computing.
+(claim descriptions (∀ ((A Type)) (→ (Cmd A) (Maybe (List Any)))))
+(define (descriptions n)
+  (match n
+    ((ask (effect e))      (just (nodes e)))
+    ((ask (observation o)) (just (nodes o)))
+    ((branch c a b)        (both (descriptions c) (both (descriptions a) (descriptions b))))
+    ((then a b)            (both (descriptions a) (descriptions b)))
+    ((otherwise a b)       (both (descriptions a) (descriptions b)))
+    ((attempt a)           (descriptions a))
+    ((read-as _ a)         (descriptions a))
+    ((bind _ _)            nothing)
+    (_                     (just nil))))
+
+(claim Described (∀ ((A Type)) (→ (→ (List Any) Type) (Cmd A) Type)))
+(define (Described P p)
+  (match (descriptions p)
+    ((just ns) (P ns))
+    (nothing   ⊥)))
+
 ; An image with a tag is a moving point, one with a digest a fixed point: pinned means fixed.
 (claim pinned? (→ Image Bool))
 (define (pinned? i) (contains? (Image.raw i) "@sha256:"))
 
-; Order properties. A plan, followed for each outcome of the branches, is a history: true
-; observations (seen) and realized outputs (done), in the order they happen; then concatenates,
-; branch chooses. Directories are not entered, so the properties hold for an abstract input too:
-; (Π ((src Dir)) (Before … (release src))). An observation in the history says that test answered
-; yes at that moment: it is that test's truth, not the world's, and it does not become an axiom.
+; Order properties, on the common plan. A plan, followed for each outcome of the branches, is a
+; history: true observations (seen) and realized effects (did), in the order they happen; then
+; concatenates, branch chooses. Directories are not entered, so the properties hold for an
+; abstract input too: (Π ((src Dir)) (Before … (release src))). An observation in the history says
+; that test answered yes at that moment: it is that test's truth, not the world's, and it does not
+; become an axiom. A bind reads an answer to go on: what follows it is not known before running,
+; so it is an unknown event, which no order property allows (B2: such plans are proved by hand).
 
 (data Event
-  (seen (Remote Bool))
-  (done (Export Dir)))
+  (seen Observation)
+  (did Effect)
+  (unknown))
 
-(claim histories (→ (Export Dir) (List (List Event))))
+(claim after (→ (List (List Event)) (List (List Event)) (List (List Event))))
+(define (after hs ks) (concat-map (λ (h) (map (++ h) ks)) hs))
+
+; The observation a branch decides on, if its condition is one. On any (Cmd A): a type former is
+; not a constructor, so a match on a (Cmd Bool) could not tell whether (attempt _) is possible.
+(claim observed (∀ ((A Type)) (→ (Cmd A) (Maybe Observation))))
+(define (observed c)
+  (match c
+    ((ask (observation o)) (just o))
+    (_                     nothing)))
+
+; A branch: on an observation, yes (seen) then a, or b; on another plan, its histories then a or b.
+(claim chosen (→ (Maybe Observation) (List (List Event)) (List (List Event)) (List (List Event)) (List (List Event))))
+(define (chosen o hc ha hb)
+  (match o
+    ((just x) (++ (map (:: (seen x)) ha) hb))
+    (nothing  (after hc (++ ha hb)))))
+
+(claim histories (∀ ((A Type)) (→ (Cmd A) (List (List Event)))))
 (define (histories n)
   (match n
-    ((branch c a b) (++ (map (:: (seen c)) (histories a)) (histories b)))
-    ((then a b)     (concat-map (λ (h) (map (++ h) (histories b))) (histories a)))
-    (skip           (list (list)))
-    ((otherwise a b) (++ (histories a) (histories b)))   ; b after a failure of a: the worst case, b alone
-    (e              (list (list (done e))))))
+    ((branch c a b)    (chosen (observed c) (histories c) (histories a) (histories b)))
+    ((then a b)        (after (histories a) (histories b)))
+    ((otherwise a b)   (++ (histories a) (histories b)))   ; b after a failure of a: the worst case, b alone
+    ((ask (effect e))  (list (list (did e))))
+    ((attempt a)       (histories a))
+    ((read-as _ a)     (histories a))
+    ((bind _ _)        (list (list unknown)))
+    (_                 (list (list)))))
 
-; (earlier w? e? g h): in h, every output satisfying e? comes after an event satisfying w?.
-(claim allowed? (→ (→ (Export Dir) Bool) Bool Event Bool))
+; (earlier w? e? g h): in h, every effect satisfying e? comes after an event satisfying w?.
+(claim allowed? (→ (→ Effect Bool) Bool Event Bool))
 (define (allowed? e? g n)
   (match n
     ((seen _) true)
-    ((done x) (if (e? x) g true))))
+    ((did x) (if (e? x) g true))
+    (unknown  false)))
 
-(claim earlier (→ (→ Event Bool) (→ (Export Dir) Bool) Bool (List Event) Bool))
+(claim earlier (→ (→ Event Bool) (→ Effect Bool) Bool (List Event) Bool))
 (define (earlier w? e? g n)
   (match n
     (nil       true)
     ((:: x xs) (and (allowed? e? g x) (earlier w? e? (or g (w? x)) xs)))))
 
-(claim seen? (→ (→ (Remote Bool) Bool) Event Bool))
+(claim seen? (→ (→ Observation Bool) Event Bool))
 (define (seen? t? n)
   (match n
     ((seen c) (t? c))
-    ((done _) false)))
+    (_        false)))
 
-(claim done? (→ (→ (Export Dir) Bool) Event Bool))
+(claim done? (→ (→ Effect Bool) Event Bool))
 (define (done? s? n)
   (match n
-    ((done x) (s? x))
-    ((seen _) false)))
+    ((did x) (s? x))
+    (_        false)))
 
-; (Before t? e? p): every output satisfying e? happens after a true observation satisfying t?.
-(claim Before (→ (→ (Remote Bool) Bool) (→ (Export Dir) Bool) (Export Dir) Type))
+; (Before t? e? p): every effect satisfying e? happens after a true observation satisfying t?.
+(claim Before (∀ ((A Type)) (→ (→ Observation Bool) (→ Effect Bool) (Cmd A) Type)))
 (define (Before t? e? p) (So (all (earlier (seen? t?) e? false) (histories p))))
 
-; (Precedes s? e? p): every output satisfying e? happens after an output satisfying s?.
-(claim Precedes (→ (→ (Export Dir) Bool) (→ (Export Dir) Bool) (Export Dir) Type))
+; (Precedes s? e? p): every effect satisfying e? happens after an effect satisfying s?.
+(claim Precedes (∀ ((A Type)) (→ (→ Effect Bool) (→ Effect Bool) (Cmd A) Type)))
 (define (Precedes s? e? p) (So (all (earlier (done? s?) e? false) (histories p))))
 
-(claim test? (→ (Remote Bool) Bool))        ; a test, in the container or on the world
+(claim test? (→ Observation Bool))        ; a test, in the container or on the world
 (define (test? n)
   (match n
-    ((passes? _) true)
-    ((probe _ _) true)
-    (_           false)))
+    ((passes! _)  true)
+    ((probe! _ _) true)
+    (_            false)))
 
-(claim publish? (→ (Export Dir) Bool))
+(claim publish? (→ Effect Bool))
 (define (publish? n)
   (match n
-    ((publish _ _) true)
-    (_             false)))
+    ((publish! _ _) true)
+    (_              false)))
 
-(claim apply? (→ (Export Dir) Bool))
+(claim apply? (→ Effect Bool))
 (define (apply? n)
   (match n
-    ((apply _ _) true)
-    (_           false)))
+    ((apply! _ _) true)
+    (_            false)))
 
 ; Mounts along a container's chain: where directories, files and caches are placed.
 ; Two different containers do not compete for the file system, so only the chain is looked at

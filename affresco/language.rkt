@@ -19,7 +19,7 @@
      (let* ([written (syntax->list #'(form ...))]
             [source (and (pair? written) (path? (syntax-source (car written))) (syntax-source (car written)))]
             [forms written])
-       (define tooltips (parameterize ([current-languages languages] [current-implicit implicit]) (check-module source forms)))
+       (define tooltips (parameterize ([current-implicit implicit]) (check-module source forms)))
        (define-values (written-specs _) (split-requires forms))
        ;; Racket sees the implicit library too: a change to it recompiles the program
        (define specs (if (in-library? source) written-specs (append written-specs (map (λ (m) (datum->syntax stx m)) implicit))))

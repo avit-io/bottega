@@ -3,7 +3,7 @@
 ;; and the programs that must be rejected.
 
 (require rackunit racket/file racket/string racket/path racket/runtime-path
-         bottega/check disegno/run (only-in disegno/dialect languages))
+         bottega/check disegno/run)
 
 (define-runtime-path root "..")
 (define-runtime-path golden "golden")
@@ -22,11 +22,11 @@
 (for ([f (append (find-files (λ (p) (regexp-match? #rx"[0-9][^/]*[.]rkt$" (path->string p))) (build-path root "cookbook"))
                  (list (build-path root "book" "09-proofs-as-programs.rkt")
                        (build-path root "book" "solutions" "09-proofs-as-programs.rkt")))])
-  (check-not-exn (λ () (parameterize ([current-languages languages]) (check-file f))) (path->string f)))
+  (check-not-exn (λ () (check-file f)) (path->string f)))
 
 (define (rejects src expected)
   (define msg (with-handlers ([exn:fail? exn-message])
-                (parameterize ([current-languages languages]) (check-string (string-append "(require disegno/lib/dagger)\n" src)))
+                (let () (check-string (string-append "(require disegno/lib/dagger)\n" src)))
                 #f))
   (check-true (and msg (string-contains? msg expected) #t) (format "~a\n  expected «~a», got ~s" src expected msg)))
 

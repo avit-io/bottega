@@ -3,10 +3,16 @@
 ;; theorems), the outer design (plan: the GraphQL, one per outcome of the branches), the work
 ;; (run: the execution on Dagger). A program's main submodule calls main-program.
 ;;   racket prog.rkt [check|plan|run]    default: run under a Dagger session, plan otherwise
+;;
+;; main is a plan of the common kind (bottega/lib/plan.rkt), and run is the common apply of it
+;; (PRINCIPLES.md L4): the same as a line of banco that uses it. Disegno is only the handler of two
+;; lines of the table of primitives, (effect e) and (observation o): it turns the description into
+;; GraphQL and sends it, live; dry (plan), it prints it, and answers each observation both ways.
 
 (require racket/match racket/list racket/path racket/port racket/string
-         bottega/check bottega/core/state bottega/core/eval bottega/core/term bottega/apply "dialect.rkt" "plan.rkt" "graphql.rkt" "session.rkt")
-(provide main-program plan-text run-export export-type?)
+         bottega/check bottega/core/state bottega/core/eval bottega/core/term bottega/apply
+         "plan.rkt" "graphql.rkt" "session.rkt")
+(provide main-program plan-text)
 
 (define (main-program file)
   (define args (vector->list (current-command-line-arguments)))
@@ -14,16 +20,18 @@
                  ['() (if (session?) 'run 'plan)]
                  [(list (and m (or "check" "plan" "run"))) (string->symbol m)]
                  [_ (eprintf "usage: racket program.rkt [check|plan|run]\n") (exit 2)]))
-  (with-handlers ([exn:fail:bottega? (λ (e) (eprintf "~a\n" (exn-message e)) (exit 1))]
-                  [exn:engine? (λ (e) (eprintf "~a\n" (exn-message e)) (exit 1))])
-    (parameterize ([current-languages languages]
-                   [program-dir (path-only (simplify-path (path->complete-path file)))])
+  (with-handlers ([exn:fail:bottega? (λ (e) (eprintf "~a\n" (exn-message e)) (exit 1))])
+    (parameterize ([program-dir (path-only (simplify-path (path->complete-path file)))])
       (call-with-checked-file file
         (λ ()
-          (case mode
-            [(check) (displayln "checked: types and theorems")]
-            [(plan) (print-plans (all-plans 'main))]
-            [(run) (run-plan 'main)]))))))
+          (with-plan
+            (λ ()
+              (case mode
+                [(check) (displayln "checked: types and theorems")]
+                [(plan) (print-plans (all-plans 'main))]
+                [(run) (match (apply-plan (entry-value 'main) #t)
+                         [(cons 'done _) (void)]
+                         [(cons 'failed f) (eprintf "✗ ~a\n" (show-term f)) (exit 1)])]))))))))
 
 ;; For each outcome of the branches: the observations taken, and the outputs in order.
 (define (print-plans plans)
@@ -36,56 +44,72 @@
         [(list 'fails msg) (printf "# fails: ~a\n" msg)]
         [(list 'output ch) (displayln (chain->graphql ch))]))))
 
+;; Every outcome of the branches, dry: the common apply, with each observation answered from
+;; prefix (then #t), again and again until every answer has been tried.
+;; → ((taken . events) …), events (if chain bool), (output chain), (fails message), (otherwise).
+(define answers (make-parameter #f))              ; dry: a procedure, the chain of an observation → bool
+
+(define (all-plans entry)
+  (let explore ([prefix '()])
+    (define taken '())
+    (define events '())
+    (define (emit ev) (set! events (cons ev events)))
+    (parameterize ([answers (λ (ch)
+                              (define b (if (< (length taken) (length prefix)) (list-ref prefix (length taken)) #t))
+                              (set! taken (append taken (list (cons ch b))))
+                              (emit (list 'if ch b))
+                              b)])
+      (dry (λ () (apply-plan (entry-value entry) #f)) #:trace emit))
+    (cons (cons taken (reverse events))
+          (append* (for/list ([i (reverse (range (length taken)))] #:when (>= i (length prefix)))
+                     (explore (append (map cdr (take taken i)) '(#f))))))))
+
+;; --- the handlers of disegno's lines ---
 ;; Live: objects resolve to IDs, observations to booleans (an exit code is true if 0), and every
-;; output runs when it is reached.
+;; effect runs when it is reached. An engine error is a failure, not an exception (B3).
+
 (define (resolve-live ch) (query (format "{ ~a }" (chain->graphql (append ch '((id)))))))
 
-(define (observe-live ch)
-  (define b (match (timed (command ch) (λ () (query (format "{ ~a }" (chain->graphql ch)))))
-              [(? boolean? b) b]
-              [(? number? n) (= n 0)]
-              [r (oops "observation not boolean: ~s" r)]))
-  (printf "↳ ~a → ~a\n" (command ch) (if b "yes" "no"))
-  b)
+(define tt (λ () (vglob (builtin 'tt) '())))
 
-;; The report: one line per output, with its time; a failing step shows the end of its stderr.
-;; ponytail: lines say the command, not the definition's docstring; Chez tracked which definition
-;; each step came from (and streamed the OTel logs). Add both when CI needs grouped output.
-(define (run-plan entry) (run-export (entry-value entry)))
+(define (live thunk)
+  (cond
+    [(not (session?)) (cons 'failed (failure 'refused "no Dagger session: start under `dagger api with-session`"))]
+    [else
+     (with-handlers ([exn:engine? (λ (e) (define x (exn:engine-extensions e))
+                                    (cons 'failed (failure 'exited (hash-ref x 'exitCode 1) (exn-message e))))]
+                     [exn:fail:bottega? (λ (e) (cons 'failed (failure 'refused (exn-message e))))])
+       (parameterize ([read-secret (λ (ch) (timed "reading a secret" (λ () (query (format "{ ~a }" (chain->graphql ch))))))]
+                      [run-id (or (run-id*) (number->string (current-milliseconds)))])
+         (cons 'done (thunk))))]))
+(define run-id* (make-parameter #f))
 
-;; An Export, live: what `run` does for main, and what disegno answers when a plan asks it.
-(define (run-export v)
-  (parameterize ([observe observe-live]
-                 [realize-dry #f]
-                 [read-secret (λ (ch) (timed "reading a secret" (λ () (query (format "{ ~a }" (chain->graphql ch))))))]
-                 [run-id (number->string (current-milliseconds))])
-    (realize v resolve-live
-             (λ (ch)
-               (define t (timed (outcome ch) (λ () (query (format "{ ~a }" (chain->graphql ch))))
-                                #:seconds #t))
-               (printf "✓ ~a  ~as\n" (outcome ch) t)))))
+(define (described r) (car (explicit r)))         ; (effect e), (observation o) → e, o
 
-;; --- disegno as a world of the common plan (PRINCIPLES.md L4, B5) ---
-;; An (Export Dir) asked by a plan, at banco's prompt or in another plan, runs here, the same as
-;; `racket prog.rkt run` runs main. Its answer is ⊤; an engine error is a failure, not an exception.
-;; ponytail: the Dagger session is the caller's: `dagger api with-session banco`. banco opening it
-;; lazily comes when a first use asks for it.
+(register-request! 'effect
+  (λ (r _tty?)
+    (live (λ ()
+            (define ch (effect-chain (described r) resolve-live))
+            (define t (timed (outcome ch) (λ () (query (format "{ ~a }" (chain->graphql ch)))) #:seconds #t))
+            (printf "✓ ~a  ~as\n" (outcome ch) t)
+            (tt))))
+  (λ (r _tty?)
+    (trace! (list 'output (effect-chain (described r) resolve-dry)))
+    (cons 'done (tt))))
 
-(define (export-type? D)
-  (and (eq? (head D) (builtin 'obj))
-       (let ([k (explicit D)]) (and (pair? k) (eq? (display-name (head (car k))) 'Kind.export)))))
-
-(register-world!
- export-type?
- (λ (d _A _tty?)
-   (cond
-     [(not (session?)) (cons 'failed (failure 'refused "no Dagger session: start banco with `dagger api with-session banco`"))]
-     [else
-      (with-handlers ([exn:engine? (λ (e) (define x (exn:engine-extensions e))
-                                     (cons 'failed (failure 'exited (hash-ref x 'exitCode 1) (exn-message e))))]
-                      [exn:fail:bottega? (λ (e) (cons 'failed (failure 'refused (exn-message e))))])
-        (parameterize ([program-dir (current-directory)]) (run-export d))   ; an Export path is from where the plan runs
-        (cons 'done (vglob (builtin 'tt) '())))])))
+(register-request! 'observation
+  (λ (r _tty?)
+    (live (λ ()
+            (define ch (chain (described r) resolve-live))
+            (define b (match (timed (command ch) (λ () (query (format "{ ~a }" (chain->graphql ch)))))
+                        [(? boolean? b) b]
+                        [(? number? n) (= n 0)]
+                        [x (oops "observation not boolean: ~s" x)]))
+            (printf "↳ ~a → ~a\n" (command ch) (if b "yes" "no"))
+            (vglob (builtin (if b 'true 'false)) '()))))
+  (λ (r _tty?)
+    (define ask (or (answers) (λ (_) #t)))
+    (cons 'done (vglob (builtin (if (ask (chain (described r) resolve-dry)) 'true 'false)) '()))))
 
 ;; Runs thunk; on an engine error prints ✗ what, the exit code and the last lines of stderr.
 ;; → the result, or with #:seconds the time it took.
@@ -113,6 +137,5 @@
 
 ;; The dry plan of a program, as text: what `racket prog.rkt plan` prints.
 (define (plan-text file)
-  (parameterize ([current-languages languages]
-                 [program-dir (path-only (simplify-path (path->complete-path file)))])
-    (call-with-checked-file file (λ () (with-output-to-string (λ () (print-plans (all-plans 'main))))))))
+  (parameterize ([program-dir (path-only (simplify-path (path->complete-path file)))])
+    (call-with-checked-file file (λ () (with-plan (λ () (with-output-to-string (λ () (print-plans (all-plans 'main))))))))))

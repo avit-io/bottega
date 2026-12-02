@@ -1,11 +1,14 @@
 #lang racket/base
 ;; apply: one for every world (PRINCIPLES.md L4, B5, B6). eval computes a plan (bottega/lib/plan.rkt);
-;; apply walks it, and hands every request, (ask d), to the world d's type belongs to. A world is
-;; only a handler: it answers, or it says why not. The answer goes back to eval through bind.
+;; apply walks it: the control (then, branch, otherwise…) is here only, and every request, (ask r),
+;; goes to the handler of r's line in the table of primitives (Req). A handler is a leaf: it answers,
+;; or it says why not, and decides nothing. The answer goes back to eval through bind.
 ;;
-;;   (with-plan thunk)              the plan's names, as the session in scope knows them
-;;   (register-world! owns? answer) owns?: D (a type) → bool; answer: d A tty? → outcome
-;;   (apply-plan v tty?)            → (cons 'done value) or (cons 'failed failure)
+;;   (with-plan thunk)                          the plan's names, as the scope in use knows them
+;;   (register-request! name live [dry])        a handler for the Req constructor name: r tty? → outcome
+;;   (apply-plan v tty?)                        → (cons 'done value) or (cons 'failed failure)
+;;   (dry thunk #:trace emit)                   apply without touching the world (B7, plan): every
+;;                                              request goes to its dry handler; otherwise and fail emit
 ;;
 ;; tty?: nobody reads this step's answer, so a process may talk to the terminal.
 ;; ponytail: the reader (B4) lives here until prospettiva's render shares the same rule.
@@ -13,7 +16,7 @@
 (require racket/match racket/list racket/string racket/port racket/pretty json
          bottega/core/state bottega/core/surface bottega/core/elab bottega/core/eval
          bottega/core/print bottega/core/term bottega/core/kernel)
-(provide with-plan P register-world! apply-plan failure
+(provide with-plan P register-request! apply-plan dry dry? trace! failure
          head explicit implicit strings mk show-term pretty compute)
 
 ;; --- reading values: one API for every world (B5) ---
@@ -57,17 +60,26 @@
 
 ;; bottega/lib/plan must be in scope (required by the session).
 (define (with-plan thunk)
-  (parameterize ([current-plan (for/hasheq ([n '(Cmd ret bind then attempt ask read-as done failed exited missing unreadable refused)])
+  (parameterize ([current-plan (for/hasheq ([n '(Cmd Req ret bind then branch otherwise fail attempt ask read-as
+                                                   done failed exited missing unreadable refused
+                                                   process chdir effect observation place)])
                                  (values n (resolve n)))])
     (thunk)))
 
 (define (failure kind . args)                   ; (failure 'exited 2 "ls x") → a Failure value
   (apply mk (P kind) (for/list ([a args]) (if (string? a) (vstr a) (vnum a)))))
 
-;; --- the worlds ---
+;; --- the handlers: one per line of the table, live and dry (B6: the context chooses) ---
 
-(define worlds '())                             ; ((owns? . answer) …), the last registered first
-(define (register-world! owns? answer) (set! worlds (cons (cons owns? answer) worlds)))
+(define handlers (make-hasheq))                 ; Req constructor name → (cons live dry)
+(define (register-request! name live [dry #f]) (hash-set! handlers name (cons live dry)))
+
+(define dry? (make-parameter #f))
+(define current-trace (make-parameter void))
+(define (trace! event) ((current-trace) event))
+(define (dry thunk #:trace emit) (parameterize ([dry? #t] [current-trace emit]) (thunk)))
+
+(define (true? v) (eq? (head v) (builtin 'true)))
 
 ;; --- apply ---
 
@@ -84,6 +96,20 @@
      (match (apply-plan (car as) tty?)
        [(cons 'done _) (apply-plan (cadr as) tty?)]
        [failed failed])]
+    [(eq? h (P 'branch))
+     (match (apply-plan (car as) #f)
+       [(cons 'done b) (apply-plan (if (true? b) (cadr as) (caddr as)) tty?)]
+       [failed failed])]
+    [(eq? h (P 'otherwise))                       ; if a fails, b; then a's failure
+     (cond
+       [(dry?) (begin0 (apply-plan (car as) tty?) (trace! '(otherwise)) (apply-plan (cadr as) tty?))]
+       [else (match (apply-plan (car as) tty?)
+               [(cons 'failed f) (apply-plan (cadr as) tty?) (cons 'failed f)]
+               [done done])])]
+    [(eq? h (P 'fail))
+     (define msg (vstr-s (force (car as))))
+     (when (dry?) (trace! (list 'fails msg)))
+     (cons 'failed (failure 'refused msg))]
     [(eq? h (P 'attempt))
      (define A (car (implicit v)))
      (define (outcome c x) (vglob (P c) (list (cons A 'i) (cons x 'e))))
@@ -94,22 +120,23 @@
      (match (apply-plan (cadr as) #f)
        [(cons 'done s) (read-value (car as) (vstr-s (force s)))]
        [failed failed])]
-    [(eq? h (P 'ask)) (ask (car as) (implicit v) tty?)]
+    [(eq? h (P 'ask)) (ask (car as) (car (implicit v)) tty?)]
     [else (raise (exn:fail:bottega (format "not a plan: ~s" (show-term v)) (current-continuation-marks) #f))]))
 
-;; The world of d answers; its answer is checked by the kernel against A, like everything read
-;; from the world. A world that answers with the wrong type is a failure, not a lie.
-(define (ask d implicits tty?)
-  (match-define (list A D) implicits)
-  (define w (findf (λ (w) ((car w) (force D))) worlds))
+;; The handler of r's line answers. The type of the answer is r's (Req A): a handler that answers
+;; with something else is a failure, not a lie, because the kernel checks it as everything read from
+;; the world.
+(define (ask r A tty?)
+  (define n (display-name (head r)))
+  (define h (for/first ([(name h) handlers] #:when (eq? (head r) (P name))) h))
+  (define answer (and h (if (dry?) (cdr h) (car h))))
   (cond
-    [(not w) (cons 'failed (failure 'missing (format "no world answers a ~s" (show-term D))))]
+    [(not answer) (cons 'failed (failure 'missing (format "nobody answers ~a~a" n (if (dry?) " without running" ""))))]
     [else
-     (match ((cdr w) d A tty?)
+     (match (answer r tty?)
        [(cons 'done x)
         (with-handlers ([exn:fail:bottega?
-                         (λ (_) (cons 'failed (failure 'refused (format "the world answered a ~s with something that is not a ~s"
-                                                                        (show-term D) (show-term A)))))])
+                         (λ (_) (cons 'failed (failure 'refused (format "~a was answered with something that is not a ~s" n (show-term A)))))])
           (kernel-check '() '() 0 (reify 0 x) A)
           (cons 'done x))]
        [failed failed])]))

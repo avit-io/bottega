@@ -462,10 +462,9 @@
 (define (check-builtin key name*)
   (define name (resolve name*))
   (unless (privileged) (oops "builtin is reserved to the standard library"))
-  (define kind (builtin-key-kind key))
-  (unless kind (oops "builtin: unknown key ~a" key))
+  (define kind (builtin-key-kind key))                 ; #f: a library's own key
   (when (builtin key) (oops "builtin: ~a is already bound to ~a" key (builtin key)))
-  (unless (global-kind? name kind) (oops "builtin ~a: ~a is not a ~a" key name kind))
+  (unless (or (not kind) (global-kind? name kind)) (oops "builtin ~a: ~a is not a ~a" key name kind))
   (bind-builtin! key name))
 
 ;; A name in a pattern: its internal name, or #f if it is not a global (then it is a variable).

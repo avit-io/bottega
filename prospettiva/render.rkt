@@ -19,14 +19,13 @@
 ;; Untagged: two constructors with the same fields give the same YAML; tag them when a chart needs it.
 
 (require racket/match racket/list racket/string racket/file json
-         bottega/check bottega/core/state bottega/core/term bottega/core/eval bottega/core/print
-         "dialect.rkt")
+         bottega/check bottega/core/state bottega/core/term bottega/core/eval bottega/core/print)
 (provide main-program render-text value-json)
 
 (define (main-program file)
   (define args (vector->list (current-command-line-arguments)))
   (with-handlers ([exn:fail:bottega? (λ (e) (eprintf "~a\n" (exn-message e)) (exit 1))])
-    (parameterize ([current-languages languages])
+    (let ()
       (call-with-checked-file file
         (λ ()
           (match args
@@ -45,13 +44,13 @@
 
 ;; One environment's YAML, for the tests.
 (define (render-text file name)
-  (parameterize ([current-languages languages])
+  (let ()
     (call-with-checked-file file (λ () (yaml (cdr (assoc name (environments))))))))
 
 ;; One value of a model, by name, as JSON: the same normal form as the YAML, for Nix to read with
 ;; builtins.fromJSON (ponteggio: a repo's needs).
-(define (value-json file name #:languages [langs languages])
-  (parameterize ([current-languages langs])
+(define (value-json file name)
+  (let ()
     (call-with-checked-file file
       (λ () (jsexpr->string (jsexpr (term->data (reify 0 (evaluate '() (tglob (resolve name)))))))))))
 

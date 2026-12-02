@@ -7,15 +7,15 @@
 ;
 ;   racket cookbook/06-theorems.rkt check
 
-; --- la politica: un predicato sulle immagini, esteso a tutto il piano con images e All ---
+; --- la politica: un predicato sulle immagini, esteso a ciò che un piano chiede con Described ---
 
 (require disegno/lib/dagger)
 
 (claim not-latest? (→ Image Bool))
 (define (not-latest? i) (not (contains? (Image.raw i) ":latest")))
 
-(claim No-latest (→ (Obj k) Type))
-(define (No-latest p) (All not-latest? (images p)))
+(claim No-latest (→ (List Any) Type))
+(define (No-latest ns) (All not-latest? (concat-map image-of ns)))
 
 ; --- un piano che la rispetta, anche dentro i rami di un branch ---
 
@@ -31,7 +31,7 @@
 ; con un'immagine :latest, e images lo attraversa. Si prova quindi sulle immagini che ci introduce,
 ; con la sorgente vuota. (montaggi-disgiunti nella ricetta 02 vale invece per ogni sorgente,
 ; perché i montaggi si raccolgono lungo la catena del container senza scendere negli argomenti.)
-(claim ci-senza-latest (No-latest (ci empty)))
+(claim ci-senza-latest (Described No-latest (ci empty)))
 (define ci-senza-latest auto)
 
 ; --- in negativo: il teorema che un piano sbagliato non rispetta la politica ---
@@ -39,7 +39,7 @@
 (claim sbagliato Container)
 (define sbagliato (pipe (container) (from "golang:latest") (with-exec (list "go" "version"))))
 
-(claim sbagliato-rifiutato (¬ (No-latest sbagliato)))
+(claim sbagliato-rifiutato (¬ (No-latest (nodes sbagliato))))
 (define sbagliato-rifiutato auto)
 
 ; --- una legge generale, per induzione: map distribuisce sulla concatenazione ---

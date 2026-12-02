@@ -73,23 +73,23 @@
 
 ; --- what a plan writes to the Parameter Store, following its histories ---
 
-(claim parameter-of (→ (Export Dir) (List Abs)))
+(claim parameter-of (→ Effect (List Abs)))
 (define (parameter-of n)
   (match n
-    ((apply _ (:: (arg-text a) (:: (arg-text b) (:: (arg-text c) (:: _ (:: (arg-path p) _))))))
+    ((apply! _ (:: (arg-text a) (:: (arg-text b) (:: (arg-text c) (:: _ (:: (arg-path p) _))))))
      (if (and (same? a "aws") (and (same? b "ssm") (same? c "put-parameter"))) (list p) (list)))
     (_ (list))))
 
 (claim written (→ Event (List Abs)))
 (define (written n)
   (match n
-    ((done e) (parameter-of e))
-    ((seen _) (list))))
+    ((did e) (parameter-of e))
+    (_ (list))))
 
 (claim parameters (→ (Export Dir) (List Abs)))
 (define (parameters p) (concat-map (concat-map written) (histories p)))
 
-(claim ssm? (→ (Export Dir) Bool))               ; an output writing a parameter (like aws-command? "ssm" "put-parameter")
+(claim ssm? (→ Effect Bool))               ; an output writing a parameter (like aws-command? "ssm" "put-parameter")
 (define (ssm? e) (any? (λ (_) true) (parameter-of e)))
 
 ; Every parameter the plan can write lies under r.
@@ -98,10 +98,10 @@
 
 ; An output running a CLI command: (aws-command? "s3" "sync"). For Before and Precedes:
 ; (Before test? (aws-command? "s3" "sync") p), no publishing before the test.
-(claim aws-command? (→ String String (Export Dir) Bool))
+(claim aws-command? (→ String String Effect Bool))
 (define (aws-command? svc op n)
   (match n
-    ((apply _ (:: (arg-text a) (:: (arg-text b) (:: (arg-text c) _)))) (and (same? a "aws") (and (same? b svc) (same? c op))))
+    ((apply! _ (:: (arg-text a) (:: (arg-text b) (:: (arg-text c) _)))) (and (same? a "aws") (and (same? b svc) (same? c op))))
     (_ false)))
 
 ; --- S3: a bucket and a prefix, s3://bucket/site; a directory of the plan is published ---

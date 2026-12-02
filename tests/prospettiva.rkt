@@ -3,7 +3,7 @@
 ;; invariants do not hold.
 
 (require rackunit racket/file racket/string racket/runtime-path
-         bottega/check prospettiva/render (only-in prospettiva/dialect languages))
+         bottega/check prospettiva/render)
 
 (define-runtime-path root "..")
 (define model (build-path root "cookbook" "prospettiva" "service.rkt"))
@@ -15,7 +15,7 @@
   (define src (string-replace (file->string model) from to #:all? #f))
   (check-true (string-contains? src to))
   (define msg (with-handlers ([exn:fail? exn-message])
-                (parameterize ([current-languages languages])
+                (let ()
                   (check-string (cadr (regexp-match #px"^#lang prospettiva\n(.*)$" src))))
                 #f))
   (check-true (and msg (string-contains? msg expected) #t) (format "~a → ~a: expected «~a», got ~s" from to expected msg)))

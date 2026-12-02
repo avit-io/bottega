@@ -3,7 +3,7 @@
 ;; the surface and checked when it is compiled; ponteggio/compose.rkt and bottega.lib.ponteggio
 ;; read its value, the-place.
 
-(require (for-syntax racket/base bottega/check "dialect.rkt" "surface.rkt"))
+(require (for-syntax racket/base bottega/check "surface.rkt"))
 (provide (rename-out [module-begin #%module-begin]))
 
 (define-syntax (module-begin stx)
@@ -11,8 +11,7 @@
     [(_ form ...)
      (let* ([forms (syntax->list #'(form ...))]
             [source (and (pair? forms) (path? (syntax-source (car forms))) (syntax-source (car forms)))]
-            [tooltips (parameterize ([current-languages languages] [current-surfaces surfaces])
-                        (check-module source (ponteggio-surface forms)))])
+            [tooltips (check-module source (ponteggio-surface forms))])
        (with-syntax ([hover (syntax-property #'(void) 'mouse-over-tooltips tooltips)])
          #'(#%module-begin
             (require bottega/lib/prelude ponteggio/lib)

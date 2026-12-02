@@ -47,10 +47,10 @@
             (list "sh" "-c" "git add -A && (git diff --cached --quiet || git -c user.name=\"$3\" -c user.email=\"$4\" commit -m \"$1\") && git push origin HEAD:\"$2\""
                   "sh" msg branch (Author.name who) (Author.email who))))))
 
-(claim git-command? (→ String (Export Dir) Bool))  ; (git-command? "push"): for Before and Precedes
+(claim git-command? (→ String Effect Bool))  ; (git-command? "push"): for Before and Precedes
 (define (git-command? op n)
   (match n
-    ((apply _ (:: (arg-text a) (:: (arg-text b) (:: (arg-text c) _)))) (and (same? a "sh") (contains? c (string-append "git " op))))
+    ((apply! _ (:: (arg-text a) (:: (arg-text b) (:: (arg-text c) _)))) (and (same? a "sh") (contains? c (string-append "git " op))))
     (_ false)))
 
 ; --- kustomize: an application's image, in its kustomization.yaml ---

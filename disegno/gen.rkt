@@ -115,25 +115,22 @@
   (filter-map (λ (f) (constructor type f))
               (sort (hash-ref t 'fields) string<? #:key (λ (f) (hash-ref f 'name)))))
 
-;; The junctions the runner realizes itself: constructors too, not engine fields.
+;; The junctions the runner realizes itself: constructors too, not engine fields. The control
+;; (then, branch, otherwise) is the common plan's (bottega/lib/plan.rkt): here only descriptions.
+;; A name ending in ! is a description the plan hands to the world: an effect (Obj Kind.export),
+;; (ask (effect d)), or an observation (Obj Kind.bool), (ask (observation d)).
 (define core-nodes
   `((%host-dir ((path String)) ,(obj "directory"))
     (%host-secret ((name String)) ,(obj "secret"))       ; the secret of a host environment variable
     (try-exec ((self ,(obj "container")) (args (List Arg))) ,(obj "container"))
-    (passes? ((self ,(obj "container"))) ,(obj "bool"))
-    (branch ((cond ,(obj "bool")) (then (Obj k)) (else (Obj k))) (Obj k))
-    (overlay ((path String) (dir ,(obj "directory"))) ,(obj "export"))
-    (replace ((path String) (dir ,(obj "directory"))) ,(obj "export"))
-    (publish ((self ,(obj "container")) (address Image)) ,(obj "export"))
-    ;; effects in sequence: apply runs a command as an effect (outside the cache); then realizes
-    ;; two outputs in order; skip is the empty output; probe observes the world outside the cache
-    (apply ((self ,(obj "container")) (args (List Arg))) ,(obj "export"))
-    (then ((first ,(obj "export")) (second ,(obj "export"))) ,(obj "export"))
-    (skip () ,(obj "export"))
-    (otherwise ((first ,(obj "export")) (second ,(obj "export"))) ,(obj "export"))   ; if a fails, b; then it fails
-    (fail ((message String)) ,(obj "export"))
-    (start ((self ,(obj "service"))) ,(obj "export"))   ; a service alive until the end of the session
-    (probe ((self ,(obj "container")) (args (List Arg))) ,(obj "bool"))
+    (passes! ((self ,(obj "container"))) ,(obj "bool"))
+    (overlay! ((path String) (dir ,(obj "directory"))) ,(obj "export"))
+    (replace! ((path String) (dir ,(obj "directory"))) ,(obj "export"))
+    (publish! ((self ,(obj "container")) (address Image)) ,(obj "export"))
+    ;; apply! runs a command as an effect (outside the cache); probe! observes the world outside the cache
+    (apply! ((self ,(obj "container")) (args (List Arg))) ,(obj "export"))
+    (start! ((self ,(obj "service"))) ,(obj "export"))   ; a service alive until the end of the session
+    (probe! ((self ,(obj "container")) (args (List Arg))) ,(obj "bool"))
     (with-fresh-exec ((self ,(obj "container")) (args (List Arg))) ,(obj "container"))
     ;; a secret read at run time: the runner hands it to Dagger, it never comes back to the language
     (secret-from ((self ,(obj "container")) (args (List Arg)) (name String)) ,(obj "secret"))
@@ -156,10 +153,9 @@
   (format "    (~s (:: (any ~s) ~a))" (head c) (head c)
           (for/foldr ([acc "nil"]) ([x subs]) (format "(++ (nodes ~a) ~a)" x acc))))
 
-;; chain: the nodes along self's chain, without going into the arguments; branch, both branches.
+;; chain: the nodes along self's chain, without going into the arguments.
 (define (chain-clause c)
-  (define rest (cond [(eq? (car c) 'branch) "(++ (chain x1) (chain x2))"]
-                     [(and (pair? (cadr c)) (eq? (car (car (cadr c))) 'self)) "(chain x0)"]
+  (define rest (cond [(and (pair? (cadr c)) (eq? (car (car (cadr c))) 'self)) "(chain x0)"]
                      [else "nil"]))
   (format "    (~s (:: (any ~s) ~a))" (head c) (head c) rest))
 

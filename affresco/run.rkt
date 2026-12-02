@@ -23,7 +23,7 @@
 (define (main-program file)
   (define args (vector->list (current-command-line-arguments)))
   (with-handlers ([exn:fail:bottega? (λ (e) (eprintf "~a\n" (exn-message e)) (exit 1))])
-    (parameterize ([current-languages languages] [current-implicit implicit])
+    (parameterize ([current-implicit implicit])
       (call-with-checked-file file
         (λ ()
           (match args

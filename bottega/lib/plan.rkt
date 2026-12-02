@@ -1,9 +1,15 @@
 #lang bottega
-; The plan, one for every world (PRINCIPLES.md B2, B3). Computing a plan never touches the world;
-; apply (bottega/apply.rkt) runs it, and every run ends in an Outcome, never in an exception.
-; A world brings only descriptions (a Proc, a Container, a Program) and answers ask with them.
+; The plan, one for every world (PRINCIPLES.md L4, L5, B2, B3). Computing a plan never touches the
+; world; apply (bottega/apply.rkt) runs it, and every run ends in an Outcome, never in an exception.
+;
+; Req is the table of the environment's primitives, as in Lisp: every request a plan can make of
+; the world, each with the type of its answer. A world brings descriptions (a Proc, an Effect of
+; Dagger) and a handler for its lines of the table; the control (then, branch, otherwise) is here
+; only. The table is one closed data because a theorem must look into a request (histories match
+; (ask (effect e))): a hidden type, ∀ D. D → Cmd A, cannot be split.
+; ponytail: a new world adds its lines here; open data when bottega has them.
 
-(require bottega/lib/text)
+(require bottega/lib/text banco/lib/proc disegno/lib/engine)
 
 ; --- what the world can answer ---
 
@@ -17,19 +23,34 @@
   (done   : (→ A (Outcome A)))
   (failed : (→ Failure (Outcome A))))
 
+; --- the primitives: a request, and the type of its answer ---
+
+(data Req : (→ Type Type)
+  (process     : (→ Proc (Req Out)))                 ; banco: a pipe of programs
+  (chdir       : (→ String (Req ⊤)))                 ; banco: the directory of the steps that follow
+  (effect      : (→ (Obj Kind.export) (Req ⊤)))      ; disegno: an export, a publish, a command on the world
+  (observation : (→ (Obj Kind.bool) (Req Bool)))     ; disegno: a yes or no of the world, when it is reached
+  (place       : (→ String (Req ⊤))))                ; ponteggio: enter the place of an issue's directory
+
 ; --- the plan ---
-; Cmd lives one universe up: bind, then and ask hide a type.
+; Cmd lives one universe up: bind and then hide a type.
 ; bind reads its first step's answer; then does not, so the first step may talk to the terminal.
-; ask hands a description to the world its type belongs to (B6); that world's answer is checked
-; by the kernel against A before the plan goes on, so a world cannot make a type lie.
+; branch decides on a yes or no of the world; without bind the histories of a plan are finite.
+; otherwise: if the first fails, the second; then the first's failure.
 
 (data Cmd : (→ Type (Type 1))
-  (ret     : (→ A (Cmd A)))
-  (bind    : (∀ ((A Type)) (→ (Cmd A) (→ A (Cmd B)) (Cmd B))))
-  (then    : (∀ ((A Type)) (→ (Cmd A) (Cmd B) (Cmd B))))
-  (attempt : (→ (Cmd A) (Cmd (Outcome A))))
-  (ask     : (∀ ((D Type)) (→ D (Cmd A))))
-  (read-as : (Π ((A Type)) (→ (Cmd String) (Cmd A)))))   ; JSON, read as an A (B4)
+  (ret       : (→ A (Cmd A)))
+  (bind      : (∀ ((A Type)) (→ (Cmd A) (→ A (Cmd B)) (Cmd B))))
+  (then      : (∀ ((A Type)) (→ (Cmd A) (Cmd B) (Cmd B))))
+  (branch    : (→ (Cmd Bool) (Cmd A) (Cmd A) (Cmd A)))
+  (otherwise : (→ (Cmd A) (Cmd A) (Cmd A)))
+  (fail      : (→ String (Cmd A)))
+  (attempt   : (→ (Cmd A) (Cmd (Outcome A))))
+  (ask       : (→ (Req A) (Cmd A)))
+  (read-as   : (Π ((A Type)) (→ (Cmd String) (Cmd A)))))   ; JSON, read as an A (B4)
+
+(claim skip (Cmd ⊤))
+(define skip (ret tt))
 
 (claim succeeds? (∀ ((A Type)) (→ (Cmd A) (Cmd Bool))))
 (define (succeeds? c)

@@ -17,7 +17,7 @@
 ;; surface only names, with a position, what it can see from the form alone.
 
 (require racket/list racket/match bottega/core/state bottega/core/surface)
-(provide ponteggio-surface)
+(provide ponteggio-surface (rename-out [ponteggio-surface surface]))
 
 (define sections '(uses tools services secrets projection))
 

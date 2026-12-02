@@ -75,9 +75,20 @@
   (check-true (says? (session "(then (cd \"/\") (pwd))") "/\n"))
   (check-true (says? (session "(cd \"/non/esiste\")") "cd /non/esiste: no such directory")))
 
-;; ask: the world is the description's type; no world is a failure, and a world cannot make a type lie
-(check-true (says? (session "(the (Cmd Nat) (ask 3))") "no world answers a Nat"))
-(check-true (says? (session "(the (Cmd Nat) (ask (exec \"true\" nil)))") "the world answered a Proc with something that is not a Nat"))
+;; ask: a request is a line of the table of primitives (Req), and its type says what the world
+;; answers. Asking something that is not a request, or the wrong answer, is a type error: nothing runs.
+(check-true (says? (session "(the (Cmd Nat) (ask 3))") "expected (Req Nat), found Nat"))
+(check-true (says? (session "(the (Cmd Nat) (ask (process (exec \"true\" nil))))") "expected (Req Nat), found (Req Out)"))
+
+;; One environment (L5): disegno is written at the prompt, with no require, and composes with a
+;; process in the same plan; ,plan shows which line of the table each step asks.
+(define (shown cmd line)
+  (with-output-to-string (λ () (call-with-session (λ () (show-line cmd (read-syntax 'test (open-input-string line))))))))
+(define plan-out (regexp-replace* #px"\\s+" (shown 'plan "(begin (overlay \"out\" (with-file empty /x \"y\")) (cat \"out/x\"))") " "))
+(check-true (says? plan-out "(ask (effect (overlay! \"out\""))
+(check-true (says? plan-out "(ask (process (exec \"cat\" (list \"out/x\"))))"))
+(check-true (says? (shown 'type "(passes? (pipe container (from \"alpine\")))") "(Cmd Bool)"))
+(check-true (says? (session "(enter \"/\")") "enter /: not an issue"))
 
 ;; disegno is a world: its pipelines are checked at the prompt, and the type says who runs them.
 ;; Without a Dagger session the step is a failure, not an exception; a % name is the core's only.
