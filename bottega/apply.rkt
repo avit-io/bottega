@@ -1,0 +1,200 @@
+#lang racket/base
+;; apply: one for every world (PRINCIPLES.md L4, B5, B6). eval computes a plan (bottega/lib/plan.rkt);
+;; apply walks it, and hands every request, (ask d), to the world d's type belongs to. A world is
+;; only a handler: it answers, or it says why not. The answer goes back to eval through bind.
+;;
+;;   (with-plan thunk)              the plan's names, as the session in scope knows them
+;;   (register-world! owns? answer) owns?: D (a type) → bool; answer: d A tty? → outcome
+;;   (apply-plan v tty?)            → (cons 'done value) or (cons 'failed failure)
+;;
+;; tty?: nobody reads this step's answer, so a process may talk to the terminal.
+;; ponytail: the reader (B4) lives here until prospettiva's render shares the same rule.
+
+(require racket/match racket/list racket/string racket/port racket/pretty json
+         bottega/core/state bottega/core/surface bottega/core/elab bottega/core/eval
+         bottega/core/print bottega/core/term bottega/core/kernel)
+(provide with-plan P register-world! apply-plan failure
+         head explicit implicit strings mk show-term pretty compute)
+
+;; --- reading values: one API for every world (B5) ---
+
+(define (head v) (match (force v) [(vglob n _) n] [_ #f]))
+(define (explicit v) (match (force v) [(vglob _ sp) (for/list ([a sp] #:when (eq? (cdr a) 'e)) (car a))] [_ '()]))
+(define (implicit v) (match (force v) [(vglob _ sp) (for/list ([a sp] #:when (eq? (cdr a) 'i)) (car a))] [_ '()]))
+(define (mk c . args) (vglob c (for/list ([a args]) (cons a 'e))))
+
+(define (strings v)                             ; a List String, as Racket strings
+  (if (eq? (head v) (builtin 'cons))
+      (let ([as (explicit v)]) (cons (vstr-s (force (car as))) (strings (cadr as))))
+      '()))
+
+;; A value as a term (L1); lists as (list a b), which reads back like (:: a (:: b nil)).
+(define (show-term v) (listify (term->sexp '() (reify 0 v))))
+
+(define (listify d)
+  (define cons-name (display-name (builtin 'cons)))
+  (define nil-name (display-name (builtin 'nil)))
+  (let walk ([d d])
+    (match d
+      [(list (== cons-name) x rest)
+       (match (walk rest)
+         [(== nil-name) `(list ,(walk x))]
+         [(cons 'list xs) `(list ,(walk x) ,@xs)]
+         [r `(,cons-name ,(walk x) ,r)])]
+      [(? list?) (map walk d)]
+      [_ d])))
+(define (pretty d) (string-trim (with-output-to-string (λ () (pretty-write d))) #:left? #f))
+
+;; eval: a form → (values its value, its type).
+(define (compute form)
+  (define-values (t ty) (infer empty-ctx (parse-expr form)))
+  (values (evaluate '() (zonked 0 '() t)) (force ty)))
+
+;; --- the plan's names ---
+
+(define current-plan (make-parameter #f))
+(define (P x) (hash-ref (current-plan) x))
+
+;; bottega/lib/plan must be in scope (required by the session).
+(define (with-plan thunk)
+  (parameterize ([current-plan (for/hasheq ([n '(Cmd ret bind then attempt ask read-as done failed exited missing unreadable refused)])
+                                 (values n (resolve n)))])
+    (thunk)))
+
+(define (failure kind . args)                   ; (failure 'exited 2 "ls x") → a Failure value
+  (apply mk (P kind) (for/list ([a args]) (if (string? a) (vstr a) (vnum a)))))
+
+;; --- the worlds ---
+
+(define worlds '())                             ; ((owns? . answer) …), the last registered first
+(define (register-world! owns? answer) (set! worlds (cons (cons owns? answer) worlds)))
+
+;; --- apply ---
+
+(define (apply-plan v tty?)
+  (define as (explicit v))
+  (define h (head v))
+  (cond
+    [(eq? h (P 'ret)) (cons 'done (car as))]
+    [(eq? h (P 'bind))
+     (match (apply-plan (car as) #f)
+       [(cons 'done x) (apply-plan (apply-value (cadr as) x 'e) tty?)]   ; back to eval
+       [failed failed])]
+    [(eq? h (P 'then))
+     (match (apply-plan (car as) tty?)
+       [(cons 'done _) (apply-plan (cadr as) tty?)]
+       [failed failed])]
+    [(eq? h (P 'attempt))
+     (define A (car (implicit v)))
+     (define (outcome c x) (vglob (P c) (list (cons A 'i) (cons x 'e))))
+     (match (apply-plan (car as) tty?)
+       [(cons 'done x) (cons 'done (outcome 'done x))]
+       [(cons 'failed f) (cons 'done (outcome 'failed f))])]
+    [(eq? h (P 'read-as))
+     (match (apply-plan (cadr as) #f)
+       [(cons 'done s) (read-value (car as) (vstr-s (force s)))]
+       [failed failed])]
+    [(eq? h (P 'ask)) (ask (car as) (implicit v) tty?)]
+    [else (raise (exn:fail:bottega (format "not a plan: ~s" (show-term v)) (current-continuation-marks) #f))]))
+
+;; The world of d answers; its answer is checked by the kernel against A, like everything read
+;; from the world. A world that answers with the wrong type is a failure, not a lie.
+(define (ask d implicits tty?)
+  (match-define (list A D) implicits)
+  (define w (findf (λ (w) ((car w) (force D))) worlds))
+  (cond
+    [(not w) (cons 'failed (failure 'missing (format "no world answers a ~s" (show-term D))))]
+    [else
+     (match ((cdr w) d A tty?)
+       [(cons 'done x)
+        (with-handlers ([exn:fail:bottega?
+                         (λ (_) (cons 'failed (failure 'refused (format "the world answered a ~s with something that is not a ~s"
+                                                                        (show-term D) (show-term A)))))])
+          (kernel-check '() '() 0 (reify 0 x) A)
+          (cons 'done x))]
+       [failed failed])]))
+
+;; --- the reader: JSON → a value, led by the type (B4) ---
+;; The rule of prospettiva/render.rkt, read backwards. It knows no tool, only types:
+;;   String, Nat, Bool    a JSON string, a natural, a boolean
+;;   (List A)             an array
+;;   (Maybe A)            null or a missing key is nothing, anything else (just x)
+;;   an enumeration       a string, the constructor's name: case, - and _ do not count (Running is running)
+;;   a record             an object, by field name: last-modified is the key last-modified, lastModified or last_modified
+;; Extra keys are ignored. The reader writes a term, (the A …): the elaborator checks it and the
+;; kernel checks it again, so a value that comes from the world is never trusted, only proved.
+;; ponytail: data with more than one constructor with fields, and fields that are proofs, are not read.
+
+(struct unreadable (msg))
+
+(define (read-value A text)
+  (with-handlers ([unreadable? (λ (u) (cons 'failed (failure 'unreadable (unreadable-msg u))))])
+    (define j (with-handlers ([exn:fail:read? (λ (_) (raise (unreadable "the output is not JSON")))])
+                (string->jsexpr text)))
+    (when (eof-object? j) (raise (unreadable "the output is empty")))
+    (define e `(the ,(show-term A) ,(json->term A j '())))
+    (define-values (t _ty) (infer empty-ctx (parse-expr (datum->syntax #f e))))
+    (define tz (zonked 0 '() t))
+    (kernel-check '() '() 0 tz A)
+    (cons 'done (evaluate '() tz))))
+
+(define (where path)
+  (if (null? path) "the output"
+      (string-append* (for/list ([p (reverse path)] [i (in-naturals)])
+                        (if (number? p) (format "[~a]" p) (format "~a~a" (if (zero? i) "" ".") p))))))
+
+(define (fields k)                              ; a constructor → ((name . type) …), its explicit fields
+  (let loop ([t (force (global-type (lookup k)))] [l 0])
+    (match t
+      [(vpi x vis dom _ _)
+       (define rest (loop (force (pi-codomain t (vvar l))) (+ l 1)))
+       (if (eq? vis 'e) (cons (cons x dom) rest) rest)]
+      [_ '()])))
+
+(define (plain s) (string-downcase (regexp-replace* #rx"[^A-Za-z0-9]" s "")))
+
+(define (camel s)
+  (define parts (string-split s "-"))
+  (if (null? parts) s (string-append* (car parts) (map string-titlecase (cdr parts)))))
+
+(define (key-of obj field)                      ; (box value) of a field in a JSON object, or #f
+  (define s (symbol->string field))
+  (for/first ([k (list s (camel s) (string-replace s "-" "_"))] #:when (hash-has-key? obj (string->symbol k)))
+    (box (hash-ref obj (string->symbol k)))))
+
+(define (maybe-data) (global-info (lookup (builtin 'just))))
+
+(define (json->term A j path)
+  (define a (force A))
+  (define d (head a))
+  (define (bad want) (raise (unreadable (format "~a: expected ~a, found ~a" (where path) want (jsexpr->string j)))))
+  (cond
+    [(eq? d (builtin 'string)) (if (string? j) j (bad "a string"))]
+    [(eq? d (builtin 'nat)) (if (exact-nonnegative-integer? j) j (bad "a natural number"))]
+    [(eq? d (builtin 'bool)) (if (boolean? j) (display-name (builtin (if j 'true 'false))) (bad "true or false"))]
+    [(eq? d (builtin 'list))
+     (if (list? j)
+         `(list ,@(for/list ([x j] [i (in-naturals)]) (json->term (car (explicit a)) x (cons i path))))
+         (bad "an array"))]
+    [(eq? d (maybe-data))
+     (if (eq? j 'null)
+         (display-name (builtin 'nothing))
+         `(,(display-name (builtin 'just)) ,(json->term (car (explicit a)) j path)))]
+    [(and d (global-kind? d 'data))
+     (define ks (global-info (lookup d)))
+     (cond
+       [(andmap (λ (k) (null? (fields k))) ks)        ; an enumeration
+        (define names (map display-name ks))
+        (or (and (string? j) (for/first ([n names] #:when (equal? (plain (symbol->string n)) (plain j))) n))
+            (bad (format "one of ~a" (string-join (map symbol->string names) ", "))))]
+       [(= (length ks) 1)                             ; a record
+        (unless (hash? j) (bad "an object"))
+        `(,(display-name (car ks))
+          ,@(for/list ([f (fields (car ks))])
+              (define v (key-of j (car f)))
+              (cond
+                [v (json->term (cdr f) (unbox v) (cons (car f) path))]
+                [(eq? (head (cdr f)) (maybe-data)) (display-name (builtin 'nothing))]
+                [else (raise (unreadable (format "~a: the field ~a is missing" (where path) (car f))))])))]
+       [else (raise (unreadable (format "~a: cannot read a ~s yet" (where path) (show-term a))))])]
+    [else (raise (unreadable (format "~a: cannot read a ~s yet" (where path) (show-term a))))]))

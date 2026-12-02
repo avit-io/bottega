@@ -1,7 +1,7 @@
 #lang racket/base
-;; banco: the prompt and the executor (banco/IDEA.md). A line is a bottega term: it is checked,
-;; computed into a value, and only if that value is a plan (Cmd, or a Proc) does the executor
-;; touch the world. Every realization ends in an Outcome, never in an exception.
+;; banco: the prompt, and the world of processes (banco/IDEA.md). A line is a bottega term: it is
+;; checked, computed into a value, and only if that value is a plan (Cmd, or a Proc) does apply
+;; (bottega/apply.rkt) touch the world. Every run ends in an Outcome, never in an exception.
 ;;   racket banco/main.rkt          the prompt, in Ocra Scura
 ;;   ,plan e   the plan of e, without running it      ,type e   its type      ,quit
 ;; At the prompt a call to a name that is not in scope but is a program, (git "status"), is
@@ -9,7 +9,7 @@
 ;; ponytail: the programs come from PATH; inside a ponteggio place they will be the landing's tools (P5).
 ;; ponytail: the line is coloured as Racket (expeditor), not yet by what it does (Ocra roles, after the check).
 
-(require racket/match racket/list racket/string racket/port racket/pretty
+(require racket/match racket/list racket/string racket/port racket/pretty bottega/apply
          bottega/check bottega/core/state bottega/core/surface bottega/core/elab
          bottega/core/eval bottega/core/print bottega/core/term bottega/core/kernel json
          (only-in affresco/ocra colors) expeditor racket/file)
@@ -28,37 +28,19 @@
       (format "\e[~a~a38;2;~a;~a;~am~a\e[0m" (if bold? "1;" "") (if italic? "3;" "") (ch 1) (ch 3) (ch 5) s)
       s))
 
-;; A value as a term; lists as (list a b), which reads back at the prompt like (:: a (:: b nil)).
-(define (show-term v) (listify (term->sexp '() (reify 0 v))))
-
-(define (listify d)
-  (define cons-name (display-name (builtin 'cons)))
-  (define nil-name (display-name (builtin 'nil)))
-  (let walk ([d d])
-    (match d
-      [(list (== cons-name) x rest)
-       (match (walk rest)
-         [(== nil-name) `(list ,(walk x))]
-         [(cons 'list xs) `(list ,(walk x) ,@xs)]
-         [r `(,cons-name ,(walk x) ,r)])]
-      [(? list?) (map walk d)]
-      [_ d])))
-(define (pretty d) (string-trim (with-output-to-string (λ () (pretty-write d))) #:left? #f))
-
 ;; --- the session: one scope, line after line ---
 
 (define loaded (make-parameter #f))
 (define pending (make-parameter #f))        ; box: claims waiting for their define
-(define names (make-parameter #f))          ; the library's names, as the checker knows them
+(define names (make-parameter #f))          ; banco's world's names, as the checker knows them
 
 (define (call-with-session thunk)
   (with-fresh-state
    (λ ()
      (parameterize ([loaded (make-hash)] [pending (box '())])
-       (check-forms #f (list (datum->syntax #f '(require banco/lib/cmd))) (loaded))
-       (parameterize ([names (for/hasheq ([n '(Cmd Proc Out ret run bind then attempt exec into done failed exited missing unreadable no-directory read-as cd out)])
-                               (values n (resolve n)))])
-         (thunk))))))
+       (check-forms #f (list (datum->syntax #f '(require bottega/lib/plan banco/lib/cmd))) (loaded))
+       (parameterize ([names (for/hasheq ([n '(Proc Out Chdir exec into out)]) (values n (resolve n)))])
+         (with-plan thunk))))))
 
 (define (N x) (hash-ref (names) x))
 
@@ -111,26 +93,15 @@
 
 (define (fail-line msg) (printf "~a ~a\n" (paint 'cinabro "✗") (paint 'cinabro msg)))
 
-;; → (values the value, its type), both values of the checker.
-(define (compute form)
-  (define-values (t ty) (infer empty-ctx (parse-expr form)))
-  (values (evaluate '() (zonked 0 '() t)) (force ty)))
-
-(define (head v) (match (force v) [(vglob n _) n] [_ #f]))
-(define (explicit v) (match (force v) [(vglob _ sp) (for/list ([a sp] #:when (eq? (cdr a) 'e)) (car a))] [_ '()]))
-(define (implicit v) (match (force v) [(vglob _ sp) (for/list ([a sp] #:when (eq? (cdr a) 'i)) (car a))] [_ '()]))
-
 (define (evaluate-line form)
   (define-values (v ty) (compute form))
   (cond
     [(check-only?) 'done]
-    [(eq? (head ty) (N 'Proc)) (report (realize (mk (N 'run) v) #t) #f)]
-    [(eq? (head ty) (N 'Cmd))
+    [(eq? (head ty) (N 'Proc)) (evaluate-line (datum->syntax #f `(run ,(syntax->datum form))))]   ; a pipe at the prompt runs
+    [(eq? (head ty) (P 'Cmd))
      (define a (car (explicit ty)))
-     (report (realize v #t) (and (not (memq (head a) (list (N 'Out) (builtin 'unit)))) a))]
+     (report (apply-plan v #t) (and (not (memq (head a) (list (N 'Out) (builtin 'unit)))) a))]
     [else (print-value v ty) 'done]))
-
-(define (mk c . args) (vglob c (for/list ([a args]) (cons a 'e))))
 
 (define (print-value v ty)
   (printf "~a ~a ~a\n" (paint 'syn-value (pretty (show-term v))) (paint 'ink-muted ":")
@@ -144,52 +115,15 @@
 
 (define (failure-text f)
   (define as (explicit f))
+  (define (s i) (vstr-s (force (list-ref as i))))
   (cond
-    [(eq? (head f) (N 'exited))
-     (format "~a: exit ~a" (vstr-s (force (cadr as))) (vnum-n (force (car as))))]
-    [(eq? (head f) (N 'missing)) (format "~a: no such program" (vstr-s (force (car as))))]
-    [(eq? (head f) (N 'unreadable)) (format "unreadable: ~a" (vstr-s (force (car as))))]
-    [(eq? (head f) (N 'no-directory)) (format "cd ~a: no such directory" (vstr-s (force (car as))))]
+    [(eq? (head f) (P 'exited)) (format "~a: exit ~a" (s 1) (vnum-n (force (car as))))]
+    [(eq? (head f) (P 'missing)) (format "~a: no such program" (s 0))]
+    [(eq? (head f) (P 'unreadable)) (format "unreadable: ~a" (s 0))]
+    [(eq? (head f) (P 'refused)) (s 0)]
     [else (format "~s" (show-term f))]))
 
-;; --- the executor: the only piece that touches the world ---
-
-;; tty?: nobody reads this step's output, so it goes to the terminal.
-;; → (cons 'done value) or (cons 'failed failure), values of the checker.
-(define (realize v tty?)
-  (define as (explicit v))
-  (define h (head v))
-  (cond
-    [(eq? h (N 'ret)) (cons 'done (car as))]
-    [(eq? h (N 'run)) (run-proc (car as) tty?)]
-    [(eq? h (N 'bind))
-     (match (realize (car as) #f)
-       [(cons 'done x) (realize (apply-value (cadr as) x 'e) tty?)]
-       [failed failed])]
-    [(eq? h (N 'then))
-     (match (realize (car as) tty?)
-       [(cons 'done _) (realize (cadr as) tty?)]
-       [failed failed])]
-    [(eq? h (N 'read-as))
-     (match (realize (cadr as) #f)
-       [(cons 'done o) (read-value (car as) (vstr-s (force (cadr (explicit o)))))]
-       [failed failed])]
-    [(eq? h (N 'cd))
-     (define d (path->complete-path (expand-user-path (vstr-s (force (car as))))))
-     (cond [(directory-exists? d) (current-directory (simplify-path d)) (cons 'done (vglob (builtin 'tt) '()))]
-           [else (cons 'failed (mk (N 'no-directory) (car as)))])]
-    [(eq? h (N 'attempt))
-     (define A (car (implicit v)))
-     (define (outcome c x) (vglob (N c) (list (cons A 'i) (cons x 'e))))
-     (match (realize (car as) tty?)
-       [(cons 'done x) (cons 'done (outcome 'done x))]
-       [(cons 'failed f) (cons 'done (outcome 'failed f))])]
-    [else (raise (exn:fail:bottega (format "not a plan: ~s" (show-term v)) (current-continuation-marks) #f))]))
-
-(define (strings v)                             ; a List String, as Racket strings
-  (if (eq? (head v) (builtin 'cons))
-      (let ([as (explicit v)]) (cons (vstr-s (force (car as))) (strings (cadr as))))
-      '()))
+;; --- banco's world: processes, and the directory they run in (B5: only handlers) ---
 
 (define (pipeline p)                            ; a Proc → ((program arg …) …)
   (define as (explicit p))
@@ -199,12 +133,22 @@
 
 (define (file-stream? p) (and (file-stream-port? p) p))
 
-(define (run-proc p tty?)
+(define (run-proc p _A tty?)
   (define steps (pipeline p))
   (define missing (for/first ([s steps] #:unless (find-executable-path (car s))) (car s)))
   (if missing
-      (cons 'failed (mk (N 'missing) (vstr missing)))
+      (cons 'failed (failure 'missing missing))
       (spawn steps tty?)))
+
+(define (chdir c _A _tty?)
+  (define dir (vstr-s (force (car (explicit c)))))
+  (define d (path->complete-path (expand-user-path dir)))
+  (cond [(directory-exists? d) (current-directory (simplify-path d)) (cons 'done (vglob (builtin 'tt) '()))]
+        [else (cons 'failed (failure 'refused (format "cd ~a: no such directory" dir)))]))
+
+;; The names are the session's: a world owns a type by its head, looked up when asked.
+(register-world! (λ (D) (and (names) (eq? (head D) (N 'Proc)))) run-proc)
+(register-world! (λ (D) (and (names) (eq? (head D) (N 'Chdir)))) chdir)
 
 ;; Each step's stdout is the next one's stdin. The last one writes to the terminal (tty?) or is
 ;; captured. stderr always goes to the terminal. Like pipefail: the last code ≠ 0 is the outcome.
@@ -229,92 +173,7 @@
                  (let ([x (subprocess-status sp)]) (if (zero? x) c x))))
   (if (zero? code)
       (cons 'done (mk (N 'out) (vnum 0) (vstr (if tty? "" text))))
-      (cons 'failed (mk (N 'exited) (vnum code) (vstr (string-join (map (λ (s) (string-join s " ")) steps) " | "))))))
-
-;; --- the reader: JSON → a value, led by the type ---
-;; The rule of prospettiva/render.rkt, read backwards. It knows no tool, only types:
-;;   String, Nat, Bool    a JSON string, a natural, a boolean
-;;   (List A)             an array
-;;   (Maybe A)            null or a missing key is nothing, anything else (just x)
-;;   an enumeration       a string, the constructor's name: case, - and _ do not count (Running is running)
-;;   a record             an object, by field name: last-modified is the key last-modified, lastModified or last_modified
-;; Extra keys are ignored. The reader writes a term, (the A …): the elaborator checks it and the
-;; kernel checks it again, so a value that comes from the world is never trusted, only proved.
-;; ponytail: data with more than one constructor with fields, and fields that are proofs, are not read.
-
-(struct unreadable (msg))
-
-(define (read-value A text)
-  (with-handlers ([unreadable? (λ (u) (cons 'failed (mk (N 'unreadable) (vstr (unreadable-msg u)))))])
-    (define j (with-handlers ([exn:fail:read? (λ (_) (raise (unreadable "the output is not JSON")))])
-                (string->jsexpr text)))
-    (when (eof-object? j) (raise (unreadable "the output is empty")))
-    (define e `(the ,(show-term A) ,(json->term A j '())))
-    (define-values (t _ty) (infer empty-ctx (parse-expr (datum->syntax #f e))))
-    (define tz (zonked 0 '() t))
-    (kernel-check '() '() 0 tz A)
-    (cons 'done (evaluate '() tz))))
-
-(define (where path)
-  (if (null? path) "the output"
-      (string-append* (for/list ([p (reverse path)] [i (in-naturals)])
-                        (if (number? p) (format "[~a]" p) (format "~a~a" (if (zero? i) "" ".") p))))))
-
-(define (fields k)                              ; a constructor → ((name . type) …), its explicit fields
-  (let loop ([t (force (global-type (lookup k)))] [l 0])
-    (match t
-      [(vpi x vis dom _ _)
-       (define rest (loop (force (pi-codomain t (vvar l))) (+ l 1)))
-       (if (eq? vis 'e) (cons (cons x dom) rest) rest)]
-      [_ '()])))
-
-(define (plain s) (string-downcase (regexp-replace* #rx"[^A-Za-z0-9]" s "")))
-
-(define (camel s)
-  (define parts (string-split s "-"))
-  (if (null? parts) s (string-append* (car parts) (map string-titlecase (cdr parts)))))
-
-(define (key-of obj field)                      ; (box value) of a field in a JSON object, or #f
-  (define s (symbol->string field))
-  (for/first ([k (list s (camel s) (string-replace s "-" "_"))] #:when (hash-has-key? obj (string->symbol k)))
-    (box (hash-ref obj (string->symbol k)))))
-
-(define (maybe-data) (global-info (lookup (builtin 'just))))
-
-(define (json->term A j path)
-  (define a (force A))
-  (define d (head a))
-  (define (bad want) (raise (unreadable (format "~a: expected ~a, found ~a" (where path) want (jsexpr->string j)))))
-  (cond
-    [(eq? d (builtin 'string)) (if (string? j) j (bad "a string"))]
-    [(eq? d (builtin 'nat)) (if (exact-nonnegative-integer? j) j (bad "a natural number"))]
-    [(eq? d (builtin 'bool)) (if (boolean? j) (display-name (builtin (if j 'true 'false))) (bad "true or false"))]
-    [(eq? d (builtin 'list))
-     (if (list? j)
-         `(list ,@(for/list ([x j] [i (in-naturals)]) (json->term (car (explicit a)) x (cons i path))))
-         (bad "an array"))]
-    [(eq? d (maybe-data))
-     (if (eq? j 'null)
-         (display-name (builtin 'nothing))
-         `(,(display-name (builtin 'just)) ,(json->term (car (explicit a)) j path)))]
-    [(and d (global-kind? d 'data))
-     (define ks (global-info (lookup d)))
-     (cond
-       [(andmap (λ (k) (null? (fields k))) ks)        ; an enumeration
-        (define names (map display-name ks))
-        (or (and (string? j) (for/first ([n names] #:when (equal? (plain (symbol->string n)) (plain j))) n))
-            (bad (format "one of ~a" (string-join (map symbol->string names) ", "))))]
-       [(= (length ks) 1)                             ; a record
-        (unless (hash? j) (bad "an object"))
-        `(,(display-name (car ks))
-          ,@(for/list ([f (fields (car ks))])
-              (define v (key-of j (car f)))
-              (cond
-                [v (json->term (cdr f) (unbox v) (cons (car f) path))]
-                [(eq? (head (cdr f)) (maybe-data)) (display-name (builtin 'nothing))]
-                [else (raise (unreadable (format "~a: the field ~a is missing" (where path) (car f))))])))]
-       [else (raise (unreadable (format "~a: cannot read a ~s yet" (where path) (show-term a))))])]
-    [else (raise (unreadable (format "~a: cannot read a ~s" (where path) (show-term a))))]))
+      (cons 'failed (failure 'exited code (string-join (map (λ (s) (string-join s " ")) steps) " | ")))))
 
 ;; --- the session as a module (P4) ---
 ;; Every line the checker accepts goes, as it was written, into ~/.local/state/banco/<issue or session>-<date>.rkt, a

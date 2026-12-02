@@ -41,7 +41,7 @@
 (define shapes
   (list "(data Phase running pending crash-loop-back-off)"
         "(record Pod (name String) (phase Phase) (restarts Nat) (ready Bool) (node (Maybe String)))"))
-(define (read-pods json) (apply session (append shapes (list (format "(read-as (List Pod) (echo ~s))" json)))))
+(define (read-pods json) (apply session (append shapes (list (format "(read-as (List Pod) (stdout (echo ~s)))" json)))))
 
 (check-true (says? (read-pods "[{\"name\":\"a\",\"phase\":\"CrashLoopBackOff\",\"restarts\":14,\"ready\":false,\"extra\":1}]")
                    "(list (pod \"a\" crash-loop-back-off 14 false nothing)) : (List Pod)"))
@@ -49,10 +49,10 @@
                    "[0].phase: expected one of running, pending, crash-loop-back-off, found \"Unknown\""))
 (check-true (says? (read-pods "[{\"name\":\"a\",\"phase\":\"Running\",\"ready\":true}]") "[0]: the field restarts is missing"))
 (check-true (says? (read-pods "non è json") "the output is not JSON"))
-(check-true (says? (apply session (append shapes (list "(attempt (read-as Pod (echo \"[]\")))")))
+(check-true (says? (apply session (append shapes (list "(attempt (read-as Pod (stdout (echo \"[]\"))))")))
                    "(failed (unreadable \"the output: expected an object, found []\")) : (Outcome Pod)"))
 ;; a key in camelCase is a field in kebab-case
-(check-true (says? (session "(record Meta (last-modified Nat))" "(read-as Meta (echo \"{\\\"lastModified\\\": 7}\"))")
+(check-true (says? (session "(record Meta (last-modified Nat))" "(read-as Meta (stdout (echo \"{\\\"lastModified\\\": 7}\")))")
                    "(meta 7) : Meta"))
 
 ;; a session as a module: a line that does not check stops everything before anything runs;
@@ -74,3 +74,7 @@
 (parameterize ([current-directory (current-directory)])
   (check-true (says? (session "(then (cd \"/\") (pwd))") "/\n"))
   (check-true (says? (session "(cd \"/non/esiste\")") "cd /non/esiste: no such directory")))
+
+;; ask: the world is the description's type; no world is a failure, and a world cannot make a type lie
+(check-true (says? (session "(the (Cmd Nat) (ask 3))") "no world answers a Nat"))
+(check-true (says? (session "(the (Cmd Nat) (ask (exec \"true\" nil)))") "the world answered a Proc with something that is not a Nat"))
