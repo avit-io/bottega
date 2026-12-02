@@ -295,7 +295,7 @@ elemento. Il ciclo infinito lo fa il realizzatore, e ogni passo che il kernel co
 finito: è la stessa linea di P9 (ogni passo totale, il dialogo no). Niente di ciò che c'è prima va
 cambiato: `Cmd A`, `bind` e il lettore restano come sono.
 
-**R2. Completamento e line editing.** All'inizio si usa `rlwrap banco`. Non ci incastra, perché
+**R2. Completamento e line editing.** Il line editing c'è già: è expeditor, l'editor del REPL di Racket (cronologia, parentesi). Il completamento manca, e non ci incastra, perché
 il completamento con i tipi esiste già nel checker: è il `TODO`. Completare al cursore vuol dire
 mettere un `TODO` dove sta il cursore e chiedere al checker l'obiettivo e il contesto, come fa
 oggi quando lo stampa. Le proposte sono i nomi in scope che hanno il tipo giusto.

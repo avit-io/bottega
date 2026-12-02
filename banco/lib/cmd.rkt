@@ -9,7 +9,8 @@
 (data Failure
   (exited Nat String)        ; a process ended with a code ≠ 0: the code, and the command
   (missing String)           ; no such program
-  (unreadable String))        ; the output does not have the shape of the type: where, and why
+  (unreadable String)        ; the output does not have the shape of the type: where, and why
+  (no-directory String))     ; cd to a directory that is not there
 
 (data Outcome : (→ Type Type)
   (done   : (→ A (Outcome A)))
@@ -34,7 +35,8 @@
   (bind    : (∀ ((A Type)) (→ (Cmd A) (→ A (Cmd B)) (Cmd B))))
   (then    : (∀ ((A Type)) (→ (Cmd A) (Cmd B) (Cmd B))))
   (attempt : (→ (Cmd A) (Cmd (Outcome A))))
-  (read-as : (Π ((A Type)) (→ (Cmd Out) (Cmd A)))))   ; the JSON of the output, read as an A
+  (read-as : (Π ((A Type)) (→ (Cmd Out) (Cmd A))))   ; the JSON of the output, read as an A
+  (cd      : (→ String (Cmd ⊤))))                     ; the directory of the steps that follow
 
 ; A program at the prompt is a Cmd Out: (git "status") is (run (exec "git" (list "status"))).
 ; Only inside into it stays a Proc, a piece of a pipe.

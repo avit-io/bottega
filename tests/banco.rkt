@@ -69,3 +69,8 @@
 (check-true (parameterize ([current-output-port (open-output-nowhere)]) (replay (forms "(echo \"uno\")" "(+ 1 1)"))))
 (check-false (parameterize ([current-output-port (open-output-nowhere)] [current-error-port (open-output-nowhere)])
                (replay (forms "(ls \"/non/esiste\")" "(echo \"due\")"))))
+
+;; cd is a step of the plan: the steps after it run there; a directory that is not there is a failure
+(parameterize ([current-directory (current-directory)])
+  (check-true (says? (session "(then (cd \"/\") (pwd))") "/\n"))
+  (check-true (says? (session "(cd \"/non/esiste\")") "cd /non/esiste: no such directory")))

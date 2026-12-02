@@ -7,12 +7,12 @@
 ;; At the prompt a call to a name that is not in scope but is a program, (git "status"), is
 ;; (run (exec "git" (list "status"))).
 ;; ponytail: the programs come from PATH; inside a ponteggio place they will be the landing's tools (P5).
-;; ponytail: the line is not coloured as it is typed (needs a line editor).
+;; ponytail: the line is coloured as Racket (expeditor), not yet by what it does (Ocra roles, after the check).
 
 (require racket/match racket/list racket/string racket/port racket/pretty
          bottega/check bottega/core/state bottega/core/surface bottega/core/elab
          bottega/core/eval bottega/core/print bottega/core/term bottega/core/kernel json
-         (only-in affresco/ocra colors))
+         (only-in affresco/ocra colors) expeditor racket/file)
 (provide call-with-session eval-line check-session replay)
 
 ;; --- Ocra Scura, from the one source ---
@@ -56,7 +56,7 @@
    (λ ()
      (parameterize ([loaded (make-hash)] [pending (box '())])
        (check-forms #f (list (datum->syntax #f '(require banco/lib/cmd))) (loaded))
-       (parameterize ([names (for/hasheq ([n '(Cmd Proc Out ret run bind then attempt exec into done failed exited missing unreadable read-as out)])
+       (parameterize ([names (for/hasheq ([n '(Cmd Proc Out ret run bind then attempt exec into done failed exited missing unreadable no-directory read-as cd out)])
                                (values n (resolve n)))])
          (thunk))))))
 
@@ -71,6 +71,7 @@
 (define (rewrite d #:proc [proc? #f])
   (match d
     [(cons (or 'claim 'data 'record 'require) _) d]   ; shapes and types: there are no commands in them
+    [(list 'cd) '(cd "~")]                             ; (cd) is home, as in every shell
     [(list* (and h (or 'λ 'lambda 'define)) binder rest) (list* h binder (map rewrite rest))]
     [(list 'into a b)
      (define e `(into ,(rewrite a #:proc #t) ,(rewrite b #:proc #t)))
@@ -126,7 +127,7 @@
     [(eq? (head ty) (N 'Proc)) (report (realize (mk (N 'run) v) #t) #f)]
     [(eq? (head ty) (N 'Cmd))
      (define a (car (explicit ty)))
-     (report (realize v #t) (and (not (eq? (head a) (N 'Out))) a))]
+     (report (realize v #t) (and (not (memq (head a) (list (N 'Out) (builtin 'unit)))) a))]
     [else (print-value v ty) 'done]))
 
 (define (mk c . args) (vglob c (for/list ([a args]) (cons a 'e))))
@@ -148,6 +149,7 @@
      (format "~a: exit ~a" (vstr-s (force (cadr as))) (vnum-n (force (car as))))]
     [(eq? (head f) (N 'missing)) (format "~a: no such program" (vstr-s (force (car as))))]
     [(eq? (head f) (N 'unreadable)) (format "unreadable: ~a" (vstr-s (force (car as))))]
+    [(eq? (head f) (N 'no-directory)) (format "cd ~a: no such directory" (vstr-s (force (car as))))]
     [else (format "~s" (show-term f))]))
 
 ;; --- the executor: the only piece that touches the world ---
@@ -172,6 +174,10 @@
      (match (realize (cadr as) #f)
        [(cons 'done o) (read-value (car as) (vstr-s (force (cadr (explicit o)))))]
        [failed failed])]
+    [(eq? h (N 'cd))
+     (define d (path->complete-path (expand-user-path (vstr-s (force (car as))))))
+     (cond [(directory-exists? d) (current-directory (simplify-path d)) (cons 'done (vglob (builtin 'tt) '()))]
+           [else (cons 'failed (mk (N 'no-directory) (car as)))])]
     [(eq? h (N 'attempt))
      (define A (car (implicit v)))
      (define (outcome c x) (vglob (N c) (list (cons A 'i) (cons x 'e))))
@@ -311,15 +317,15 @@
     [else (raise (unreadable (format "~a: cannot read a ~s" (where path) (show-term a))))]))
 
 ;; --- the session as a module (P4) ---
-;; Every line the checker accepts goes, as it was written, into .banco/session-<date>.rkt, a
+;; Every line the checker accepts goes, as it was written, into ~/.local/state/banco/<issue or session>-<date>.rkt, a
 ;; #lang banco module. Compiling it (raco make) checks every line and runs nothing; running it
 ;; (racket file) checks every line first, then runs them in order, as the prompt did. A line the
 ;; world made fail does not stop the others, as at the prompt; the exit code says it happened.
 
 (define (session-file)
   (define d (seconds->date (current-seconds)))
-  (build-path (current-directory) ".banco"
-              (format "session-~a-~a-~a-~a~a~a.rkt" (date-year d) (pad (date-month d)) (pad (date-day d))
+  (build-path (or (getenv "XDG_STATE_HOME") (build-path (find-system-path 'home-dir) ".local" "state")) "banco"
+              (format "~a-~a-~a-~a-~a~a~a.rkt" (or (getenv "PONTEGGIO_ISSUE") "session") (date-year d) (pad (date-month d)) (pad (date-day d))
                       (pad (date-hour d)) (pad (date-minute d)) (pad (date-second d)))))
 (define (pad n) (if (< n 10) (format "0~a" n) (number->string n)))
 
@@ -330,14 +336,13 @@
   (values
    (λ (data)
      (unless started?
-       (make-directory* (build-path (current-directory) ".banco"))
+       (make-directory* (let-values ([(dir _ __) (split-path file)]) dir))
        (call-with-output-file file (λ (o) (fprintf o "#lang banco\n; a banco session, as it was written at the prompt\n")))
        (set! started? #t))
      (call-with-output-file file #:exists 'append
        (λ (o) (for ([d data]) (newline o) (pretty-write d o)))))
    (λ () (and started? file))))
 
-(define (make-directory* p) (unless (directory-exists? p) (make-directory p)))
 
 ;; Checks every form, runs nothing. Raises the first rejection.
 (define (check-session forms)
@@ -352,23 +357,41 @@
 
 ;; --- the prompt ---
 
-(define (prompt)
+;; [issue] dir banco>  — the issue when banco is the door of a ponteggio place.
+(define (prompt-text)
   (define-values (_ name __) (split-path (current-directory)))
-  (printf "~a ~a " (paint 'ink-muted (format "[~a]" (if (path? name) (path->string name) "/")))
-          (paint 'ocra "banco>" #:bold #t))
-  (flush-output))
+  (define issue (getenv "PONTEGGIO_ISSUE"))
+  (format "~a~a ~a " (if issue (paint 'ocra (format "[~a] " issue)) "")
+          (paint 'ink-muted (if (path? name) (path->string name) "/"))
+          (paint 'ocra "banco>" #:bold #t)))
+
+;; On a terminal the line is edited with expeditor (the editor of racket's own REPL): history across
+;; sessions in ~/.banco_history, Racket colours, matching parentheses. Elsewhere (a pipe) it is read plainly.
+(define history-file (build-path (find-system-path 'home-dir) ".banco_history"))
+
+(define (with-reader k)
+  (define in (current-input-port))
+  (cond
+    [(and (terminal-port? in) (terminal-port? (current-output-port)))
+     (current-expeditor-history (with-handlers ([void (λ (_) '())]) (file->value history-file)))
+     (expeditor-configure)
+     (current-expeditor-reader (λ (in) (read-syntax 'banco in)))
+     (call-with-expeditor (λ (read) (k (λ () (read #:prompt (prompt-text))))))
+     (with-handlers ([exn:fail:filesystem? void])
+       (define h (current-expeditor-history))
+       (write-to-file (take h (min 1000 (length h))) history-file #:exists 'truncate))]
+    [else
+     (port-count-lines! in)
+     (k (λ () (display (prompt-text)) (flush-output) (read-syntax 'banco in)))]))
 
 ;; Ctrl-C stops the line that is running (its processes get the signal from the terminal), not banco.
-(define (repl)
-  (define in (current-input-port))
-  (port-count-lines! in)
+(define (repl next)
   (define-values (save! saved-file) (session-writer))
   (define waiting '())                            ; claims, saved with their define
   (let loop ()
-    (prompt)
     (define stx (with-handlers ([exn:fail:read? (λ (e) (fail-line (exn-message e)) #f)]
                                 [exn:break? (λ (_) (newline) #f)])
-                  (read-syntax 'banco in)))
+                  (next)))
     (cond
       [(eof-object? stx)
        (newline)
@@ -378,7 +401,7 @@
        (match (syntax->datum stx)
          [(list 'unquote 'quit) (loop-end saved-file)]
          [(list 'unquote (and cmd (or 'plan 'type)))
-          (define e (read-syntax 'banco in))
+          (define e (next))
           (unless (eof-object? e)
             (with-handlers ([exn:fail:bottega? (λ (x) (fail-line (exn-message x)))])
               (define-values (v ty) (compute (datum->syntax #f (rewrite (syntax->datum e)) e)))
@@ -400,6 +423,6 @@
 ;;   racket banco/main.rkt FILE      a #lang banco script: checked whole, then run (also as #!/usr/bin/env banco)
 (module+ main
   (match (current-command-line-arguments)
-    [(vector) (call-with-session repl)]
+    [(vector) (call-with-session (λ () (with-reader repl)))]
     [(vector file) (dynamic-require `(submod (file ,(path->string (path->complete-path file))) main) #f)]
     [_ (eprintf "usage: banco [FILE]\n") (exit 2)]))

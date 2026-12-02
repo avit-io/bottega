@@ -208,7 +208,7 @@
            (sh-quote env))))
 
 ;; .ponteggio/env: la devShell; .ponteggio/git/<nome>: i file .git del luogo; .ponteggio/shell: la porta.
-;; La shell di chi entra: quella di tmux, se c'è, o $SHELL. La porta carica l'ambiente
+;; La shell di chi entra: $PONTEGGIO_SHELL (per esempio banco), o quella di tmux, se c'è, o $SHELL. La porta carica l'ambiente
 ;; d'atterraggio con bash (è il formato di nix print-dev-env) e, se la shell è un'altra, la apre
 ;; al suo posto: l'ambiente passa, esportato.
 (define (user-shell)
@@ -218,7 +218,7 @@
                          (λ () (parameterize ([current-error-port (open-output-nowhere)])
                                  (system* tmux "show-options" "-gv" "default-shell"))))])
                 (and (non-empty-string? (string-trim o)) (string-trim o)))))
-  (or from-tmux (getenv "SHELL") "bash"))
+  (or (getenv "PONTEGGIO_SHELL") from-tmux (getenv "SHELL") "bash"))
 
 (define (env-tail shell)
   (if (regexp-match? #rx"(^|/)bash$" shell) "" (format "exec ~a\n" (sh-quote shell))))

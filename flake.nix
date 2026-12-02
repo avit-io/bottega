@@ -56,13 +56,16 @@
           raco make bottega/main.rkt bottega/lib/*.rkt prospettiva/render.rkt prospettiva/language.rkt \
                     disegno/run.rkt disegno/language.rkt disegno/lib/*.rkt \
                     affresco/run.rkt affresco/language.rkt affresco/lib/*.rkt \
-                    ponteggio/language.rkt ponteggio/lang/reader.rkt
+                    ponteggio/language.rkt ponteggio/lang/reader.rkt \
+                    banco/main.rkt banco/language.rkt banco/lang/reader.rkt
         '';
         installPhase = ''
           mkdir -p $out/share/bottega
-          cp -r info.rkt bottega prospettiva disegno affresco ponteggio $out/share/bottega/
+          cp -r info.rkt bottega prospettiva disegno affresco ponteggio banco $out/share/bottega/
           makeWrapper ${pkgs.racket}/bin/racket $out/bin/racket --set PLTCOLLECTS "$out/share/bottega:"
           makeWrapper ${pkgs.racket}/bin/raco $out/bin/raco --set PLTCOLLECTS "$out/share/bottega:"
+          makeWrapper ${pkgs.racket}/bin/racket $out/bin/banco --set PLTCOLLECTS "$out/share/bottega:" \
+            --add-flags "$out/share/bottega/banco/main.rkt"
         '';
       };
 
@@ -168,6 +171,7 @@
       packages.${system} = {
         inherit dagger bottega;
         ponteggio = projector;                         # nix run .#ponteggio -- [enter] DIR: compose an issue, enter it
+        banco = pkgs.runCommand "banco" { meta.mainProgram = "banco"; } "mkdir -p $out/bin; ln -s ${bottega}/bin/banco $out/bin/";  # nix run .#banco: the prompt
         default = bottega;
         example = prospettiva { src = ./cookbook/prospettiva; model = "service.rkt"; name = "service"; };
         counter = affresco { src = ./cookbook/affresco; program = "counter.rkt"; name = "counter"; };
