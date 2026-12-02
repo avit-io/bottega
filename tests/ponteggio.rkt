@@ -201,6 +201,10 @@
   (check-equal? (names with-b) '(("agda" "") ("go" "1.24")))
   (check-equal? (file->string (in-issue "landing")) "agda\ngo 1.24\n")
   (check-true (string-contains? (file->string (in-issue ".ponteggio" "flake.nix")) "\"b\" = inputs.repo-1;"))
+  ;; un flake che l'istanza non sa leggere: b non dichiara niente, e resta fuori dalla devShell
+  (define-values (unread ____) (parameterize ([current-reflect (λ _ (hash))]) (compose)))
+  (check-equal? (names unread) '(("go" "1.24")))
+  (check-true (string-contains? (file->string (in-issue ".ponteggio" "flake.nix")) "repos = { };"))
   (delete-file (in-issue "mnt" "b" "flake.nix"))
   ;; un ref che non c'è, una directory che non è un repo, una issue senza ingressi, una senza issue
   (make-directory* (build-path dir "c"))

@@ -199,7 +199,10 @@ flake dei repo, che lo dicono già.
 
 `read` guarda il montaggio così com'è, non il commit del lock: il lavoro in corso conta, come per un
 `ponteggio.rkt`, ed è così che la convergenza si vede. `compose` lo chiama con l'istanza fissata dal
-flake della issue, e un repo con `ponteggio.rkt` si legge in Racket, senza chiedere a nessuno.
+flake della issue, e un repo con `ponteggio.rkt` si legge in Racket, senza chiedere a nessuno. Un
+repo alla volta: un flake che l'istanza non sa leggere (scritto per una versione vecchia della sua
+libreria) non dichiara niente, resta fuori dalla devShell, e `compose` lo dice per nome. Un errore
+di Nix non si cattura dentro Nix, quindi la separazione la fa `compose`.
 
 ```nix
 # .ponteggio/flake.nix: scritto prima di unificare, dipende solo dal lock e dall'istanza

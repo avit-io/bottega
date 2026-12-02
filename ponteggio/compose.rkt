@@ -103,20 +103,29 @@
 ;; read dell'istanza sui montaggi così come sono: il lavoro in corso conta, come per ponteggio.rkt.
 ;; (gen attr ((nome . percorso) …)) → hash nome → (hasheq tool → versione). L'istanza è quella che
 ;; fissa il flake della issue. Un parametro, così i test non chiamano nix.
+;; Un repo alla volta: un errore di Nix non si cattura dentro Nix (un attributo che manca non è un
+;; throw), e un flake che l'istanza non sa leggere non deve fermare gli altri. Quel repo non
+;; dichiara niente, e lo si dice.
 (define current-reflect
   (make-parameter
    (λ (gen attr repos)
      (define nix (or (find-executable-path "nix") (oops* "nix non è nel PATH: serve a leggere i repo senza ponteggio.rkt")))
-     (define expr
-       (format "let i = (builtins.getFlake ~s).inputs.projection.~a; in builtins.mapAttrs (_: i.read) { ~a}"
-               (string-append "path:" (path->string gen)) attr
-               (string-append* (for/list ([r repos]) (format "~s = /. + ~s; " (car r) (path->string (cdr r)))))))
-     (define out (open-output-string))
-     (define err (open-output-string))
-     (unless (parameterize ([current-output-port out] [current-error-port err])
-               (system* nix "eval" "--json" "--impure" "--expr" expr))
-       (oops* "l'istanza non legge i repo: ~a" (string-trim (get-output-string err))))
-     (for/hash ([(k v) (string->jsexpr (get-output-string out))]) (values (symbol->string k) v)))))
+     (for*/hash ([r repos]
+                 [v (in-value
+                     (let ([out (open-output-string)] [err (open-output-string)])
+                       (define expr (format "(builtins.getFlake ~s).inputs.projection.~a.read (/. + ~s)"
+                                            (string-append "path:" (path->string gen)) attr (path->string (cdr r))))
+                       (if (parameterize ([current-output-port out] [current-error-port err])
+                             (system* nix "eval" "--json" "--impure" "--expr" expr))
+                           (string->jsexpr (get-output-string out))
+                           (let ([why (or (for/last ([l (string-split (get-output-string err) "\n")]
+                                                     #:when (regexp-match? #rx"error:" l))
+                                            (string-trim l))
+                                          "errore di nix")])
+                             (eprintf "~a: l'istanza non sa leggere il suo flake, non dichiara niente (~a)\n" (car r) why)
+                             #f))))]
+                 #:when v)
+       (values (car r) v)))))
 
 (define (dotted v) (if (equal? v "") "qualunque" v))
 
@@ -171,12 +180,18 @@
   (make-directory* gen)
   (define proj (field here 'projection))
   (define attr (if proj (field proj 'function) "lib.cantiere"))
-  (put (build-path gen "flake.nix")
-       (flake (if proj (field proj 'flake) bottega) attr
-              (for/list ([il lock] [d dests] #:when (file-exists? (build-path d "flake.nix")))
-                (list (field (car il) 'name) (repo-dir (car il)) (cdr il)))))
+  (define (flake! unreadable)
+    (put (build-path gen "flake.nix")
+         (flake (if proj (field proj 'flake) bottega) attr
+                (for/list ([il lock] [d dests] #:when (file-exists? (build-path d "flake.nix"))
+                                               #:unless (member (field (car il) 'name) unreadable))
+                  (list (field (car il) 'name) (repo-dir (car il)) (cdr il))))))
+  (flake! '())
   (define to-reflect (for/list ([i inputs] [d dests] #:when (reflects? d)) (cons (field i 'name) d)))
   (define reflected (if (null? to-reflect) (hash) ((current-reflect) gen attr to-reflect)))
+  ;; un repo che l'istanza non sa leggere resta fuori anche dalla devShell: lo romperebbe
+  (define unreadable (for/list ([r to-reflect] #:unless (hash-has-key? reflected (car r))) (car r)))
+  (unless (null? unreadable) (flake! unreadable))
   (define places
     (for/list ([i inputs] [d dests])
       (define p (declaration d (hash-ref reflected (field i 'name) #f)))
