@@ -18,7 +18,7 @@ tutti i mondi.
 |---|---|---|---|---|
 | `bottega` | la logica: Π, Σ, ≡, `data`, `record`, match dipendente, `auto`; il piano comune | — | — | fatto |
 | `disegno` | la pipeline, come `Container` e `Directory` | `effect` (export, publish, un comando), `observation` (un sì o un no) | Dagger (1.0 beta.28) | piano e run, AWS, git, ArgoCD |
-| `banco` | i processi: `exec`, `into` | `process`, `chdir` | il sistema operativo | la shell, al prompt o come script |
+| `banco` | i processi: `exec`, `into` | `process`, `chdir`, `environment`, `matches` | il sistema operativo | la shell, al prompt o come script |
 | `ponteggio` | il luogo di una issue | `place` | bwrap e tmux | `(enter "issue")` dal prompt |
 | `prospettiva` | un modello, molti ambienti come proiezioni; i teoremi sono le invarianti | — (puro) | Nix (flake, derivazioni) | values.yaml per ambiente |
 | `affresco` | l'architettura di Elm, totale, lato server; le prove sono i test | — (per ora) | un runtime Racket (HTTP) | vista, diff, eventi e timer |
@@ -87,13 +87,15 @@ soluzioni degli esercizi.
 ### Banco: una shell in cui la riga è un termine
 
 ```
-nix run .#banco                                  # il prompt
-dagger api with-session nix run .#banco          # con una sessione Dagger, per i passi di disegno
+nix run .#banco                                  # il prompt; la sessione Dagger si apre al primo passo che la chiede
 ```
 
 Una riga si controlla prima di partire e si calcola in un piano. `,plan` lo mostra senza
 eseguirlo, `,type` ne dà il tipo, e invio lo esegue. Un programma che non è un nome in scope è un
-processo: `(git "status")`. I vocabolari degli altri mondi sono già lì, senza `require`:
+processo: `(git "status")`, o soltanto `clear`. `(setenv "K" "v")` è un passo come `cd`, e
+`(glob "*.go")` chiede al mondo i percorsi: tra gli argomenti di un programma si stendono,
+`(ls "-l" (glob "*.go"))`. Tab completa i nomi in scope e i programmi. Si esce con `exit` o
+Ctrl-D. I vocabolari degli altri mondi sono già lì, senza `require`:
 
 ```racket
 banco> (begin (overlay "out" (with-file (host "src") /LEGGIMI "ciao\n"))   ; un export, su Dagger

@@ -64,7 +64,9 @@
           cp -r info.rkt bottega prospettiva disegno affresco ponteggio banco $out/share/bottega/
           makeWrapper ${pkgs.racket}/bin/racket $out/bin/racket --set PLTCOLLECTS "$out/share/bottega:"
           makeWrapper ${pkgs.racket}/bin/raco $out/bin/raco --set PLTCOLLECTS "$out/share/bottega:"
+          # dagger and bottega's engine, for the session banco opens at the first step of Dagger
           makeWrapper ${pkgs.racket}/bin/racket $out/bin/banco --set PLTCOLLECTS "$out/share/bottega:" \
+            --suffix PATH : ${dagger}/bin --set-default BOTTEGA_ENGINE ${engine} \
             --add-flags "$out/share/bottega/banco/main.rkt"
         '';
       };

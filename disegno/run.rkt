@@ -74,7 +74,7 @@
 
 (define (live thunk)
   (cond
-    [(not (session?)) (cons 'failed (failure 'refused "no Dagger session: start under `dagger api with-session`"))]
+    [(not (open-session!)) (cons 'failed (failure 'refused "no Dagger session: dagger is not in PATH, or the engine did not start"))]
     [else
      (with-handlers ([exn:engine? (λ (e) (define x (exn:engine-extensions e))
                                     (cons 'failed (failure 'exited (hash-ref x 'exitCode 1) (exn-message e))))]

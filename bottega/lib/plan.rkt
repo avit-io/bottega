@@ -28,6 +28,8 @@
 (data Req : (→ Type Type)
   (process     : (→ Proc (Req Out)))                 ; banco: a pipe of programs
   (chdir       : (→ String (Req ⊤)))                 ; banco: the directory of the steps that follow
+  (environment : (→ String String (Req ⊤)))          ; banco: a variable for the processes that follow
+  (matches     : (→ String (Req (List String))))     ; banco: the paths a glob pattern matches, from here
   (effect      : (→ (Obj Kind.export) (Req ⊤)))      ; disegno: an export, a publish, a command on the world
   (observation : (→ (Obj Kind.bool) (Req Bool)))     ; disegno: a yes or no of the world, when it is reached
   (place       : (→ String (Req ⊤))))                ; ponteggio: enter the place of an issue's directory

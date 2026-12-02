@@ -5,12 +5,16 @@ Le cose che mancano per usarlo ogni giorno, nell'ordine in cui le farei. Il perc
 
 ## Uso quotidiano
 
-- [ ] **Variabili d'ambiente.** Al prompt non si può ancora impostarne una. Per ora si usa
-      `(env "K=v" "comando")`. La forma giusta è probabilmente un passo del piano, come `cd`.
-- [ ] **Glob.** `(ls "*.go")` non viene espanso. La forma giusta è una funzione `(glob "*.go")`,
-      che diventa una `List String`: non un'espansione nascosta.
-- [ ] **Completamento con Tab.** Si mette un `TODO` dove sta il cursore e si chiede al checker
-      l'obiettivo. Le proposte sono i nomi in scope che hanno il tipo giusto (R2).
+- [x] **Variabili d'ambiente.** `(setenv "K" "v")`, un passo del piano come `cd` (riga
+      `environment`). Leggerne una dal piano non c'è ancora: i processi la vedono.
+- [x] **Glob.** `(glob "*.go")` è una richiesta (riga `matches`), `Cmd (List String)`, ordinata;
+      nessun risultato è la lista vuota. Tra gli argomenti di un programma il prompt la chiede prima
+      e ne stende i percorsi, e `,plan` mostra il `bind`.
+- [x] **Completamento con Tab, per nome.** I nomi in scope e i programmi del `PATH`.
+- [ ] **Completamento con Tab, per tipo.** Si mette un `TODO` dove sta il cursore e si chiede al
+      checker l'obiettivo; le proposte sono i nomi che hanno il tipo giusto (R2). L'editor di riga
+      (expeditor) passa al completatore solo il prefisso, non la riga: serve un tasto Tab nostro.
+      Anche i percorsi dentro una stringa: expeditor li ha disattivati.
 - [ ] **`,plan e` e `,type e`.** L'editor ristampa `e` con un nuovo prompt. È solo una
       scomodità.
 - [ ] **Colore della riga per ruolo.** Oggi expeditor colora la riga come Racket. Va colorata
@@ -28,8 +32,8 @@ Le cose che mancano per usarlo ogni giorno, nell'ordine in cui le farei. Il perc
 - [x] **Disegno dentro banco.** Si scrive al prompt senza `require`, e si compone con i processi
       nello stesso piano (`PRINCIPLES.md`, L5).
 - [x] **Entrare in un luogo.** `(enter "~/issues/42")` chiama `ponteggio enter`.
-- [ ] **La sessione di Dagger, quando serve.** Oggi si apre fuori: `dagger api with-session nix
-      run .#banco`. Banco dovrebbe aprirla da sé al primo passo che la chiede.
+- [x] **La sessione di Dagger, quando serve.** Si apre al primo passo che la chiede (`dagger
+      session`, come gli SDK) e si chiude con banco; il motore è quello di bottega, se serve.
 - [ ] **Affresco dentro banco.** `open` come riga della tabella: il programma si apre come pagina,
       e il passo restituisce il valore che la pagina dichiara (`PRINCIPLES.md`, B2).
 - [ ] **Stampa ripiegata.** `,plan` mostra il piano in forma normale, con tutte le definizioni

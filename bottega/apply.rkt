@@ -62,7 +62,7 @@
 (define (with-plan thunk)
   (parameterize ([current-plan (for/hasheq ([n '(Cmd Req ret bind then branch otherwise fail attempt ask read-as
                                                    done failed exited missing unreadable refused
-                                                   process chdir effect observation place)])
+                                                   process chdir environment matches effect observation place)])
                                  (values n (resolve n)))])
     (thunk)))
 

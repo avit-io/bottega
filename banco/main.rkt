@@ -6,7 +6,7 @@
 ;; from the start, as Lisp's primitives, so a line mixes them with no require: a pipeline of
 ;; disegno, a process, the place of an issue. Each request goes to its world's handler.
 ;;   racket banco/main.rkt          the prompt, in Ocra Scura
-;;   ,plan e   the plan of e, without running it      ,type e   its type      ,quit
+;;   ,plan e   the plan of e, without running it      ,type e   its type      ,quit, exit or Ctrl-D
 ;; At the prompt a call to a name that is not in scope but is a program, (git "status"), is
 ;; (run (exec "git" (list "status"))).
 ;; ponytail: the programs come from PATH; inside a ponteggio place they will be the landing's tools (P5).
@@ -16,7 +16,7 @@
          disegno/run ponteggio/world
          bottega/check bottega/core/state bottega/core/surface bottega/core/elab
          bottega/core/eval bottega/core/print bottega/core/term bottega/core/kernel json
-         (only-in affresco/ocra colors) expeditor racket/file)
+         (only-in affresco/ocra colors) expeditor (only-in expeditor/private/param current-expeditor-completer) racket/file racket/path (rename-in file/glob [glob file-glob]))
 (provide call-with-session eval-line show-line check-session replay)
 
 ;; --- Ocra Scura, from the one source ---
@@ -55,6 +55,8 @@
 ;;   (git "status")   → (run (exec "git" (list "status"))), for a head that is a program and not a name
 ;;   (host "src")     → (host "/abs/src"): a host path is from where the line is written
 ;;   (cd)             → (cd "~")
+;;   clear            → (run (exec "clear" (list))): a line that is only a program
+;;   (ls (glob "*.go")) → the glob first, its paths spliced in (argv, below)
 ;; The binders of λ, claim, define, data and record are left alone. Nothing else: which world
 ;; answers a step is said by its request, in the plan (B6).
 (define (program? x)
@@ -66,7 +68,9 @@
     [(? list?) (map hosts d)]
     [_ d]))
 
-(define (prepare written) (hosts (rewrite written)))
+;; A line that is only a program's name runs it: clear, ls, pwd.
+(define (prepare written)
+  (hosts (rewrite (if (program? written) (list written) written))))
 
 ;; Inside into a program is a Proc, a piece of the pipe; everywhere else it is a Cmd Out.
 (define (rewrite d #:proc [proc? #f])
@@ -75,13 +79,42 @@
     [(list 'cd) '(cd "~")]                             ; (cd) is home, as in every shell
     [(list* (and h (or 'λ 'lambda 'define)) binder rest) (list* h binder (map rewrite rest))]
     [(list 'into a b)
-     (define e `(into ,(rewrite a #:proc #t) ,(rewrite b #:proc #t)))
-     (if proc? e `(run ,e))]
+     (piped proc? (λ () `(into ,(rewrite a #:proc #t) ,(rewrite b #:proc #t))))]
     [(cons (? program? p) args)
-     (define e `(exec ,(symbol->string p) (list ,@(map rewrite args))))
-     (if proc? e `(run ,e))]
+     (piped proc? (λ () `(exec ,(symbol->string p) ,(argv (map rewrite args)))))]
     [(? list?) (map rewrite d)]
     [_ d]))
+
+;; (ls "-l" (glob "*.go")) → (bind (glob "*.go") (λ (%g1) (run (exec "ls" (++ (list "-l") %g1))))):
+;; a glob among a program's arguments is asked first, and its paths are spliced in.
+(define globs (make-parameter #f))              ; box: ((var pattern) …) of the pipe being written
+
+(define (piped proc? build)
+  (cond
+    [proc? (build)]
+    [else
+     (parameterize ([globs (box '())])
+       (define e `(run ,(build)))
+       (for/fold ([e e]) ([g (unbox (globs))])       ; the last one found is the innermost
+         `(bind (glob ,(cadr g)) (λ (,(car g)) ,e))))]))
+
+(define (argv args)
+  (define (glob-arg a)
+    (match a
+      [(list 'glob p)
+       (define v (string->symbol (format "%g~a" (add1 (length (unbox (globs)))))))
+       (set-box! (globs) (cons (list v p) (unbox (globs))))
+       v]
+      [_ #f]))
+  (define parts                                  ; runs of plain arguments, and globs
+    (for/fold ([acc '()] #:result (reverse acc)) ([a args])
+      (define g (glob-arg a))
+      (cond [g (cons g acc)]
+            [(and (pair? acc) (pair? (car acc))) (cons (append (car acc) (list a)) (cdr acc))]
+            [else (cons (list 'list a) acc)])))
+  (match parts
+    ['() '(list)]
+    [_ (let loop ([ps parts]) (if (null? (cdr ps)) (car ps) `(++ ,(car ps) ,(loop (cdr ps)))))]))
 
 ;; Checking only: the lines are checked and computed, and nothing runs (#lang banco, at compile time).
 (define check-only? (make-parameter #f))
@@ -167,8 +200,26 @@
   (cond [(directory-exists? d) (current-directory (simplify-path d)) (cons 'done (vglob (builtin 'tt) '()))]
         [else (cons 'failed (failure 'refused (format "cd ~a: no such directory" dir)))]))
 
+(define (environment r _tty?)                   ; (environment k v): the processes that follow inherit it
+  (define-values (k v) (apply values (map (λ (x) (vstr-s (force x))) (explicit r))))
+  (cond [(or (string=? k "") (regexp-match? #rx"=|\0" k) (regexp-match? #rx"\0" v))
+         (cons 'failed (failure 'refused (format "setenv ~s: not a variable name" k)))]
+        [else (putenv k v) (cons 'done (vglob (builtin 'tt) '()))]))
+
+(define (matches r _tty?)                       ; (matches pattern): sorted, relative if the pattern is
+  (define pattern (vstr-s (force (car (explicit r)))))
+  (define relative? (relative-path? pattern))
+  (define found
+    (sort (for/list ([p (file-glob (path->string (expand-user-path pattern)))])
+            (path->string (if relative? (find-relative-path (current-directory) p) p)))
+          string<?))
+  (define-values (v _ty) (compute (datum->syntax #f `(the (List String) (list ,@found)))))
+  (cons 'done v))
+
 (register-request! 'process run-proc)
 (register-request! 'chdir chdir)
+(register-request! 'environment environment)
+(register-request! 'matches matches)
 
 ;; Each step's stdout is the next one's stdin. The last one writes to the terminal (tty?) or is
 ;; captured. stderr always goes to the terminal. Like pipefail: the last code ≠ 0 is the outcome.
@@ -254,6 +305,23 @@
 ;; sessions in ~/.banco_history, Racket colours, matching parentheses. Elsewhere (a pipe) it is read plainly.
 (define history-file (build-path (find-system-path 'home-dir) ".banco_history"))
 
+;; Tab completes a name: the names in scope, then the programs in PATH. The editor hands over the
+;; prefix only, not the line, so it cannot yet ask the checker for the type of the hole (TODO.md).
+;; ponytail: PATH is read once per session.
+(define programs
+  (let ([found #f])
+    (λ ()
+      (unless found
+        (set! found
+              (for*/list ([d (string-split (or (getenv "PATH") "") ":")]
+                          #:when (directory-exists? d)
+                          [f (with-handlers ([exn:fail? (λ (_) '())]) (directory-list d))])
+                (string->symbol (path->string f)))))
+      found)))
+
+(define (complete prefix)
+  (values (remove-duplicates (append (hash-keys (current-scope)) (programs))) '()))
+
 (define (with-reader k)
   (define in (current-input-port))
   (cond
@@ -261,6 +329,7 @@
      (current-expeditor-history (with-handlers ([void (λ (_) '())]) (file->value history-file)))
      (expeditor-configure)
      (current-expeditor-reader (λ (in) (read-syntax 'banco in)))
+     (current-expeditor-completer complete)
      (call-with-expeditor (λ (read) (k (λ () (read #:prompt (prompt-text))))))
      (with-handlers ([exn:fail:filesystem? void])
        (define h (current-expeditor-history))
@@ -284,7 +353,7 @@
       [(not stx) (loop)]
       [else
        (match (syntax->datum stx)
-         [(list 'unquote 'quit) (loop-end saved-file)]
+         [(or (list 'unquote 'quit) 'exit '(exit)) (loop-end saved-file)]   ; exit, as in every shell
          [(list 'unquote (and cmd (or 'plan 'type)))
           (define e (next))
           (unless (eof-object? e) (show-line cmd e))

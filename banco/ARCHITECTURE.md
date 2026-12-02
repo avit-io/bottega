@@ -7,7 +7,7 @@ criticare da solo, senza rifare gli altri.
 
 Revisione 2 (2026-12-02): il piano non è più di banco. `Cmd` è il piano comune di bottega
 (`bottega/lib/plan.rkt`), con un `apply` solo (`bottega/apply.rkt`); banco è il mondo dei processi,
-cioè le righe `process` e `chdir` della tabella delle primitive. I vocabolari degli altri mondi
+cioè le righe `process`, `chdir`, `environment` e `matches` della tabella delle primitive. I vocabolari degli altri mondi
 (disegno, ponteggio) sono in scope al prompt: si veda `PRINCIPLES.md`, L4 e L5. Dove sotto si
 parla di «realizzatore», oggi è il gestore di quelle righe.
 
