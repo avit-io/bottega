@@ -18,7 +18,7 @@
 
 (require racket/list racket/string racket/pretty racket/file racket/port racket/system json
          bottega/core/state (only-in bottega/core/primitives version<=?) "read.rkt")
-(provide compose-issue git current-reflect current-secret-meaning)
+(provide compose-issue git current-reflect current-secret-meaning read-lock)
 
 (define (field h k [default #f]) (hash-ref h k default))
 (define (expand p) (simplify-path (path->complete-path (expand-user-path p))))
@@ -267,7 +267,15 @@
       (read-place term)))
   (define converged? (read-value term 'converged))
   (for ([t '("paths" "ports" "lands")]) (mark! t "ok"))
-  (mark! "converged" (if converged? "ok" "fail"))
+  ;; check/converged: e, se no, perché: un repo in scrittura che dichiara meno dell'atterraggio
+  (define top (for/hash ([t (field landed 'tools)]) (values (field t 'name) (field t 'version))))
+  (define behind
+    (for*/list ([(i p) (in-parallel inputs places)] #:unless (equal? (field i 'access) "read-only")
+                [t (field p 'tools '())]
+                #:unless (version<=? (hash-ref top (field t 'name) "") (field t 'version)))
+      (format "~a dichiara ~a ~a, l'atterraggio è ~a\n" (field i 'name) (field t 'name) (dotted (field t 'version))
+              (hash-ref top (field t 'name)))))
+  (put (build-path check "converged") (string-append* (if converged? "ok\n" "fail\n") behind))
   ;; landing: quello che l'istanza legge, nel flake e alla radice (un link, come term)
   (put (build-path gen "landing")
        (string-append* (for/list ([t (field landed 'tools)])

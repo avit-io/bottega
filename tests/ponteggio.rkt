@@ -100,7 +100,7 @@
   ;; i file del luogo
   (check-equal? (file->string (in-issue "status")) "composed\n")
   (check-equal? (file->string (in-issue "check" "lands")) "ok\n")
-  (check-equal? (file->string (in-issue "check" "converged")) "fail\n")
+  (check-equal? (file->string (in-issue "check" "converged")) "fail\na dichiara go 1.22, l'atterraggio è 1.24\n")
   (check-equal? (file->string (in-issue "landing")) "go 1.24\nnodejs 22\n")
   (check-true (string-prefix? (file->string (in-issue "term")) "#lang prospettiva"))
   ;; il lock fissa i commit, e i montaggi sono worktree: a su un branch col nome della issue, b staccato
@@ -292,6 +292,40 @@
   (check-equal? (inline-includes (format "Host *\nInclude ~a/*.conf\nInclude relativo.conf\n" (path->string d)))
                 (format "Host *\n# Include ~a/*.conf\nHost *.vsock\n  ProxyCommand x\nInclude relativo.conf\n\n" (path->string d)))
   (delete-directory/files d))
+
+;; --- la chiusura ---
+;; a in scrittura dichiara go 1.22, b in lettura 1.24: la issue non si chiude finché a non è a 1.24,
+;; né con lavoro non committato; chiusa, i worktree se ne vanno e il branch di a resta, coi suoi commit
+
+(let ([dir (make-temporary-directory)])
+  (define (repo name src)
+    (place-file dir name src)
+    (define d (path->string (build-path dir name)))
+    (sh d "init" "-q" "-b" "main") (sh d "add" ".") (sh d "commit" "-qm" "x"))
+  (define (in-issue . p) (apply build-path dir "chiusa" p))
+  (repo "a" "(tools (go \"1.22\"))\n")
+  (repo "b" "(tools (go \"1.24\"))\n")
+  (repo "c" "(tools (go \"1.24\"))\n")
+  (place-file dir "chiusa"
+              (format "(uses (a ~s main write) (b ~s main read) (c ~s main write))\n"
+                      (path->string (build-path dir "a")) (path->string (build-path dir "b")) (path->string (build-path dir "c"))))
+  (define (close) (close-issue (in-issue) "github:avit-io/bottega"))
+  (check-regexp-match #rx"non si chiude, i repo non sono all'atterraggio: a dichiara go 1.22, l'atterraggio è 1.24"
+                      (error-of close))
+  (define a (path->string (in-issue "mnt" "a")))
+  (display-to-file "#lang ponteggio\n(tools (go \"1.24\"))\n" (build-path a "ponteggio.rkt") #:exists 'truncate)
+  (check-regexp-match #rx"lavoro non committato in a" (error-of close))
+  (sh a "commit" "-qam" "go 1.24")
+  (check-equal? (close) '("a: il branch chiusa ha 1 commit, pronto per la PR"
+                          "b: in lettura, tolto"
+                          "c: nessun commit, tolto anche il branch chiusa"))
+  (check-equal? (file->string (in-issue "status")) "closed\n")
+  (check-false (directory-exists? (in-issue "mnt" "a")))
+  (check-false (directory-exists? (in-issue "mnt" "b")))
+  (check-equal? (git (path->string (build-path dir "a")) "log" "-1" "--format=%s" "chiusa") "go 1.24")
+  (check-false (git (path->string (build-path dir "c")) "rev-parse" "--verify" "--quiet" "refs/heads/chiusa"))
+  (check-regexp-match #rx"chiusa\na: il branch chiusa ha 1 commit" (file->string (in-issue "log")))
+  (delete-directory/files dir))
 
 ;; --- la conferma ---
 

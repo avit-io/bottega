@@ -3,6 +3,9 @@
 ;; ponteggio enter DIR [BOTTEGA-URL]  la compone ed entra (ponteggio/ARCHITECTURE.md §6): una sessione
 ;;                                    tmux col nome della issue, una finestra alla radice e una per
 ;;                                    repo, e ogni finestra è nel luogo; fuori, il factotum
+;; ponteggio close DIR [BOTTEGA-URL]  la chiude (§6, §9 passo 5): rifiuta finché i repo non convergono
+;;                                    o c'è lavoro non committato; poi chiude la sessione e il factotum,
+;;                                    toglie i worktree e lascia i branch con dei commit, per la PR
 ;; ponteggio factotum DIR             il factotum della issue, fuori dal luogo (factotum.rkt, §7)
 ;; ponteggio credential AZIONE        dentro: il credential.helper di git
 ;; Il luogo è un namespace bwrap: /nix, /etc e il sistema in lettura, la issue in scrittura, i repo in
@@ -12,7 +15,7 @@
 ;; un luogo che non vede altro chiederà di dichiarare anche questi.
 
 (require racket/string racket/system racket/list racket/file racket/port racket/path file/glob "compose.rkt" "read.rkt" "factotum.rkt")
-(provide bwrap-args door-script gitfiles! ssh-config! inline-includes)
+(provide bwrap-args door-script gitfiles! ssh-config! inline-includes close-issue)
 
 (define (oops* fmt . args) (raise-user-error (apply format fmt args)))
 (define (expand p) (simplify-path (path->complete-path (expand-user-path p))))
@@ -218,6 +221,53 @@
     (make-parent-directory* (mount-gitfile m))
     (call-with-output-file (mount-gitfile m) #:exists 'truncate (λ (out) (write-string (gitdir-line m) out)))))
 
+;; Chiudere (§6): uscire chiede la convergenza, e il lavoro non si perde come effetto collaterale.
+;; Si ricompone (le dichiarazioni nei montaggi come sono ora), e si rifiuta dicendo perché: ciò che
+;; dice check/converged, o i montaggi con lavoro non committato. Altrimenti la sessione tmux si chiude
+;; (con lei il factotum, e i sì dati per la sessione), i worktree si tolgono, e per ogni repo in
+;; scrittura il branch della issue resta se ha dei commit (è la PR) o si toglie se non ne ha.
+;; Restano ponteggio.rkt, lock, term, log: la storia della issue. → le righe del resoconto.
+(define (close-issue dir bottega)
+  (define name (issue-name dir))
+  (define-values (_ converged?) (compose-issue dir bottega))
+  (unless converged?
+    (oops* "non si chiude, i repo non sono all'atterraggio: ~a"
+           (string-join (cdr (file->lines (build-path dir "check" "converged"))) "; ")))
+  (define ms (mounts dir))
+  (define dirty
+    (for/list ([m ms] #:when (non-empty-string? (git (mount-mnt m) "status" "--porcelain" #:or-fail (mount-name m))))
+      (mount-name m)))
+  (unless (null? dirty)
+    (oops* "non si chiude, lavoro non committato in ~a: o un commit, o via" (string-join dirty ", ")))
+  (define tmux (find-executable-path "tmux"))
+  (when (and tmux (parameterize ([current-error-port (open-output-nowhere)])
+                    (system* tmux "has-session" "-t" (string-append "=" name))))
+    (system* tmux "kill-session" "-t" (string-append "=" name)))
+  (define sd (socket-dir name))
+  (when (directory-exists? sd) (delete-directory/files sd))
+  (define lock (read-lock (build-path dir "lock")))
+  (define report
+    (for/list ([m ms])
+      (define repo (mount-home m))
+      (define read-only? (equal? (mount-access m) "read-only"))
+      (define ahead (if read-only? 0
+                        (string->number (git (mount-mnt m) "rev-list" "--count" (string-append (hash-ref lock (mount-name m)) "..HEAD")
+                                             #:or-fail (mount-name m)))))
+      (git repo "worktree" "remove" (mount-mnt m) #:or-fail (format "~a: togliere il worktree" (mount-name m)))
+      (cond [read-only? (format "~a: in lettura, tolto" (mount-name m))]
+            [(zero? ahead) (git repo "branch" "-D" name #:or-fail (format "~a: togliere il branch ~a" (mount-name m) name))
+                           (format "~a: nessun commit, tolto anche il branch ~a" (mount-name m) name)]
+            [else (format "~a: il branch ~a ha ~a commit, pronto per la PR" (mount-name m) name ahead)])))
+  (call-with-output-file (build-path dir "status") #:exists 'truncate (λ (out) (displayln "closed" out)))
+  (call-with-output-file (build-path dir "log") #:exists 'append
+    (λ (out) (for ([l (cons "chiusa" report)]) (displayln l out))))
+  report)
+
+(define (close! dir bottega)
+  (with-handlers ([exn:fail? (λ (e) (eprintf "~a\n" (exn-message e)) (exit 1))])
+    (for ([l (close-issue dir bottega)]) (displayln l))
+    (printf "chiusa: ~a\n" (path->string dir))))
+
 (define (enter dir bottega)
   (compose! dir bottega)
   (define shell (with-handlers ([exn:fail? (λ (e) (eprintf "non si entra: ~a\n" (exn-message e)) (exit 1))])
@@ -252,6 +302,9 @@
   (when (and (pair? args) (equal? (car args) "factotum") (pair? (cdr args)))
     (define dir (expand (cadr args)))
     (serve dir (issue-name dir)))
-  (define-values (verb rest) (if (and (pair? args) (equal? (car args) "enter")) (values enter (cdr args)) (values compose! args)))
-  (when (null? rest) (eprintf "uso: ponteggio [enter] DIR [BOTTEGA-URL]\n") (exit 2))
+  (define-values (verb rest)
+    (cond [(and (pair? args) (equal? (car args) "enter")) (values enter (cdr args))]
+          [(and (pair? args) (equal? (car args) "close")) (values close! (cdr args))]
+          [else (values compose! args)]))
+  (when (null? rest) (eprintf "uso: ponteggio [enter | close] DIR [BOTTEGA-URL]\n") (exit 2))
   (verb (expand (car rest)) (if (pair? (cdr rest)) (cadr rest) "github:avit-io/bottega")))

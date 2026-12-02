@@ -279,7 +279,13 @@ differenza non si vede dal comando: si vede da che cosa c'è dentro.
   rispetta, è il luogo in cui si trova.
 - **Uscire** è chiudere la issue, e chiudere chiede la convergenza (§2). Se un repo in scrittura
   non dichiara ancora l'atterraggio, o ha lavoro non committato, la issue non si chiude: lo dice
-  `check/`, e il lavoro non si perde come effetto collaterale.
+  `check/`, e il lavoro non si perde come effetto collaterale. `check/converged` dice anche
+  perché: sotto `fail`, una riga per dichiarazione indietro («a dichiara go 1.22, l'atterraggio è
+  1.24»). `ponteggio close DIR` ricompone, e se la issue converge e non c'è lavoro non committato
+  chiude la sessione (con lei il factotum e i sì dati per la sessione), toglie i worktree e, per
+  ogni repo in scrittura, lascia il branch della issue se ha dei commit (è la PR) o lo toglie se
+  non ne ha. Restano `ponteggio.rkt`, `lock`, `term` e `log`: la storia della issue, con
+  `status` a `closed`. Rientrare la riapre, dai branch rimasti.
 
 Rientrare in una issue aperta ritrova lo stesso luogo, non ne monta un altro: il luogo è `term`
 più `lock`, e finché non cambiano è lo stesso.
@@ -504,5 +510,6 @@ ambienti descrivono dove.
       teorema d'ingresso;
 4. `ponteggio enter`: la sessione sull'ambiente. Fatto in parte: i repo ai percorsi di sempre, la
    porta che parte da dove la si apre, una finestra per repo (§6);
-5. la chiusura: `Converged` e `ctl close`, che rifiuta finché i repo non combaciano;
+5. la chiusura: `Converged` e `ponteggio close`, che rifiuta finché i repo non combaciano o c'è
+   lavoro non committato (§6). Fatto; `ctl close` come file verrà con il server del passo 6;
 6. il server 9P per i file vivi.
