@@ -57,16 +57,19 @@
 
 (define (unknown-name x) (oops "unknown name: ~a" x))
 
-;; Short names: Type.field is written field, and the type of the first argument picks the
-;; global: (⊕ /out "bin") is Abs.⊕. → the globals named Type.field, sorted.
+;; Short names: Type.field is written field when Type is a type in scope and the first argument
+;; has it: (⊕ /out "bin") is Abs.⊕, (from c "alpine") is Container.from. Query.git is not git:
+;; Query names no type, and a String is not one. → ((type . global) …) for the names Type.field.
 (define (qualified f)
   (define suffix (string-append "." (symbol->string f)))
-  (sort (for/list ([(x n) (current-scope)]
-                   #:when (symbol? n)
-                   #:when (let ([s (symbol->string x)])
-                            (and (> (string-length s) (string-length suffix)) (string-suffix? s suffix))))
-          n)
-        symbol<?))
+  (sort (for*/list ([(x n) (current-scope)]
+                    #:when (symbol? n)
+                    [s (in-value (symbol->string x))]
+                    #:when (and (> (string-length s) (string-length suffix)) (string-suffix? s suffix))
+                    [T (in-value (scope-ref (string->symbol (substring s 0 (- (string-length s) (string-length suffix))))))]
+                    #:when (and (symbol? T) (lookup T)))
+          (cons T n))
+        symbol<? #:key cdr))
 
 (define (short-name? c f) (and (not (local? c f)) (not (lookup (resolve f))) (pair? (qualified f))))
 
@@ -129,7 +132,10 @@
 (define (infer-short-name c e f args)
   (define-values (t1 ty1) (let-values ([(t ty) (infer c (car args))]) (insert c t ty)))
   (define self (reify (ctx-level c) ty1))
-  (define n (findf (λ (n) (equal? (self-type n) self)) (qualified f)))
+  (define n (for/first ([q (qualified f)]
+                         #:when (equal? (self-type (cdr q)) self)
+                         #:when (unifies? c (evaluate '() (tglob (car q))) ty1))
+              (cdr q)))
   (cond [n (apply-args c e (tglob n) (instance-type n) args (cons t1 ty1))]
         [else (oops "~a does not exist for ~s" f (show c ty1))]))
 
