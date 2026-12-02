@@ -271,8 +271,19 @@ differenza non si vede dal comando: si vede da che cosa c'è dentro.
   d'atterraggio. Non c'è un secondo modo di entrare né un modo di *vedere* una parte sola della
   issue; dove si sta è un'altra cosa. Come in Plan 9 il namespace è della sessione e ogni finestra
   ha la sua directory: il luogo dice che cosa esiste, la directory dove si è. Se si lavora con tmux,
-  la issue è una sessione, come oggi lo è un repo, con una finestra alla radice (Claude Code, che
-  vede tutta la issue) e una per repo.
+  la issue è una sessione, una e una sola, come oggi lo è un repo: una finestra alla radice
+  (Claude Code, che vede tutta la issue) e una sul primo repo in scrittura. Non una per repo: con
+  cento repo sarebbero cento, e non servono, perché i repo sono ai percorsi di sempre e ci si va
+  con `cd`; una finestra o uno split nuovo riparte da dove si è, nel luogo.
+- **Si entra con la propria casa.** Il termine dice che cosa serve *al lavoro*; editor, shell e la
+  loro configurazione sono di chi lavora, e lo seguono in ogni luogo. La `HOME` entra intera, in
+  sola lettura: neovim con i suoi plugin, la shell col suo prompt. Si scrive lo stato (`~/.cache`,
+  `~/.local/state`, `~/.local/share`, la cronologia della shell, Claude Code), che è lo stesso di
+  fuori: gli undo di un file, la cronologia dei comandi. Si coprono soltanto le credenziali
+  (`~/.ssh` senza chiavi private, `~/.aws`, `~/.kube`, `gh`, `gnupg`, i keyring, `.netrc`…), che
+  nel luogo passano solo dal factotum (§7). La porta carica l'ambiente d'atterraggio e apre la
+  shell di chi entra, quella di tmux: nushell oggi, banco domani. Gli altri repo si vedono, ma non
+  si scrivono: il luogo isola le scritture e i segreti, non la casa.
 - **Dentro** non c'è niente che non venga da `term`: gli strumenti sono quelli d'atterraggio, i
   repo quelli montati, e fuori, per chi è dentro, non esiste niente. Una persona e Claude Code
   entrano allo stesso modo e trovano lo stesso mondo: l'isolamento non è una regola che l'agente

@@ -1,8 +1,9 @@
 #lang racket/base
 ;; ponteggio DIR [BOTTEGA-URL]        compone la issue di DIR (compose.rkt)
 ;; ponteggio enter DIR [BOTTEGA-URL]  la compone ed entra (ponteggio/ARCHITECTURE.md §6): una sessione
-;;                                    tmux col nome della issue, una finestra alla radice e una per
-;;                                    repo, e ogni finestra è nel luogo; fuori, il factotum
+;;                                    tmux col nome della issue, una finestra alla radice e una sul
+;;                                    primo repo in scrittura, e ogni finestra è nel luogo; fuori, il
+;;                                    factotum. Gli altri repo sono ai percorsi di sempre: ci si va con cd
 ;; ponteggio close DIR [BOTTEGA-URL]  la chiude (§6, §9 passo 5): rifiuta finché i repo non convergono
 ;;                                    o c'è lavoro non committato; poi chiude la sessione e il factotum,
 ;;                                    toglie i worktree e lascia i branch con dei commit, per la PR
@@ -17,7 +18,7 @@
 ;; un luogo che non vede altro chiederà di dichiarare anche questi.
 
 (require racket/string racket/system racket/list racket/file racket/port racket/path file/glob json "compose.rkt" "read.rkt" "factotum.rkt")
-(provide bwrap-args door-script gitfiles! ssh-config! inline-includes close-issue aws-config aws-region place-kubeconfig)
+(provide bwrap-args home-args env-tail door-script gitfiles! ssh-config! inline-includes close-issue aws-config aws-region place-kubeconfig)
 
 (define (oops* fmt . args) (raise-user-error (apply format fmt args)))
 (define (expand p) (simplify-path (path->complete-path (expand-user-path p))))
@@ -74,32 +75,26 @@
    '("--ro-bind" "/nix" "/nix" "--ro-bind" "/etc" "/etc"
      "--ro-bind-try" "/run/current-system" "/run/current-system"
      "--dev" "/dev" "--proc" "/proc" "--tmpfs" "/tmp" "--unshare-pid" "--unshare-ipc")
-   (list "--tmpfs" home)
-   (append* (for/list ([p '(".gitconfig" ".config/git")]) (list "--ro-bind-try" (in-home p) (in-home p))))
+   (home-args home)
    ;; ~/.ssh senza chiavi private: la configurazione, gli host noti e il .pub delle chiavi dichiarate.
    ;; ssh, quando la privata manca e c'è il .pub, firma con l'agent: quello del factotum (§7).
    ;; Il resto di ~/.ssh si può scrivere (un ControlPath) ma non esce dal luogo.
    ;; config è la copia della porta (ssh-config!): ssh vuole il file suo, e un link nello store è di
    ;; root, che nel namespace utente di bwrap diventa nobody («Bad owner or permissions»).
    ;; Così anche /etc/ssh/ssh_config, montato sul suo bersaglio: bwrap non monta sopra un link.
-   (list "--tmpfs" (in-home ".ssh")
-         "--ro-bind-try" (path->string (build-path dir ".ponteggio" "ssh" "config")) (in-home ".ssh/config"))
+   (if (directory-exists? (in-home ".ssh"))
+       (list "--tmpfs" (in-home ".ssh")
+             "--ro-bind-try" (path->string (build-path dir ".ponteggio" "ssh" "config")) (in-home ".ssh/config"))
+       '())
    (let ([sys "/etc/ssh/ssh_config"])
      (if (file-exists? sys)
          (list "--ro-bind-try" (path->string (build-path dir ".ponteggio" "ssh" "ssh_config"))
                (path->string (normalize-path sys)))
          '()))
-   (append* (for/list ([p (cons "known_hosts" (for/list ([k keys]) (string-append k ".pub")))])
-              (list "--ro-bind-try" (in-home (string-append ".ssh/" p)) (in-home (string-append ".ssh/" p)))))
-   ;; ~/.aws: solo la config della porta (aws-config!), coi profili dichiarati e il loro
-   ;; credential_process; nessun ~/.aws/credentials
-   (if (null? profiles) '()
-       (list "--ro-bind-try" (path->string (build-path dir ".ponteggio" "aws" "config")) (in-home ".aws/config")))
-   ;; ~/.kube/config: quello della porta (kube-config!), coi kubeconfig dichiarati e, al posto delle
-   ;; credenziali, il plugin exec che chiede al factotum. Si scrive (use-context), ma resta nel luogo.
-   (if (null? kubes) '()
-       (list "--bind-try" (path->string (build-path dir ".ponteggio" "kube" "config")) (in-home ".kube/config")))
-   (append* (for/list ([p '(".claude" ".claude.json")]) (list "--bind-try" (in-home p) (in-home p))))
+   (if (directory-exists? (in-home ".ssh"))
+       (append* (for/list ([p (cons "known_hosts" (for/list ([k keys]) (string-append k ".pub")))])
+                  (list "--ro-bind-try" (in-home (string-append ".ssh/" p)) (in-home (string-append ".ssh/" p)))))
+       '())
    (list "--bind" d d)
    ;; un worktree scrive nel .git del repo: lo si vede con lo stesso accesso del montaggio
    (append* (for/list ([m (mounts dir)])
@@ -120,6 +115,14 @@
          "--setenv" "TERM" (or (getenv "TERM") "xterm-256color")
          "--setenv" "LANG" (or (getenv "LANG") "C.UTF-8")
          "--setenv" "PATH" (format "/etc/profiles/per-user/~a/bin:/run/current-system/sw/bin" (or (getenv "USER") "")))
+   ;; aws e kubectl leggono la config della porta (aws-config!, kube-config!): i profili e i kubeconfig
+   ;; dichiarati, e al posto delle credenziali un processo che chiede al factotum. ~/.aws e ~/.kube
+   ;; sono coperti (home-masks); la config sta nella issue, che si scrive (kubectl use-context)
+   (if (null? profiles) '()
+       (list "--setenv" "AWS_CONFIG_FILE" (path->string (build-path dir ".ponteggio" "aws" "config"))
+             "--setenv" "AWS_SHARED_CREDENTIALS_FILE" "/dev/null"))
+   (if (null? kubes) '()
+       (list "--setenv" "KUBECONFIG" (path->string (build-path dir ".ponteggio" "kube" "config"))))
    ;; ssh e la firma dei commit chiedono all'agent di confine del factotum, che vede solo le chiavi dichiarate
    (if (null? keys) '() (list "--setenv" "SSH_AUTH_SOCK" (string-append (factotum-home dir) "/agent")))
    ;; git chiede al factotum le credenziali degli host dichiarati, e solo a lui: gli helper di sempre
@@ -136,6 +139,30 @@
                  "--setenv" (format "GIT_CONFIG_VALUE_~a" (* 2 k)) ""
                  "--setenv" (format "GIT_CONFIG_KEY_~a" (add1 (* 2 k))) key
                  "--setenv" (format "GIT_CONFIG_VALUE_~a" (add1 (* 2 k))) (format "!~a credential" (self)))))))))
+
+;; La casa di chi entra (§6): intera, in sola lettura, come fuori, così editor, shell e la loro
+;; configurazione sono quelli di sempre. Si scrive lo stato (home-state: cache, undo, cronologia,
+;; Claude Code), condiviso con fuori; si coprono le credenziali (home-masks), che nel luogo passano
+;; solo dal factotum (§7). ~/.ssh lo copre bwrap-args, con dentro ciò che ssh può vedere.
+;; Si copre solo ciò che c'è: sotto una casa in sola lettura bwrap non può creare un punto di montaggio.
+;; ponytail: un elenco fisso di posti noti; una credenziale altrove si vede, e va aggiunta qui.
+(define home-state
+  '(".cache" ".local/state" ".local/share" ".claude" ".claude.json"
+    ".config/nushell/history.txt" ".bash_history" ".zsh_history"))
+(define home-masked-dirs
+  '(".aws" ".kube" ".azure" ".config/gcloud" ".config/gh" ".gnupg" ".secrets" ".password-store"
+    ".docker" ".config/sops" ".local/share/keyrings"))
+(define home-masked-files '(".netrc" ".git-credentials" ".config/git/credentials" ".npmrc" ".pypirc"))
+
+(define (home-args home)
+  (define (in-home p) (string-append home "/" p))
+  (append
+   (list "--ro-bind" home home)
+   (append* (for/list ([p home-state] #:when (or (directory-exists? (in-home p)) (file-exists? (in-home p))))
+              (list "--bind" (in-home p) (in-home p))))
+   ;; dopo lo stato: ~/.local/share si scrive, i keyring dentro no
+   (append* (for/list ([p home-masked-dirs] #:when (directory-exists? (in-home p))) (list "--tmpfs" (in-home p))))
+   (append* (for/list ([p home-masked-files] #:when (file-exists? (in-home p))) (list "--ro-bind" "/dev/null" (in-home p))))))
 
 ;; /etc si vede, ma /etc/resolv.conf è spesso un link fuori da /etc (WSL: /mnt/wsl/resolv.conf,
 ;; systemd-resolved: /run/systemd/resolve/…): senza il bersaglio, nel luogo i nomi non si risolvono.
@@ -181,6 +208,21 @@
            (sh-quote env))))
 
 ;; .ponteggio/env: la devShell; .ponteggio/git/<nome>: i file .git del luogo; .ponteggio/shell: la porta.
+;; La shell di chi entra: quella di tmux, se c'è, o $SHELL. La porta carica l'ambiente
+;; d'atterraggio con bash (è il formato di nix print-dev-env) e, se la shell è un'altra, la apre
+;; al suo posto: l'ambiente passa, esportato.
+(define (user-shell)
+  (define tmux (find-executable-path "tmux"))
+  (define from-tmux
+    (and tmux (let ([o (with-output-to-string
+                         (λ () (parameterize ([current-error-port (open-output-nowhere)])
+                                 (system* tmux "show-options" "-gv" "default-shell"))))])
+                (and (non-empty-string? (string-trim o)) (string-trim o)))))
+  (or from-tmux (getenv "SHELL") "bash"))
+
+(define (env-tail shell)
+  (if (regexp-match? #rx"(^|/)bash$" shell) "" (format "exec ~a\n" (sh-quote shell))))
+
 (define (door! dir)
   (define gen (build-path dir ".ponteggio"))
   (define env (build-path gen "env"))
@@ -190,8 +232,8 @@
   (call-with-output-file env #:exists 'truncate
     (λ (out)
       (write-string dev out)
-      (fprintf out "\nexport TMPDIR=/tmp TMP=/tmp TEMP=/tmp TEMPDIR=/tmp\nPS1=~a\n"
-               (sh-quote (format "[~a] \\w \\$ " (issue-name dir))))))
+      (fprintf out "\nexport TMPDIR=/tmp TMP=/tmp TEMP=/tmp TEMPDIR=/tmp PONTEGGIO_ISSUE=~a\nPS1=~a\n~a"
+               (sh-quote (issue-name dir)) (sh-quote (format "[~a] \\w \\$ " (issue-name dir))) (env-tail (user-shell)))))
   (gitfiles! dir)
   (ssh-config! dir)
   (aws-config! dir)
@@ -355,9 +397,10 @@
      (unless (null? (read-secrets dir)) (thread (λ () (serve dir name #:ask (λ _ 'no)))))
      (exit (if (system* shell) 0 1))]
     [else
-     ;; rientrare riattacca la stessa sessione; ogni finestra nuova apre la stessa porta. Una finestra
-     ;; alla radice (Claude Code vede tutta la issue) e una per repo, al suo percorso di sempre: tmux ci
-     ;; entra da fuori, dov'è il checkout di sempre, e la porta lo apre nel luogo.
+     ;; rientrare riattacca la stessa sessione; ogni finestra nuova apre la stessa porta, da dove si è.
+     ;; Una finestra alla radice (Claude Code vede tutta la issue) e una sul primo repo in scrittura, al
+     ;; percorso di sempre: tmux ci entra da fuori, dov'è il checkout di sempre, e la porta lo apre nel
+     ;; luogo. Non una per repo: con cento repo sarebbero cento. Gli altri sono ai percorsi di sempre.
      (unless (parameterize ([current-error-port (open-output-nowhere)]) (system* tmux "has-session" "-t" (string-append "=" name)))
        (system* tmux "new-session" "-d" "-s" name "-n" "luogo" "-c" (path->string dir) shell)
        (system* tmux "set-option" "-t" name "default-command" shell)
@@ -365,7 +408,7 @@
        (unless (null? (read-secrets dir))
          (system* tmux "new-window" "-d" "-t" (string-append "=" name ":") "-n" "factotum" "-c" (path->string dir)
                   (format "exec ~a factotum ~a" (sh-quote (self)) (sh-quote (path->string dir)))))
-       (for ([m (mounts dir)])
+       (for ([m (mounts dir)] #:unless (equal? (mount-access m) "read-only") #:final #t)
          (system* tmux "new-window" "-d" "-t" (string-append "=" name ":") "-n" (mount-name m) "-c" (mount-home m) shell)))
      (exit (if (system* tmux (if (getenv "TMUX") "switch-client" "attach-session") "-t" (string-append "=" name)) 0 1))]))
 

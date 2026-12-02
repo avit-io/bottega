@@ -240,9 +240,10 @@
     (check-false (member (in-ssh "id_prova") args))
     (define (has? . triple) (let loop ([l args]) (and (>= (length l) 3) (or (equal? (take l 3) triple) (loop (cdr l))))))
     (check-true (has? "--ro-bind-try" (path->string (in-issue ".ponteggio" "ssh" "config")) (in-ssh "config")))
-    (check-true (has? "--bind-try" (path->string (in-issue ".ponteggio" "kube" "config")) (string-append (getenv "HOME") "/.kube/config")))
+    (check-true (set? "KUBECONFIG" (path->string (in-issue ".ponteggio" "kube" "config"))))
     ;; ~/.aws: solo la config della porta, coi profili dichiarati
-    (check-true (has? "--ro-bind-try" (path->string (in-issue ".ponteggio" "aws" "config")) (string-append (getenv "HOME") "/.aws/config")))
+    (check-true (set? "AWS_CONFIG_FILE" (path->string (in-issue ".ponteggio" "aws" "config"))))
+    (check-true (set? "AWS_SHARED_CREDENTIALS_FILE" "/dev/null"))
     (check-false (has? "--ro-bind-try" (in-ssh "config") (in-ssh "config")))
     (check-false (has? "--ro-bind-try" (in-ssh "") (in-ssh "")))
     (check-false (has? "--ro-bind-try" (string-append (getenv "HOME") "/.ssh") (string-append (getenv "HOME") "/.ssh"))))
@@ -295,6 +296,35 @@
   (check-equal? (inline-includes (format "Host *\nInclude ~a/*.conf\nInclude relativo.conf\n" (path->string d)))
                 (format "Host *\n# Include ~a/*.conf\nHost *.vsock\n  ProxyCommand x\nInclude relativo.conf\n\n" (path->string d)))
   (delete-directory/files d))
+
+;; --- la casa di chi entra: intera in lettura, lo stato si scrive, le credenziali coperte ---
+
+(let ([home (make-temporary-directory)])
+  (define (mk . ps) (for ([p ps]) (make-directory* (build-path home p))))
+  (define (in p) (path->string (build-path home p)))
+  (mk ".config/nvim" ".local/share/nvim" ".local/share/keyrings" ".local/state/nvim" ".cache" ".aws" ".config/gh")
+  (display-to-file "x" (build-path home ".netrc"))
+  (define args (home-args (path->string home)))
+  (define (has? . t) (let loop ([l args]) (and (>= (length l) (length t)) (or (equal? (take l (length t)) t) (loop (cdr l))))))
+  (check-equal? (take args 3) (list "--ro-bind" (path->string home) (path->string home)))   ; prima la casa, intera
+  (check-true (has? "--bind" (in ".local/share") (in ".local/share")))   ; i plugin, mason: si scrivono
+  (check-true (has? "--bind" (in ".local/state") (in ".local/state")))   ; undo, shada: gli stessi di fuori
+  (check-true (has? "--bind" (in ".cache") (in ".cache")))
+  (check-false (has? "--bind" (in ".claude") (in ".claude")))           ; non c'è: niente
+  (check-true (has? "--tmpfs" (in ".aws")))
+  (check-true (has? "--tmpfs" (in ".config/gh")))
+  (check-true (has? "--ro-bind" "/dev/null" (in ".netrc")))
+  (check-false (has? "--tmpfs" (in ".kube")))                             ; non c'è: sotto una casa in lettura non si crea
+  (check-false (has? "--tmpfs" (in ".config/nvim")))                      ; la configurazione si vede, come fuori
+  ;; i keyring dentro ~/.local/share: coperti dopo, quindi vince la copertura
+  (check-true (< (length (member "--bind" (member (in ".local/share") (reverse args))))
+                 (length (member (in ".local/share/keyrings") (reverse args)))))
+  (delete-directory/files home))
+
+;; la porta carica l'ambiente con bash, e apre la shell di chi entra se è un'altra
+(check-equal? (env-tail "/nix/store/x-nushell/bin/nu") "exec '/nix/store/x-nushell/bin/nu'\n")
+(check-equal? (env-tail "/run/current-system/sw/bin/bash") "")
+(check-equal? (env-tail "bash") "")
 
 ;; --- aws ---
 
