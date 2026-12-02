@@ -1,4 +1,4 @@
-#lang disegno
+#lang bottega
 ; 05 — Una rete come dato: subnet, porte, finestre
 ;
 ; La configurazione dell'infrastruttura è un valore tipato, e le regole che oggi stanno in

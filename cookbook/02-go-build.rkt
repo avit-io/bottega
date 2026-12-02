@@ -1,4 +1,4 @@
-#lang disegno
+#lang bottega
 ; 02 — Una build Go
 ;
 ; Il sorgente dall'host, la compilazione in un container, il binario sull'host. I campi del

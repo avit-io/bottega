@@ -1,4 +1,4 @@
-#lang affresco
+#lang bottega
 ; Una scelta fatta in una pagina, come passo di un piano: open la serve, e il piano riceve ciò che
 ; si è scelto. Da banco: (bind (open pick) (λ (s) (command "echo" "scelto:" s))).
 ;

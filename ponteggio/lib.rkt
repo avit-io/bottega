@@ -1,4 +1,4 @@
-#lang prospettiva
+#lang bottega
 ; ponteggio: il luogo, come dato (ARCHITECTURE.md §2 e §3).
 ;
 ; Un luogo (Place) ha dei vincoli propri, strumenti, servizi e segreti, e può avere degli

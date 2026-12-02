@@ -98,8 +98,8 @@ Così in bottega:
   il gestore e la proiezione verso il suo formato (GraphQL, YAML, HTML, argv). Disegno resta
   disegno: il suo nome, il suo cookbook, il suo mondo. Smette di essere un posto separato;
 - **ciò che un programma può fare lo dice il suo tipo, non il suo linguaggio**. Un modello di
-  prospettiva è puro perché il suo tipo non contiene un piano, non perché sta in un
-  `#lang prospettiva`;
+  prospettiva è puro perché il suo tipo non contiene un piano; i `#lang` dei mondi non ci sono più
+  (`bottega/run.rkt` sceglie dal tipo di `main`);
 - **una notazione è ammessa, una semantica no**. Un mondo può portare una superficie sua, come le
   sezioni di ponteggio, se è una funzione da testo a termini il cui risultato si vede (L1).
   `#lang` dice solo come si legge un file, mai che cosa vuol dire;
@@ -220,7 +220,7 @@ Al prompt di banco sono la riga, `,plan` e invio.
 | tutti | due mondi davano lo stesso nome a cose diverse: `program` (affresco e banco), `then` (il piano e l'`Html` di affresco) | L5 | *Fatto*, con nomi diversi: `command` in banco, `html++` in affresco |
 | affresco | niente piano: «niente Cmd, aggiungerlo al primo effetto» (`affresco/run.rkt`) | L2, B2 | *Fatto*: `update : Msg → Model → Cmd Model`, eseguito dall'`apply` comune con i gestori di ogni mondo; `pure` porta nel piano un `update` puro |
 | affresco | un programma si lancia solo da fuori (`racket app.rkt serve PORT`) e non restituisce niente | L2, B2 | *Fatto*: `(open p)` è `(ask (page (page-of p)))`, una riga della tabella; il programma dichiara il suo risultato (`result : Model → Maybe R`) e la risposta è quel valore. `Page` è opaca perché la tabella non dipenda da `Program`, che dipende dal piano. Resta: una pagina chiusa prima di finire non si nota, e il passo aspetta |
-| tutti | ogni mondo ha un runner che è un programma a parte (`affresco/run.rkt`, `prospettiva/render.rkt`) | L4, B5 | un `apply` solo; i runner diventano i gestori delle richieste del loro mondo. *Fatto* per disegno e banco: `racket prog.rkt run` è `apply` del `main`. Un runner comune, `bottega/runner.rkt`, e un `#lang` comune, `bottega/world-language.rkt`: un mondo dà solo che cosa fanno `plan` e `run` del suo `main`. Resta che `run` di affresco serve una pagina invece di essere una richiesta (`open`), e ponteggio, vedi sopra |
+| tutti | ogni mondo ha un runner che è un programma a parte (`affresco/run.rkt`, `prospettiva/render.rkt`) | L4, B5 | un `apply` solo; i runner diventano i gestori delle richieste del loro mondo. *Fatto* per disegno e banco: `racket prog.rkt run` è `apply` del `main`. Un runner comune, `bottega/runner.rkt`, e nessun `#lang` di mondo: `bottega/run.rkt` sceglie dal tipo di `main`, un mondo dà solo che cosa fanno `plan` e `run`. Resta che `run` di affresco serve una pagina invece di essere una richiesta (`open`), e ponteggio, vedi sopra |
 | tutti | quattro copie di «leggi un valore» (`disegno/plan.rkt`, `prospettiva/render.rkt`, `affresco/run.rkt`, `banco/main.rkt`) | B5 | un'API sola nel substrato |
 | tutti | `check\|plan\|run`, `render\|show\|check`, `show\|serve\|check` | B7 | *Fatto*: `check`, `plan`, `run` in ogni mondo. Prospettiva: `plan [ENV]` il YAML, `run DIR` i file; affresco: `plan` l'HTML iniziale, `run PORT` il programma |
 

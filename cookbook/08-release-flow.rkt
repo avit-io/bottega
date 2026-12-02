@@ -1,4 +1,4 @@
-#lang disegno
+#lang bottega
 ; 08 — Un rilascio in sequenza: test, staging, controllo, prod
 ;
 ; Le uscite del piano si realizzano in ordine con then: un deploy è un effetto (apply), fuori

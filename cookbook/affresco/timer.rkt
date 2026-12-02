@@ -1,4 +1,4 @@
-#lang affresco
+#lang bottega
 ; Un cronometro: il mondo che manda messaggi da sé.
 ;
 ; Oltre a init, update e view, un programma dice a che cosa è iscritto, in ogni stato: qui al

@@ -241,7 +241,7 @@
   (define term (build-path gen "term.rkt"))
   (call-with-output-file term #:exists 'truncate
     (λ (out)
-      (displayln "#lang prospettiva" out)
+      (displayln "#lang bottega" out)
       (displayln "; Il termine della issue, composto da ponteggio/compose.rkt: non si modifica a mano." out)
       (newline out)
       (write '(require ponteggio/lib) out)

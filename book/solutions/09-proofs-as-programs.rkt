@@ -1,4 +1,4 @@
-#lang disegno
+#lang bottega
 ; Soluzioni del capitolo 9 — Le prove come programmi
 ;
 ;   raco make book/solutions/09-proofs-as-programs.rkt

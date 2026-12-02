@@ -1,4 +1,4 @@
-#lang disegno
+#lang bottega
 ; The vocabulary of a release: where images live (Registry), where the desired state is written
 ; (Gitops), who brings it into the cluster (Deployer). They are interfaces, records of functions
 ; like Affine; the tools are implementations: ECR in aws, git and kustomize in git, ArgoCD in

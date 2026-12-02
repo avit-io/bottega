@@ -53,9 +53,9 @@
         nativeBuildInputs = [ pkgs.racket pkgs.makeWrapper ];
         buildPhase = ''
           export HOME=$TMPDIR PLTCOLLECTS="$PWD:"
-          raco make bottega/main.rkt bottega/lib/*.rkt prospettiva/render.rkt prospettiva/language.rkt \
-                    disegno/run.rkt disegno/language.rkt disegno/lib/*.rkt \
-                    affresco/run.rkt affresco/language.rkt affresco/lib/*.rkt \
+          raco make bottega/main.rkt bottega/run.rkt bottega/lib/*.rkt prospettiva/render.rkt \
+                    disegno/run.rkt disegno/lib/*.rkt \
+                    affresco/run.rkt affresco/lib/*.rkt \
                     ponteggio/language.rkt ponteggio/lang/reader.rkt ponteggio/world.rkt ponteggio/lib/*.rkt \
                     banco/main.rkt banco/language.rkt banco/lang/reader.rkt banco/lib/*.rkt
         '';

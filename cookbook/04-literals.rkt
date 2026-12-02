@@ -1,4 +1,4 @@
-#lang disegno
+#lang bottega
 ; 04 — I punti non si sommano: letterali tipati e spazi affini
 ;
 ; Si scrivono ancora stringhe e numeri familiari, ma è il tipo atteso a leggerli: un letterale

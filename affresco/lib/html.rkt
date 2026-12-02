@@ -1,4 +1,4 @@
-#lang affresco
+#lang bottega
 ; L'HTML di affresco, e il programma: l'architettura di Elm.
 ;
 ; Una vista è una sequenza di nodi, come il testo di una pagina: ogni nodo ha i suoi figli e i

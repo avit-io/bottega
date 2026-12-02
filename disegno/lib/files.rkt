@@ -1,4 +1,4 @@
-#lang disegno
+#lang bottega
 ; Files: directories built as values, what they write, and observations on the contents.
 ; A file's contents never come back to the language: Dagger looks at them, in a container, and
 ; the program gets an observation (Remote Bool) to use with branch, as for passes?.

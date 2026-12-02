@@ -23,8 +23,9 @@ tutti i mondi.
 | `prospettiva` | un modello, molti ambienti come proiezioni; i teoremi sono le invarianti | — (puro) | Nix (flake, derivazioni) | values.yaml per ambiente |
 | `affresco` | l'architettura di Elm, totale, lato server; le prove sono i test | — (per ora) | un runtime Racket (HTTP) | vista, diff, eventi e timer |
 
-`#lang disegno`, `#lang prospettiva` e gli altri dicono soltanto come si legge un file e che cosa
-fa il suo `main`. Un modulo può richiedere qualunque altro modulo, e al prompt di banco tutti i
+I mondi sono librerie: un file è `#lang bottega` e richiede le sue. Chi esegue `main` lo dice il
+suo tipo (`bottega/run.rkt`): un piano (`Cmd`) va all'apply comune, un `Program` ad affresco, un
+valore a prospettiva. Un modulo può richiedere qualunque altro modulo, e al prompt di banco tutti i
 vocabolari sono già in scope.
 
 Il nome viene dalla bottega rinascimentale: il luogo dove il disegno diventa opera. L'apprendista

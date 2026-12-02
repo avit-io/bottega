@@ -1,4 +1,4 @@
-#lang disegno
+#lang bottega
 ; AWS: the official CLI in a container pinned by digest, credentials as secrets, and to begin
 ; with the Parameter Store. Writing a parameter is an effect (apply); asking whether it exists,
 ; or whether it has a given text, is an observation of the world (probe): it drives the branch,

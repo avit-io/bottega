@@ -1,4 +1,4 @@
-#lang disegno
+#lang bottega
 ; 10 — Un sito statico su S3, pubblicato dopo il test
 ;
 ; Il sito è una directory del piano, costruita con files; la pubblicazione è un effetto
