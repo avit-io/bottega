@@ -82,7 +82,7 @@ la riga di comando che produce il JSON. La forma segue l'annidamento del JSON (`
 
 (claim pods (→ String (Cmd (List Pod))))
 (define (pods ns)
-  (bind (read-as PodList (kubectl "get" "pods" "-n" ns "-o" "json"))
+  (bind (read-as PodList (stdout (kubectl "get" "pods" "-n" ns "-o" "json")))
         (λ (l) (ret (PodList.items l)))))
 ```
 

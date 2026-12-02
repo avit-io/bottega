@@ -61,6 +61,45 @@ programma a parte.
 Il ciclo non toglie la totalità. Ogni giro di `eval` termina; ciò che può non finire è il
 dialogo con il mondo, e il tipo lo dice (B1, B3).
 
+Anche il Lisp ha delle foglie: `apply` di una primitiva non torna a `eval`. Le foglie vanno bene,
+purché il confine sia al posto giusto:
+- **il controllo sta tutto nel piano comune**: `then`, `branch`, `bind`, `attempt`;
+- **una foglia è un'interazione primitiva con il mondo**: lanciare un processo, un export,
+  un'osservazione, una risposta a una pagina. Il gestore risponde e non decide (B5);
+- **una descrizione può essere un albero grande quanto si vuole**, perché è un dato e non
+  controllo. Una catena `from`/`with-exec` è un valore `Container` dentro una foglia, come
+  `exec "git" …` è un valore dentro `run`.
+
+Un gestore che ha bisogno di controllo, come una pagina il cui `update` restituisce un piano,
+non ha un interprete suo: chiama lo stesso `apply`. Un mondo che esegue con un proprio
+interprete una procedura composta (una pipeline con i suoi `then`) è un `eval` annidato, cioè un
+quoting nascosto, e il piano comune non vede attraverso di esso.
+
+**L5. Un linguaggio solo. Un dialetto è un vocabolario e un mondo, non un linguaggio.** In Lisp
+non esiste «il codice di un dialetto»: c'è un linguaggio, e un ambiente in cui stanno i nomi.
+Così in bottega:
+- **la semantica è una sola**: un `eval`, un `apply`, un nucleo che nessun dialetto
+  riconfigura. Niente builtin, zucchero o namespace propri di un dialetto: lo zucchero del
+  controllo (`begin`, `when`, `unless`) è del piano comune, e il codice di un mondo trova i suoi
+  costruttori per nome, con l'API comune (B5);
+- **un dialetto porta solo librerie**: le descrizioni, le richieste con il tipo della risposta,
+  il gestore e la proiezione verso il suo formato (GraphQL, YAML, HTML, argv). Disegno resta
+  disegno: il suo nome, il suo cookbook, il suo mondo. Smette di essere un posto separato;
+- **ciò che un programma può fare lo dice il suo tipo, non il suo linguaggio**. Un modello di
+  prospettiva è puro perché il suo tipo non contiene un piano, non perché sta in un
+  `#lang prospettiva`;
+- **una notazione è ammessa, una semantica no**. Un mondo può portare una superficie sua, come le
+  sezioni di ponteggio, se è una funzione da testo a termini il cui risultato si vede (L1).
+  `#lang` dice solo come si legge un file, mai che cosa vuol dire;
+- **un file, una riga del prompt e una sessione sono gli stessi termini.** Caricare un file è
+  come scriverne le righe. Al prompt di banco i vocabolari dei mondi sono già in scope, come le
+  primitive di Lisp, e `require` serve solo a dare un nome alle proprie definizioni, non a
+  entrare in un mondo.
+
+Il prezzo è un ambiente solo: due mondi non possono dare allo stesso nome significati diversi,
+come oggi `then` in disegno e nel piano comune. Si risolve come in ogni linguaggio, con nomi
+diversi.
+
 ## Il substrato
 
 **B1. Il piano è un dato. Calcolarlo è puro e totale; il mondo entra solo come risposta.**
@@ -77,8 +116,15 @@ dialogo con il mondo, e il tipo lo dice (B1, B3).
 
 Ogni mondo contribuisce solo due cose:
 - **descrizioni**: dati puri del suo lavoro, come `Proc` o `Container`;
-- **richieste**: costruttori che consegnano una descrizione al mondo e dicono che cosa torna,
-  come `run : Proc → Plan Out`, l'export di una `Dir`, l'osservazione di un `Remote Bool`.
+- **richieste**: righe della tabella delle primitive, `Req : Type → Type`, che consegnano una
+  descrizione al mondo e dicono che cosa torna, come `process : Proc → Req Out` o
+  `observation : Observation → Req Bool`. Un piano le chiede con `ask : Req A → Cmd A`.
+
+La tabella è un solo `data`, chiuso, come la tabella delle primitive di un Lisp. Non può essere
+`ask : ∀ D. D → Cmd A`, con il tipo della descrizione nascosto: una teoria su un piano non
+potrebbe guardare dentro una richiesta (il checker non può dividere un tipo nascosto), e il tipo
+della risposta lo sceglierebbe chi chiama. Il prezzo è che un mondo nuovo aggiunge le sue righe
+lì, in `bottega/lib/plan.rkt`.
 
 Un piano può contenere richieste a mondi diversi, come in `(then (test (host ".")) (git "push"))`.
 
@@ -141,15 +187,18 @@ Al prompt di banco sono la riga, `,plan` e invio.
 
 | | che cosa | principio | lo spostamento |
 |---|---|---|---|
-| disegno | `then`/`branch`/`otherwise` esistono solo dentro la famiglia `Obj` (`disegno/lib/engine.rkt`), insieme alle storie (`dagger.rkt`) | L2, B2 | diventano quelli comuni; un'osservazione diventa una richiesta. *Fatto*: un export è già una richiesta (`disegno/run.rkt`). *Provato*: richiedere un programma di disegno al prompt rende ambiguo `then` (`engine.rkt`, `plan.rkt`); finché c'è, al prompt si compone con `bind` |
-| disegno | un errore del motore è un'eccezione (`exn:engine`), e il programma esce con 1 | B3 | `failed` |
+| tutti | ogni `dialect.rkt` riconfigurava il nucleo: `register-builtin-keys!`, `register-root-namespace!`, `register-sugar!`, `current-languages`. Un termine aveva senso solo dentro il suo `#lang` | L1, L3, L5 | *Fatto*: i `dialect.rkt` di disegno, prospettiva e ponteggio non ci sono più. Una libreria lega da sé le sue chiavi `builtin`; `begin`/`when`/`unless` sono zucchero del piano comune (`bottega/core/surface.rkt`); le librerie curate sono le cartelle `lib` dei mondi; la superficie di ponteggio si trova per convenzione (`X/surface.rkt`). Resta `affresco/dialect.rkt`, che mette `Html` in scope senza `require` |
+| banco | `banco/main.rkt` indovinava a quale mondo va una riga: `gives-export?` (banco conosceva disegno), `privileged` e `%host-dir`, la riga valutata due volte | L5, B6 | *Fatto*: il vocabolario di ogni mondo è in scope al prompt, e ogni passo dice da sé a quale riga della tabella va. Resta lo zucchero visibile: un programma è `(run (exec …))`, e `(host "p")` diventa un percorso assoluto |
+| bottega | `ask : ∀ D. D → Cmd A` lasciava libero il tipo della risposta | B1, B2 | *Fatto*: `Req : Type → Type` è la tabella delle primitive, e `ask : Req A → Cmd A`. `(ask 3)` è un errore di tipo, non un fallimento a runtime |
+| disegno | `then`/`branch`/`otherwise` esistevano solo dentro la famiglia `Obj`, eseguiti da un interprete proprio (`realize`) | L2, L4, B2 | *Fatto*: sono quelli comuni; `Effect` e `Observation` sono descrizioni, e `(effect e)` e `(observation o)` sono le foglie. Il gestore di disegno (`disegno/run.rkt`) le traduce in GraphQL e non decide niente; `plan` è l'`apply` comune con i gestori a secco, e i golden GraphQL sono identici. Le storie, `Before` e `Precedes` sono sul piano comune, e `auto` li prova ancora. Il cookbook cambia in due punti: un predicato su un effetto usa il nome della descrizione (`apply!`, ricetta 08), e una proprietà di ciò che un piano chiede usa `Described` (ricetta 06) |
+| disegno | un errore del motore era un'eccezione (`exn:engine`) | B3 | *Fatto*: il gestore lo rende un `failed` con l'exit code; il `main` di un programma esce con 1 dopo averlo stampato |
 | banco | `Cmd` è un piano proprio, in `banco/lib/cmd.rkt` | B2 | *Fatto*: il piano è `bottega/lib/plan.rkt`, `apply` è `bottega/apply.rkt`; banco tiene `Proc`, `run` e `cd` |
 | banco | il lettore JSON ha la sua copia della regola | B4 | la regola comune, verso di lettura |
 | prospettiva | la regola sta in `render.rkt`, in un verso solo | B4 | la regola comune, verso di scrittura |
 | ponteggio | il JSON si legge a mano (`field h k` in `compose.rkt`) | B4 | la regola comune |
 | affresco | niente piano: «niente Cmd, aggiungerlo al primo effetto» (`affresco/run.rkt`) | L2, B2 | `update` può restituire un piano comune |
 | affresco | un programma si lancia solo da fuori (`racket app.rkt serve PORT`) e non restituisce niente | L2, B2 | `open` è una richiesta del piano comune; il programma dichiara il suo risultato |
-| tutti | ogni mondo ha un runner che è un programma a parte (`disegno/run.rkt`, `affresco/run.rkt`, `prospettiva/render.rkt`, l'esecutore di `banco/main.rkt`) | L4, B5 | un `apply` solo; i runner diventano i gestori delle richieste del loro mondo |
+| tutti | ogni mondo ha un runner che è un programma a parte (`affresco/run.rkt`, `prospettiva/render.rkt`) | L4, B5 | un `apply` solo; i runner diventano i gestori delle richieste del loro mondo. *Fatto* per disegno, banco e ponteggio: `racket prog.rkt run` è `apply` del `main` |
 | tutti | quattro copie di «leggi un valore» (`disegno/plan.rkt`, `prospettiva/render.rkt`, `affresco/run.rkt`, `banco/main.rkt`) | B5 | un'API sola nel substrato |
 | tutti | `check\|plan\|run`, `render\|show\|check`, `show\|serve\|check` | B7 | gli stessi tre nomi |
 
@@ -163,12 +212,10 @@ Ogni passo lascia i test verdi e il cookbook invariato, oppure ne mostra la diff
 1. **L'API per leggere i valori (B5).** Uno spostamento meccanico: nessun comportamento cambia.
 2. **La regola valore ↔ dato (B4).** Prospettiva scrive con essa, banco e ponteggio leggono con
    essa. I golden di prospettiva devono restare identici.
-3. **Il piano comune e l'esito (B2, B3).** Il `Cmd` di banco scende in `bottega/lib`, con
-   `branch`. `then`/`branch`/`otherwise` di disegno diventano quelli comuni, e le storie vengono
-   ridefinite sul piano comune. Un export e un'osservazione di Dagger diventano richieste, e
-   il gestore di disegno le soddisfa. Nasce l'`apply` comune (L4), e `disegno/run.rkt` diventa
-   `apply` del `main`. **Qui disegno si mette dentro banco**, ed è il punto di arrivo di L2.
-4. **Il tipo dice chi esegue (B6)** al prompt di banco.
-5. **I tre momenti (B7)** in ogni mondo.
-6. **Affresco nei due versi.** `open` porta un programma dentro un piano, cioè dentro banco, e
+3. **Un linguaggio solo (L5).** *Fatto*, sul branch `prova/banco-disegno`.
+4. **Il piano comune e l'esito (B2, B3).** *Fatto*: disegno, banco e ponteggio sono mondi del
+   piano comune, e al prompt di banco si scrivono e si compongono senza `require`.
+5. **Il tipo dice chi esegue (B6).** *Fatto*: ogni passo è una riga della tabella.
+6. **I tre momenti (B7)** in ogni mondo.
+7. **Affresco nei due versi.** `open` porta un programma dentro un piano, cioè dentro banco, e
    `update` può restituire un piano.

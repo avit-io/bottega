@@ -25,8 +25,15 @@ Le cose che mancano per usarlo ogni giorno, nell'ordine in cui le farei. Il perc
 
 ## Gli altri mondi
 
-- [ ] **Disegno dentro banco.** È un requisito (L2), e arriva con il piano comune: vedi
-      `PRINCIPLES.md`, «L'ordine», passo 3.
+- [x] **Disegno dentro banco.** Si scrive al prompt senza `require`, e si compone con i processi
+      nello stesso piano (`PRINCIPLES.md`, L5).
+- [x] **Entrare in un luogo.** `(enter "~/issues/42")` chiama `ponteggio enter`.
+- [ ] **La sessione di Dagger, quando serve.** Oggi si apre fuori: `dagger api with-session nix
+      run .#banco`. Banco dovrebbe aprirla da sé al primo passo che la chiede.
+- [ ] **Affresco dentro banco.** `open` come riga della tabella: il programma si apre come pagina,
+      e il passo restituisce il valore che la pagina dichiara (`PRINCIPLES.md`, B2).
+- [ ] **Stampa ripiegata.** `,plan` mostra il piano in forma normale, con tutte le definizioni
+      svolte. Va ripiegato sui nomi in scope, e senza gli argomenti di default.
 
 ## Dopo
 

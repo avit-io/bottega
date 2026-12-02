@@ -2,16 +2,30 @@
 
 # Bottega
 
-Un nucleo, tre dialetti. Bottega è un linguaggio totale con tipi dipendenti, scritto in Racket,
-sopra cui si costruiscono linguaggi per casi d'uso diversi. Ognuno dichiara un piano come dato,
-il type checker ne prova le proprietà, e un realizzatore che esiste già lo esegue.
+Un linguaggio, molti mondi. Bottega è un linguaggio totale con tipi dipendenti, scritto in
+Racket. Un programma calcola un **piano**, che è un dato. Il type checker ne prova le proprietà, e
+un `apply` solo lo esegue, chiedendo ogni passo al mondo a cui appartiene. I principi stanno in
+[`PRINCIPLES.md`](PRINCIPLES.md).
 
-| `#lang` | Che cosa dichiara | Chi lo realizza | Stato |
-|---|---|---|---|
-| `bottega` | la logica: Π, Σ, ≡, `data`, `record`, match dipendente, `auto` | — | fatto |
-| `disegno` | la pipeline: il progetto, non l'esecuzione | Dagger (1.0 beta.28) | piano e run, AWS, git, ArgoCD; parità con Chez anche su be-tsid |
-| `prospettiva` | un modello, molti ambienti come proiezioni; i teoremi sono le invarianti | Nix (flake, derivazioni) | values.yaml per ambiente |
-| `affresco` | l'architettura di Elm, totale, lato server; le prove sono i test | un runtime Racket (HTTP) | vista, diff, eventi e timer; un contatore e un cronometro |
+Un mondo non è un linguaggio a parte, è un vocabolario. Porta le sue **descrizioni** (un
+container, un processo, un luogo), le sue righe nella tabella delle primitive (`Req`, in
+`bottega/lib/plan.rkt`) e un gestore che le soddisfa. Il controllo (`then`, `branch`, `bind`,
+`otherwise`, `attempt`) è uno solo, quello del piano comune. Quindi i mondi si compongono in uno
+stesso piano, e una teoria su un piano, come «il test viene prima del deploy», guarda dentro
+tutti i mondi.
+
+| mondo | che cosa descrive | che cosa chiede al mondo | chi risponde | stato |
+|---|---|---|---|---|
+| `bottega` | la logica: Π, Σ, ≡, `data`, `record`, match dipendente, `auto`; il piano comune | — | — | fatto |
+| `disegno` | la pipeline, come `Container` e `Directory` | `effect` (export, publish, un comando), `observation` (un sì o un no) | Dagger (1.0 beta.28) | piano e run, AWS, git, ArgoCD |
+| `banco` | i processi: `exec`, `into` | `process`, `chdir` | il sistema operativo | la shell, al prompt o come script |
+| `ponteggio` | il luogo di una issue | `place` | bwrap e tmux | `(enter "issue")` dal prompt |
+| `prospettiva` | un modello, molti ambienti come proiezioni; i teoremi sono le invarianti | — (puro) | Nix (flake, derivazioni) | values.yaml per ambiente |
+| `affresco` | l'architettura di Elm, totale, lato server; le prove sono i test | — (per ora) | un runtime Racket (HTTP) | vista, diff, eventi e timer |
+
+`#lang disegno`, `#lang prospettiva` e gli altri dicono soltanto come si legge un file e che cosa
+fa il suo `main`. Un modulo può richiedere qualunque altro modulo, e al prompt di banco tutti i
+vocabolari sono già in scope.
 
 Il nome viene dalla bottega rinascimentale: il luogo dove il disegno diventa opera. L'apprendista
 cominciava da due lezioni, una sfera con la luce, l'ombra e l'ombra portata, e un pavimento a
@@ -40,8 +54,8 @@ disegno e la prospettiva, e insieme fanno il logo, a puntini (`racket tools/logo
 - **Si controlla compilando**: un errore ferma `raco make` alla sua riga, e DrRacket o
   racket-langserver lo mostrano nell'editor, con il tipo di ogni dichiarazione al passaggio del mouse.
 - **`TODO`**, come in Pie: un buco nel corpo; il checker stampa il contesto e l'obiettivo.
-- **Librerie curate**: `extern` e `builtin` stanno solo in `bottega/lib`; un programma le richiede
-  con `require`.
+- **Librerie curate**: `extern` e `builtin` stanno solo nella cartella `lib` di un mondo
+  (`bottega/lib`, `disegno/lib`, `banco/lib`…); un programma le richiede con `require`.
 - **Ogni modulo ha i suoi nomi**: vede quello che richiede, e una sua definizione nasconde quella
   importata (`account` può essere la tua funzione anche se `aws` ha il costruttore `account`). Un
   nome che due moduli richiesti definiscono in modo diverso è ambiguo dove lo si usa.
@@ -70,18 +84,45 @@ nix flake check                                                       # i teorem
 Per imparare il linguaggio c'è il libro in `book/`, nove capitoli sui tipi dipendenti, con le
 soluzioni degli esercizi.
 
+### Banco: una shell in cui la riga è un termine
+
+```
+nix run .#banco                                  # il prompt
+dagger api with-session nix run .#banco          # con una sessione Dagger, per i passi di disegno
+```
+
+Una riga si controlla prima di partire e si calcola in un piano. `,plan` lo mostra senza
+eseguirlo, `,type` ne dà il tipo, e invio lo esegue. Un programma che non è un nome in scope è un
+processo: `(git "status")`. I vocabolari degli altri mondi sono già lì, senza `require`:
+
+```racket
+banco> (begin (overlay "out" (with-file (host "src") /LEGGIMI "ciao\n"))   ; un export, su Dagger
+              (cat "out/LEGGIMI"))                                         ; un processo, che lo legge
+✓ exported /home/…/out  0.0s
+ciao
+banco> (when (exists? (host "src") /go.mod) (echo "è un modulo Go"))         ; Dagger decide, un processo esegue
+banco> (succeeds? (overlay "out" (host "/non/esiste")))
+false : Bool
+banco> (enter "~/issues/42")                                                ; il luogo di una issue (ponteggio)
+```
+
+La sessione si salva come modulo `#lang banco`, che si ricontrolla e si riesegue.
+
 ```
 bottega/core/   il nucleo: superficie, elaborazione, kernel, definizioni
-bottega/lib/    la libreria standard: prelude, text, affine, paths, time, net, aws
-disegno/        il dialetto: piano, runner, sessione, generatore; disegno/lib le librerie: dagger, files, delivery, git, argocd, aws
-prospettiva/    il dialetto dei modelli: proiezioni e YAML
-affresco/       il dialetto dei programmi: runtime, diff, server; affresco/lib Html, Sub e Program
+bottega/lib/    la libreria standard: prelude, text, affine, paths, time, net, aws; plan, il piano comune
+bottega/apply   l'apply comune: il controllo del piano, e un gestore per ogni riga della tabella
+disegno/        il mondo di Dagger: GraphQL, gestore, sessione, generatore; disegno/lib: dagger, files, delivery, git, argocd, aws
+banco/          la shell e il mondo dei processi; banco/lib: proc, cmd
+ponteggio/      i luoghi delle issue; ponteggio/world il gestore di (place dir)
+prospettiva/    il mondo dei modelli: proiezioni e YAML
+affresco/       il mondo dei programmi: runtime, diff, server; affresco/lib Html, Sub e Program
 book/           il libro          cookbook/  le ricette; prospettiva/ e affresco/ gli esempi e i template
 tests/          i test e i golden  tools/     il logo
 ```
 
 Bottega nasce da [Disegno](https://github.com/avit-io/disegno), un linguaggio per la CI scritto in
-Chez Scheme: il nucleo è lo stesso, ora comune a tutti i dialetti.
+Chez Scheme: il nucleo è lo stesso, ora comune a tutti i mondi, e anche il piano.
 
 ### Dietro un proxy TLS
 
@@ -125,7 +166,8 @@ Un programma dice anche a che cosa è iscritto, in ogni stato: `subs`, che oggi 
 tempo (`every`). Il cronometro (`cookbook/affresco/timer.rkt`) è iscritto a un tick al secondo solo
 mentre corre, e lo prova: «fermo, il tempo non lo raggiunge». Il runtime accende e spegne i timer
 quando le iscrizioni cambiano; clic e tick arrivano al browser su un solo stream, nell'ordine del
-server. `Cmd` non c'è: `update` resta puro.
+server. `update` resta puro: che possa restituire un piano comune, e che un programma si apra da
+banco come passo di un piano (`open`), è il passo che manca (`PRINCIPLES.md`, «L'ordine»).
 
 La pagina è in Ocra, il sistema visivo di affresco: ocra e nero di vite, in due temi. I token
 stanno in `affresco/ocra.rkt`, che genera anche il tema Tailwind (`racket affresco/ocra.rkt

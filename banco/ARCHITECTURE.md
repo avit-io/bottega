@@ -2,8 +2,14 @@
 
 *Per l'idea, leggere prima `IDEA.md`. Questo è il dettaglio, da consultare, non da leggere per primo.*
 
-Stato: **idea, non implementata**. Questo documento è da discutere: i principi sono numerati
-perché ognuno si possa criticare da solo, senza rifare gli altri.
+Stato: **implementata** (`nix run .#banco`). I principi sono numerati perché ognuno si possa
+criticare da solo, senza rifare gli altri.
+
+Revisione 2 (2026-12-02): il piano non è più di banco. `Cmd` è il piano comune di bottega
+(`bottega/lib/plan.rkt`), con un `apply` solo (`bottega/apply.rkt`); banco è il mondo dei processi,
+cioè le righe `process` e `chdir` della tabella delle primitive. I vocabolari degli altri mondi
+(disegno, ponteggio) sono in scope al prompt: si veda `PRINCIPLES.md`, L4 e L5. Dove sotto si
+parla di «realizzatore», oggi è il gestore di quelle righe.
 
 Revisione 1 (2026-12-02): P1–P7 restano com'erano. Sono stati aggiunti P8 (l'uscita tipata, che
 prima era una domanda aperta e ora è un principio), P9 (la totalità vale per il piano, non per
@@ -58,8 +64,9 @@ banco> ,plan (into (ls "src") (grep "rkt"))
 (into (exec "ls" (list "src")) (exec "grep" (list "rkt")))
 ```
 
-L'unico punto in cui il mondo decide è `branch`, sull'exit code di un comando, come
-`branch` in `disegno/plan.rkt`.
+L'unico punto in cui il mondo decide è `branch`, su un sì o un no del mondo: per esempio
+`(branch (succeeds? (go "vet" "./...")) …)`, o un'osservazione di Dagger. È lo stesso `branch`
+di disegno, perché il piano è uno solo.
 
 **P3. Il comando è un valore.** Siccome la riga è un termine, si nomina, si passa, si compone:
 
@@ -113,7 +120,7 @@ di `flussi/ARCHITECTURE.md`) percorso all'indietro. Un comando ha quindi tre par
 (record Pod (metadata Meta) (status Status))
 (record PodList (items (List Pod)))          ; la forma segue l'annidamento del JSON di kubectl
 (claim pods (→ String (Cmd (List Pod))))
-(define (pods ns) (bind (read-as PodList (kubectl "get" "pods" "-n" ns "-o" "json")) (λ (l) (ret (PodList.items l)))))
+(define (pods ns) (bind (read-as PodList (stdout (kubectl "get" "pods" "-n" ns "-o" "json"))) (λ (l) (ret (PodList.items l)))))
 ```
 
 Revisione 3: prima qui c'era un decodificatore scritto a mano per ogni strumento. È stato tolto
