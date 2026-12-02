@@ -97,7 +97,7 @@
           mkdir -p $out/share && cp -r . $out/share/bottega
           makeWrapper ${pkgs.racket}/bin/racket $out/bin/ponteggio-project \
             --set PLTCOLLECTS "$out/share/bottega:" --add-flags "$out/share/bottega/ponteggio/project.rkt"
-          makeWrapper ${pkgs.racket}/bin/racket $out/bin/ponteggio --suffix PATH : ${pkgs.lib.makeBinPath [ pkgs.git pkgs.bubblewrap pkgs.awscli2 ]} \
+          makeWrapper ${pkgs.racket}/bin/racket $out/bin/ponteggio --suffix PATH : ${pkgs.lib.makeBinPath [ pkgs.git pkgs.bubblewrap pkgs.awscli2 pkgs.kubectl ]} \
             --set PLTCOLLECTS "$out/share/bottega:" --set PONTEGGIO "$out/bin/ponteggio" --add-flags "$out/share/bottega/ponteggio/main.rkt"
         '';
       };
@@ -136,10 +136,13 @@
         # A secret named like an ssh key (id_ed25519) means that key, ~/.ssh/<name>.pub: the factotum
         # signs with it, the private key stays outside the place.
         # A secret named aws-<profile> means that profile of ~/.aws/config: the factotum hands its
-        # credentials to the process that asks, through credential_process. Nothing else has a meaning.
+        # credentials to the process that asks, through credential_process.
+        # A secret named kube-<name> means ~/.kube/<name>.config (or the context <name> of ~/.kube/config):
+        # the place gets its cluster, and its credentials through an exec plugin. Nothing else has a meaning.
         secret = name:
           if builtins.substring 0 3 name == "id_" then { ssh = name; }
           else if builtins.substring 0 4 name == "aws-" then { aws = builtins.substring 4 (builtins.stringLength name) name; }
+          else if builtins.substring 0 5 name == "kube-" then { kube = builtins.substring 5 (builtins.stringLength name) name; }
           else null;
         env = { repos, landing }:
           let

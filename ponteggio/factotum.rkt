@@ -1,26 +1,31 @@
 #lang racket/base
-;; Il factotum della issue (ARCHITECTURE.md §7, «Segreti alla factotum»): git, ssh, aws.
+;; Il factotum della issue (ARCHITECTURE.md §7, «Segreti alla factotum»): git, ssh, aws, kube.
 ;;   ponteggio factotum DIR      fuori dal luogo: due socket nella directory della issue, e una regola
 ;;                               sola, risponde soltanto per i segreti che la issue dichiara
 ;;     sock                      git: per un host dichiarato chiede le credenziali al git di fuori
 ;;                               (gli helper di sempre); per gli altri non risponde. Sullo stesso
 ;;                               socket, aws: per un profilo dichiarato le credenziali di fuori
-;;                               (aws configure export-credentials), nel formato di credential_process
+;;                               (aws configure export-credentials), nel formato di credential_process;
+;;                               kube: per un kubeconfig dichiarato un ExecCredential, dalle sue
+;;                               credenziali di fuori (un exec eseguito fuori, un token, un certificato)
 ;;     agent                     ssh: un agent di confine davanti a quello di fuori. Fa vedere e
 ;;                               firmare solo le chiavi dichiarate, rifiuta il resto (aggiungere,
 ;;                               togliere, bloccare); la chiave privata non entra mai nel luogo
 ;;   ponteggio credential AZIONE dentro: il credential.helper di git, che gira la richiesta al socket
 ;;   ponteggio aws PROFILO       dentro: il credential_process di aws, scritto nel ~/.aws/config del luogo
+;;   ponteggio kube NOME         dentro: il plugin exec degli utenti del ~/.kube/config del luogo
 ;; Ogni uso, dato o rifiutato, va in DIR/log; il valore mai. Quali segreti: .ponteggio/secrets, righe
-;; «NOME git HOST», «NOME ssh CHIAVE» (~/.ssh/CHIAVE.pub) o «NOME aws PROFILO», scritte da compose
+;; «NOME git HOST», «NOME ssh CHIAVE» (~/.ssh/CHIAVE.pub), «NOME aws PROFILO» o «NOME kube K» (vedi
+;; kube-source), scritte da compose
 ;; con l'istanza; con
 ;; «confirm» in fondo, il factotum chiede un sì nella sua finestra, fuori dal luogo, prima di ogni uso
 ;; (o una volta per la sessione). Dal luogo non si può rispondere: il terminale è fuori.
 ;; ponytail: git solo `get`; `store` ed `erase` non si girano fuori (gli helper di fuori, come gh, non
 ;; ne hanno bisogno). Un token scaduto si rinnova fuori.
 
-(require racket/unix-socket racket/string racket/port racket/system racket/file racket/date net/base64)
-(provide socket-dir read-secrets read-request answer answer-aws serve credential aws-credentials
+(require racket/unix-socket racket/string racket/port racket/system racket/file racket/date net/base64 json)
+(provide socket-dir read-secrets read-request answer answer-named serve credential named-credentials
+         kube-source kube-view exec-credential
          current-key-dir declared-keys agent-session make-confirm)
 
 ;; Il socket sta fuori, con un percorso corto (un socket unix non passa i ~108 byte), uno per issue.
@@ -110,14 +115,15 @@
 
 ;; --- aws: credential_process ---
 
-;; La regola, pura come answer: → (values risposta riga-di-log). export chiede fuori.
-(define (answer-aws profile secrets export #:confirm [ok? (λ _ "")])
-  (define s (for/first ([s (of-kind "aws" secrets)] #:when (equal? (caddr s) profile)) s))
-  (define how (and s (if (confirm? s) (ok? (car s) (format "aws ~a" profile)) "")))
-  (cond [(not s) (values "" (format "factotum: aws ~a non è dichiarato, niente" profile))]
-        [(not how) (values "" (format "factotum: ~a per aws ~a non confermato, niente" (car s) profile))]
-        [else (values (export profile) (format "factotum: ~a per aws ~a~a" (car s) profile
-                                               (if (equal? how "") "" (string-append ", " how))))]))
+;; La regola per aws e kube, pura come answer: un segreto del tipo kind col valore v, se dichiarato
+;; (e confermato) → (values (get v) riga-di-log). get chiede fuori.
+(define (answer-named kind v secrets get #:confirm [ok? (λ _ "")])
+  (define s (for/first ([s (of-kind kind secrets)] #:when (equal? (caddr s) v)) s))
+  (define how (and s (if (confirm? s) (ok? (car s) (format "~a ~a" kind v)) "")))
+  (cond [(not s) (values "" (format "factotum: ~a ~a non è dichiarato, niente" kind v))]
+        [(not how) (values "" (format "factotum: ~a per ~a ~a non confermato, niente" (car s) kind v))]
+        [else (values (get v) (format "factotum: ~a per ~a ~a~a" (car s) kind v
+                                      (if (equal? how "") "" (string-append ", " how))))]))
 
 ;; Le credenziali di fuori, per i profili di sempre (chiavi, SSO, ruoli): l'AWS CLI di fuori le sa
 ;; risolvere tutte, e le dà già nel formato di credential_process. Se non può, niente.
@@ -127,6 +133,64 @@
   (define ok (and aws (parameterize ([current-output-port out] [current-error-port (open-output-nowhere)])
                         (system* aws "configure" "export-credentials" "--profile" profile "--format" "process"))))
   (if ok (get-output-string out) ""))
+
+;; --- kube: il plugin exec ---
+
+;; Dove sta un kubeconfig di nome K, fuori: ~/.kube/K.config col suo contesto corrente (un file per
+;; cluster), o il contesto K di ~/.kube/config. → (values file contesto-o-#f)
+(define (kube-source k)
+  (define dir (build-path (find-system-path 'home-dir) ".kube"))
+  (define own (build-path dir (string-append k ".config")))
+  (if (file-exists? own) (values own #f) (values (build-path dir "config") k)))
+
+;; Il pezzo di kubeconfig che serve a K, con i file inclusi (CA, certificati): un jsexpr, o #f.
+(define (kube-view k)
+  (define kubectl (find-executable-path "kubectl"))
+  (define-values (file context) (kube-source k))
+  (define out (open-output-string))
+  (define env (environment-variables-copy (current-environment-variables)))
+  (environment-variables-set! env #"KUBECONFIG" (path->bytes file))
+  (and kubectl (file-exists? file)
+       (parameterize ([current-output-port out] [current-error-port (open-output-nowhere)]
+                      [current-environment-variables env])
+         (apply system* kubectl "config" "view" "--raw" "--minify" "--flatten" "-o" "json"
+                (if context (list "--context" context) '())))
+       (with-handlers ([exn:fail? (λ (_) #f)]) (string->jsexpr (get-output-string out)))))
+
+;; L'utente di fuori come ExecCredential: un exec si esegue (run: comando argomenti env → testo), un
+;; token o un certificato si impacchettano. Altro (auth-provider) non si sa dare: "".
+(define (exec-credential user run)
+  (define (field k) (hash-ref user k #f))
+  (define (pem k) (and (field k) (bytes->string/utf-8 (base64-decode (string->bytes/utf-8 (field k))))))
+  (cond
+    [(field 'exec)
+     => (λ (e) (run (hash-ref e 'command)
+                    (or (hash-ref e 'args #f) '())
+                    (for/list ([v (or (hash-ref e 'env #f) '())]) (cons (hash-ref v 'name) (hash-ref v 'value)))))]
+    [(or (field 'token) (field 'client-certificate-data))
+     (jsexpr->string
+      (hasheq 'apiVersion "client.authentication.k8s.io/v1beta1" 'kind "ExecCredential"
+              'status (for/hasheq ([kv (list (cons 'token (field 'token))
+                                             (cons 'clientCertificateData (pem 'client-certificate-data))
+                                             (cons 'clientKeyData (pem 'client-key-data)))]
+                                   #:when (cdr kv))
+                        (values (car kv) (cdr kv)))))]
+    [else ""]))
+
+(define (outside-run command args env)
+  (define exe (or (find-executable-path command) command))
+  (define e (environment-variables-copy (current-environment-variables)))
+  (for ([kv env]) (environment-variables-set! e (string->bytes/utf-8 (car kv)) (string->bytes/utf-8 (cdr kv))))
+  (define out (open-output-string))
+  (define ok (parameterize ([current-output-port out] [current-error-port (open-output-nowhere)]
+                            [current-environment-variables e])
+               (apply system* exe args)))
+  (if ok (get-output-string out) ""))
+
+(define (outside-kube k)
+  (define view (kube-view k))
+  (define users (and view (hash-ref view 'users #f)))
+  (if (pair? users) (exec-credential (hash-ref (car users) 'user) outside-run) ""))
 
 ;; --- ssh: l'agent di confine ---
 ;; Il protocollo dell'agent: messaggi «uint32 lunghezza, byte tipo, corpo»; dentro, le stringhe sono
@@ -214,7 +278,7 @@
     (loop)))
 
 ;; Fuori dal luogo: git (una richiesta per connessione, la prima riga è l'azione) e ssh.
-(define (serve dir name #:fill [fill outside-fill] #:upstream [upstream outside-agent] #:export [export outside-export]
+(define (serve dir name #:fill [fill outside-fill] #:upstream [upstream outside-agent] #:export [export outside-export] #:kube [kube outside-kube]
                #:ask [ask (terminal-ask name)])
   (define ok? (make-confirm ask))
   (define sd (socket-dir name))
@@ -233,26 +297,27 @@
                (λ (in out)
                  (define action (string-trim (or (read-line in) "")))
                  (define-values (resp log-line)
-                   (if (equal? action "aws")
-                       (answer-aws (string-trim (or (read-line in) "")) (read-secrets dir) export #:confirm ok?)
-                       (answer action (read-request in) (read-secrets dir) fill #:confirm ok?)))
+                   (case action
+                     [("aws") (answer-named "aws" (string-trim (or (read-line in) "")) (read-secrets dir) export #:confirm ok?)]
+                     [("kube") (answer-named "kube" (string-trim (or (read-line in) "")) (read-secrets dir) kube #:confirm ok?)]
+                     [else (answer action (read-request in) (read-secrets dir) fill #:confirm ok?)]))
                  (write-string resp out)
                  (when log-line (log! log-line)))))
 
-;; Dentro: aws chiama «ponteggio aws PROFILO» e vuole il JSON su stdout. Senza risposta (non
-;; dichiarato, non confermato, nessun factotum) lo dice ed esce con 1: aws non ha credenziali.
-(define (aws-credentials profile)
+;; Dentro: aws chiama «ponteggio aws PROFILO», kubectl «ponteggio kube NOME», e vogliono il JSON su
+;; stdout. Senza risposta (non dichiarato, non confermato, nessun factotum) lo si dice e si esce con 1.
+(define (named-credentials kind v)
   (define sock (getenv "PONTEGGIO_FACTOTUM"))
   (define resp
     (or (and sock
              (with-handlers ([exn:fail? (λ (_) #f)])
                (define-values (in out) (unix-socket-connect sock))
-               (write-string (format "aws\n~a\n" profile) out)
+               (write-string (format "~a\n~a\n" kind v) out)
                (close-output-port out)
                (begin0 (port->string in) (close-input-port in))))
         ""))
   (cond [(non-empty-string? resp) (write-string resp) (exit 0)]
-        [else (eprintf "ponteggio: il factotum non dà credenziali per il profilo aws ~a (vedi il log della issue)\n" profile)
+        [else (eprintf "ponteggio: il factotum non dà credenziali per ~a ~a (vedi il log della issue)\n" kind v)
               (exit 1)]))
 
 ;; Dentro: git chiama «ponteggio credential get» con la richiesta su stdin. Senza socket (il factotum

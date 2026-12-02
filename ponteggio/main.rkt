@@ -9,14 +9,15 @@
 ;; ponteggio factotum DIR             il factotum della issue, fuori dal luogo (factotum.rkt, §7)
 ;; ponteggio credential AZIONE        dentro: il credential.helper di git
 ;; ponteggio aws PROFILO              dentro: il credential_process di aws
+;; ponteggio kube NOME                dentro: il plugin exec di kubectl
 ;; Il luogo è un namespace bwrap: /nix, /etc e il sistema in lettura, la issue in scrittura, i repo in
 ;; lettura o in scrittura secondo la issue, ai loro percorsi di sempre, una HOME vuota tranne git, ssh senza
 ;; chiavi private (le firma il factotum) e Claude Code. Gli strumenti sono quelli d'atterraggio, dalla devShell della issue (.ponteggio/env).
 ;; ponytail: il PATH del profilo utente resta dopo l'atterraggio (claude, tmux, git vengono da lì);
 ;; un luogo che non vede altro chiederà di dichiarare anche questi.
 
-(require racket/string racket/system racket/list racket/file racket/port racket/path file/glob "compose.rkt" "read.rkt" "factotum.rkt")
-(provide bwrap-args door-script gitfiles! ssh-config! inline-includes close-issue aws-config aws-region)
+(require racket/string racket/system racket/list racket/file racket/port racket/path file/glob json "compose.rkt" "read.rkt" "factotum.rkt")
+(provide bwrap-args door-script gitfiles! ssh-config! inline-includes close-issue aws-config aws-region place-kubeconfig)
 
 (define (oops* fmt . args) (raise-user-error (apply format fmt args)))
 (define (expand p) (simplify-path (path->complete-path (expand-user-path p))))
@@ -68,6 +69,7 @@
   (define hosts (values-of "git"))
   (define keys (values-of "ssh"))
   (define profiles (values-of "aws"))
+  (define kubes (values-of "kube"))
   (append
    '("--ro-bind" "/nix" "/nix" "--ro-bind" "/etc" "/etc"
      "--ro-bind-try" "/run/current-system" "/run/current-system"
@@ -93,6 +95,10 @@
    ;; credential_process; nessun ~/.aws/credentials
    (if (null? profiles) '()
        (list "--ro-bind-try" (path->string (build-path dir ".ponteggio" "aws" "config")) (in-home ".aws/config")))
+   ;; ~/.kube/config: quello della porta (kube-config!), coi kubeconfig dichiarati e, al posto delle
+   ;; credenziali, il plugin exec che chiede al factotum. Si scrive (use-context), ma resta nel luogo.
+   (if (null? kubes) '()
+       (list "--bind-try" (path->string (build-path dir ".ponteggio" "kube" "config")) (in-home ".kube/config")))
    (append* (for/list ([p '(".claude" ".claude.json")]) (list "--bind-try" (in-home p) (in-home p))))
    (list "--bind" d d)
    ;; un worktree scrive nel .git del repo: lo si vede con lo stesso accesso del montaggio
@@ -118,7 +124,7 @@
    (if (null? keys) '() (list "--setenv" "SSH_AUTH_SOCK" (string-append (factotum-home dir) "/agent")))
    ;; git chiede al factotum le credenziali degli host dichiarati, e solo a lui: gli helper di sempre
    ;; per quell'host si azzerano (una voce vuota), senza toccare la configurazione di git
-   (if (and (null? hosts) (null? profiles)) '()
+   (if (and (null? hosts) (null? profiles) (null? kubes)) '()
        (list "--setenv" "PONTEGGIO_FACTOTUM" (string-append (factotum-home dir) "/sock")))
    (if (null? hosts) '()
        (append
@@ -189,6 +195,7 @@
   (gitfiles! dir)
   (ssh-config! dir)
   (aws-config! dir)
+  (kube-config! dir)
   (make-directory* (socket-dir (issue-name dir)))
   (define bwrap (or (find-executable-path "bwrap") (oops* "bwrap non è nel PATH")))
   (define shell (build-path gen "shell"))
@@ -232,6 +239,36 @@
            (cond [(string-prefix? l "[") (loop (cdr ls) (equal? l header))]
                  [(and in? (regexp-match #px"^region\\s*=\\s*(\\S+)" l)) => cadr]
                  [else (loop (cdr ls) in?)])])))
+
+;; .ponteggio/kube/config: il ~/.kube/config del luogo. Un contesto per kubeconfig dichiarato, col
+;; suo cluster (server e CA: non sono segreti) e, per utente, solo il plugin exec che chiede al factotum.
+;; Nessun token, nessun certificato client, nessun comando di fuori.
+(define (kube-config! dir)
+  (define ks (for/list ([s (read-secrets dir)] #:when (equal? (cadr s) "kube")) (caddr s)))
+  (define f (build-path dir ".ponteggio" "kube" "config"))
+  (make-parent-directory* f)
+  (define views (for*/list ([k ks] [v (in-value (kube-view k))]) (if v (cons k v) (begin (eprintf "~a: kubeconfig non trovato fuori\n" k) #f))))
+  (call-with-output-file f #:exists 'truncate
+    (λ (out) (write-string (jsexpr->string (place-kubeconfig (filter values views) (self))) out))))
+
+;; views: ((nome . vista di fuori) …) → il kubeconfig del luogo, come jsexpr
+(define (place-kubeconfig views self)
+  (define (first-of v k) (let ([l (hash-ref v k '())]) (and (pair? l) (car l))))
+  (hasheq 'apiVersion "v1" 'kind "Config"
+          'current-context (if (pair? views) (car (car views)) "")
+          'clusters (for/list ([kv views] #:when (first-of (cdr kv) 'clusters))
+                      (hasheq 'name (car kv) 'cluster (hash-ref (first-of (cdr kv) 'clusters) 'cluster)))
+          'contexts (for/list ([kv views])
+                      (define ctx (let ([c (first-of (cdr kv) 'contexts)]) (if c (hash-ref c 'context) (hasheq))))
+                      (hasheq 'name (car kv)
+                              'context (let ([base (hasheq 'cluster (car kv) 'user (car kv))])
+                                         (if (hash-ref ctx 'namespace #f) (hash-set base 'namespace (hash-ref ctx 'namespace)) base))))
+          'users (for/list ([kv views])
+                   (define u (let ([u (first-of (cdr kv) 'users)]) (if u (hash-ref u 'user) (hasheq))))
+                   (define api (let ([e (hash-ref u 'exec #f)]) (if e (hash-ref e 'apiVersion) "client.authentication.k8s.io/v1beta1")))
+                   (hasheq 'name (car kv)
+                           'user (hasheq 'exec (hasheq 'apiVersion api 'command self 'args (list "kube" (car kv))
+                                                       'interactiveMode "Never"))))))
 
 (define (ssh-config! dir)
   (define gen (build-path dir ".ponteggio" "ssh"))
@@ -334,8 +371,8 @@
 
 (module+ main
   (define args (vector->list (current-command-line-arguments)))
-  (when (and (pair? args) (equal? (car args) "aws") (pair? (cdr args)))
-    (aws-credentials (cadr args)))
+  (when (and (pair? args) (member (car args) '("aws" "kube")) (pair? (cdr args)))
+    (named-credentials (car args) (cadr args)))
   (when (and (pair? args) (equal? (car args) "credential"))
     (credential (if (pair? (cdr args)) (cadr args) ""))
     (exit 0))

@@ -3,7 +3,7 @@
 ;; superficie di #lang ponteggio, il luogo di bottega come JSON, e la composizione di una issue
 ;; con i suoi messaggi d'errore.
 
-(require rackunit racket/file racket/string racket/list racket/runtime-path racket/port racket/system
+(require rackunit racket/file racket/string racket/list racket/runtime-path racket/port racket/system json
          racket/unix-socket net/base64
          bottega/check (only-in prospettiva/dialect languages)
          ponteggio/read ponteggio/compose ponteggio/main ponteggio/factotum)
@@ -213,16 +213,16 @@
   ;; i segreti: l'istanza dà un senso a GIT_EXAMPLE (git su git.example) e a id_prova (una chiave
   ;; ssh), non a NOPE; il factotum legge .ponteggio/secrets, e la porta monta i suoi socket, dà a git
   ;; il suo helper per quell'host solo, e a ssh il suo agent; di ~/.ssh nessuna chiave privata
-  (issue (string-append (uses "write" "read") "(secrets (GIT_EXAMPLE confirm) id_prova aws-p NOPE)\n"))
+  (issue (string-append (uses "write" "read") "(secrets (GIT_EXAMPLE confirm) id_prova aws-p kube-k NOPE)\n"))
   (define asked-secrets #f)
   (parameterize ([current-secret-meaning (λ (gen attr names)
                                            (set! asked-secrets names)
-                                           (hash "GIT_EXAMPLE" '("git" . "git.example") "id_prova" '("ssh" . "id_prova") "aws-p" '("aws" . "p")))]
+                                           (hash "GIT_EXAMPLE" '("git" . "git.example") "id_prova" '("ssh" . "id_prova") "aws-p" '("aws" . "p") "kube-k" '("kube" . "k")))]
                  [current-error-port (open-output-nowhere)])
     (compose))
-  (check-equal? asked-secrets '("GIT_EXAMPLE" "id_prova" "aws-p" "NOPE"))
-  (check-equal? (file->string (in-issue ".ponteggio" "secrets")) "GIT_EXAMPLE git git.example confirm\nid_prova ssh id_prova\naws-p aws p\n")
-  (check-equal? (read-secrets (in-issue)) '(("GIT_EXAMPLE" "git" "git.example" "confirm") ("id_prova" "ssh" "id_prova") ("aws-p" "aws" "p")))
+  (check-equal? asked-secrets '("GIT_EXAMPLE" "id_prova" "aws-p" "kube-k" "NOPE"))
+  (check-equal? (file->string (in-issue ".ponteggio" "secrets")) "GIT_EXAMPLE git git.example confirm\nid_prova ssh id_prova\naws-p aws p\nkube-k kube k\n")
+  (check-equal? (read-secrets (in-issue)) '(("GIT_EXAMPLE" "git" "git.example" "confirm") ("id_prova" "ssh" "id_prova") ("aws-p" "aws" "p") ("kube-k" "kube" "k")))
   (let ([args (bwrap-args (in-issue))])
     (define (set? k v) (let loop ([l args]) (and (>= (length l) 3) (or (equal? (take l 3) (list "--setenv" k v)) (loop (cdr l))))))
     (define (in-ssh f) (string-append (getenv "HOME") "/.ssh/" f))
@@ -240,6 +240,7 @@
     (check-false (member (in-ssh "id_prova") args))
     (define (has? . triple) (let loop ([l args]) (and (>= (length l) 3) (or (equal? (take l 3) triple) (loop (cdr l))))))
     (check-true (has? "--ro-bind-try" (path->string (in-issue ".ponteggio" "ssh" "config")) (in-ssh "config")))
+    (check-true (has? "--bind-try" (path->string (in-issue ".ponteggio" "kube" "config")) (string-append (getenv "HOME") "/.kube/config")))
     ;; ~/.aws: solo la config della porta, coi profili dichiarati
     (check-true (has? "--ro-bind-try" (path->string (in-issue ".ponteggio" "aws" "config")) (string-append (getenv "HOME") "/.aws/config")))
     (check-false (has? "--ro-bind-try" (in-ssh "config") (in-ssh "config")))
@@ -299,7 +300,7 @@
 
 (let ([secrets '(("aws-p" "aws" "p") ("aws-prod" "aws" "prod" "confirm"))]
       [export (λ (p) (format "{\"Version\": 1, \"AccessKeyId\": \"~a\"}" p))])
-  (define (ask p [ok? (λ _ "")]) (call-with-values (λ () (answer-aws p secrets export #:confirm ok?)) list))
+  (define (ask p [ok? (λ _ "")]) (call-with-values (λ () (answer-named "aws" p secrets export #:confirm ok?)) list))
   (check-equal? (ask "p") '("{\"Version\": 1, \"AccessKeyId\": \"p\"}" "factotum: aws-p per aws p"))
   (check-equal? (ask "altro") '("" "factotum: aws altro non è dichiarato, niente"))
   (check-equal? (ask "prod" (λ _ #f)) '("" "factotum: aws-prod per aws prod non confermato, niente"))
@@ -314,6 +315,36 @@
                 (string-append "[profile p]\nregion = eu-west-1\ncredential_process = /bin/ponteggio aws p\n\n"
                                "[profile q]\ncredential_process = /bin/ponteggio aws q\n\n"
                                "[default]\nregion = eu-south-1\ncredential_process = /bin/ponteggio aws default\n\n")))
+
+;; --- kube ---
+
+;; le credenziali di fuori come ExecCredential: token e certificato impacchettati, un exec eseguito
+(let ([pem "-----BEGIN CERTIFICATE-----\nx\n"])
+  (define b64 (bytes->string/utf-8 (base64-encode (string->bytes/utf-8 pem) #"")))
+  (define cred (string->jsexpr (exec-credential (hasheq 'token "t" 'client-certificate-data b64 'client-key-data b64) void)))
+  (check-equal? (hash-ref cred 'kind) "ExecCredential")
+  (check-equal? (hash-ref cred 'status) (hasheq 'token "t" 'clientCertificateData pem 'clientKeyData pem))
+  (define ran #f)
+  (check-equal? (exec-credential (hasheq 'exec (hasheq 'command "aws" 'args '("eks" "get-token")
+                                                       'env (list (hasheq 'name "AWS_PROFILE" 'value "p"))))
+                                 (λ (c a e) (set! ran (list c a e)) "{}"))
+                "{}")
+  (check-equal? ran '("aws" ("eks" "get-token") (("AWS_PROFILE" . "p"))))
+  (check-equal? (exec-credential (hasheq 'auth-provider (hasheq)) void) ""))
+
+;; il kubeconfig del luogo: cluster e namespace di fuori, e per utente solo l'exec verso il factotum
+(let* ([view (hasheq 'clusters (list (hasheq 'name "c" 'cluster (hasheq 'server "https://k.example" 'certificate-authority-data "CA")))
+                     'contexts (list (hasheq 'name "c" 'context (hasheq 'cluster "c" 'user "u" 'namespace "ns")))
+                     'users (list (hasheq 'name "u" 'user (hasheq 'token "segreto" 'client-key-data "chiave"))))]
+       [kc (place-kubeconfig (list (cons "k" view)) "/bin/ponteggio")])
+  (check-equal? (hash-ref kc 'current-context) "k")
+  (check-equal? (hash-ref kc 'clusters) (list (hasheq 'name "k" 'cluster (hasheq 'server "https://k.example" 'certificate-authority-data "CA"))))
+  (check-equal? (hash-ref kc 'contexts) (list (hasheq 'name "k" 'context (hasheq 'cluster "k" 'user "k" 'namespace "ns"))))
+  (check-equal? (hash-ref kc 'users)
+                (list (hasheq 'name "k" 'user (hasheq 'exec (hasheq 'apiVersion "client.authentication.k8s.io/v1beta1"
+                                                                      'command "/bin/ponteggio" 'args '("kube" "k")
+                                                                      'interactiveMode "Never")))))
+  (check-false (regexp-match? #rx"segreto|chiave" (jsexpr->string kc))))   ; nessuna credenziale nel luogo
 
 ;; --- la chiusura ---
 ;; a in scrittura dichiara go 1.22, b in lettura 1.24: la issue non si chiude finché a non è a 1.24,
@@ -404,14 +435,14 @@
 (let ([dir (make-temporary-directory)]
       [run (make-temporary-directory "/tmp/pf~a")])          ; corto: un socket unix non passa ~108 byte
   (make-directory* (build-path dir ".ponteggio"))
-  (display-to-file "GIT_EXAMPLE git git.example\nid_a ssh id_a\naws-p aws p\n" (build-path dir ".ponteggio" "secrets"))
+  (display-to-file "GIT_EXAMPLE git git.example\nid_a ssh id_a\naws-p aws p\nkube-k kube k\n" (build-path dir ".ponteggio" "secrets"))
   (putenv "XDG_RUNTIME_DIR" (path->string run))
   (define keys (make-temporary-directory))
   (display-to-file (format "ssh-ed25519 ~a a@x\n" (base64-encode #"key-a" #"")) (build-path keys "id_a.pub"))
   (define server
     (parameterize ([current-key-dir keys])
       (thread (λ () (serve dir "i" #:fill (λ (req) (format "username=~a\npassword=p\n" (cdr (assoc "protocol" req))))
-                           #:upstream fake-agent #:export (λ (p) (format "{\"p\": \"~a\"}" p)))))))
+                           #:upstream fake-agent #:export (λ (p) (format "{\"p\": \"~a\"}" p)) #:kube (λ (k) (format "{\"k\": \"~a\"}" k)))))))
   (define sock (build-path (socket-dir "i") "sock"))
   (let wait ([n 100]) (unless (or (file-exists? sock) (zero? n)) (sleep 0.05) (wait (sub1 n))))
   (putenv "PONTEGGIO_FACTOTUM" (path->string sock))
@@ -430,13 +461,15 @@
   (putenv "PONTEGGIO_FACTOTUM" "/non/esiste")             ; senza factotum: nessuna risposta, nessun errore
   (check-equal? (helper "get" "protocol=https\nhost=git.example\n\n") "")
   ;; aws, dallo stesso socket: solo un profilo dichiarato
-  (define (aws-ask p)
+  (define (aws-ask p [kind "aws"])
     (let-values ([(in out) (unix-socket-connect sock)])
-      (write-string (format "aws\n~a\n" p) out)
+      (write-string (format "~a\n~a\n" kind p) out)
       (close-output-port out)
       (port->string in)))
   (check-equal? (aws-ask "p") "{\"p\": \"p\"}")
   (check-equal? (aws-ask "altro") "")
+  (check-equal? (aws-ask "k" "kube") "{\"k\": \"k\"}")
+  (check-equal? (aws-ask "p" "kube") "")                 ; p è un profilo aws, non un kubeconfig
   (check-regexp-match #rx"factotum: aws-p per aws p" (file->string (build-path dir "log")))
   ;; ssh, dal socket agent: si vede solo la chiave dichiarata
   (let-values ([(in out) (unix-socket-connect (build-path (socket-dir "i") "agent"))])

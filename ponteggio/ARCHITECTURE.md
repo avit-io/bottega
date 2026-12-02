@@ -491,7 +491,18 @@ dichiarati, la loro regione presa da fuori e, al posto delle chiavi, `credential
 ponteggio aws <profilo>`; `~/.aws/credentials` non c'è. Il factotum, sullo stesso socket di git,
 chiede all'AWS CLI di fuori (`aws configure export-credentials`, che sa le chiavi, l'SSO e i ruoli)
 e dà il JSON al solo processo che l'ha chiesto. Quali profili, e con che nomi, lo dice l'istanza:
-bottega non ne conosce nessuno. kubectl su EKS passa da `aws eks get-token`, quindi da qui.
+bottega non ne conosce nessuno.
+
+Il quarto è kube, e qui il factotum fa il lavoro intero. **Fatto**: `secret` dice anche `{ kube =
+"<nome>"; }`, e nel cantiere vuoto `(secrets kube-<nome>)` vuol dire `~/.kube/<nome>.config` (un
+file per cluster) o, se non c'è, il contesto `<nome>` di `~/.kube/config`. Dentro, `~/.kube/config`
+è un file della porta: per ogni kubeconfig dichiarato il cluster (server e CA, che non sono
+segreti) e, al posto dell'utente, solo un plugin `exec`, `ponteggio kube <nome>`. **Nel luogo non
+entra nessuna credenziale kube**: né token, né certificati client, né il comando di fuori. Il
+factotum legge il kubeconfig di fuori (`kubectl config view --raw --minify --flatten`) e dà un
+`ExecCredential`: se l'utente di fuori ha un `exec` (`aws eks get-token`, `kubelogin`) lo esegue
+fuori, con le credenziali di fuori, quindi dentro non serve nemmeno il profilo aws; se ha un token
+o un certificato, li impacchetta. Ogni richiesta di kubectl passa dal log, e `confirm` vale anche qui.
 
 ## 8. Legame con i flussi
 
