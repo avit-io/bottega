@@ -1,7 +1,7 @@
 #lang racket/base
 ;; banco: a line is checked before anything runs, a plan runs, and every failure is a value.
 
-(require rackunit racket/port racket/file racket/path racket/runtime-path banco/main)
+(require rackunit racket/port racket/file racket/path racket/runtime-path racket/system banco/main)
 
 ;; The output of a session made of these lines (colours are off: the output is not a terminal).
 (define (session . lines)
@@ -196,3 +196,14 @@
   (check-false (says? saved "bad")))
 (delete-file init)
 (delete-directory/files state)
+
+;; the cookbook: every recipe checks and runs, from its own directory (cookbook/banco). The one
+;; with disegno is only checked (requiring the module): the sandbox has no Dagger engine.
+(define-runtime-path recipes "../cookbook/banco")
+(for ([f (directory-list recipes)] #:when (regexp-match? #rx"^[0-9].*\\.rkt$" (path->string f)))
+  (parameterize ([current-directory recipes])
+    (if (regexp-match? #rx"disegno" (path->string f))
+        (check-not-exn (λ () (dynamic-require (build-path recipes f) #f)) (path->string f))
+        (check-true (parameterize ([current-output-port (open-output-nowhere)] [current-error-port (open-output-nowhere)])
+                      (system* (find-system-path 'exec-file) (path->string f)))
+                    (path->string f)))))

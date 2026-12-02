@@ -221,7 +221,7 @@
           file = ./ponteggio.rkt;
           tools = { inherit dagger; };
           shellHook = ''
-            export PLTCOLLECTS="$PWD:"
+            export PLTCOLLECTS="$(git rev-parse --show-toplevel 2>/dev/null || pwd):"   # from a subdirectory too
             export DAGGER_NO_NAG=1
             name=$(${engine})
             if [ -n "$name" ]; then export DAGGER_ENGINE=container://$name; fi
