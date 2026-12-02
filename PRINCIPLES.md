@@ -1,0 +1,174 @@
+# I principi di bottega
+
+*Bozza da rivedere. Sono i principi comuni a tutti i mondi di bottega: disegno, prospettiva,
+affresco, ponteggio, banco. Un mondo può aggiungere principi suoi, ma non contraddire questi. Dove
+oggi un mondo li tradisce, il punto è segnato in fondo come debito da pagare, con l'ordine in cui
+pagarlo.*
+
+Bottega dà un **substrato comune**. Ogni mondo porta soltanto ciò che è suo: le descrizioni del
+lavoro (un processo, un container, una pagina, un ambiente), le richieste che si possono fare al
+suo pezzo di mondo, e un esecutore che le soddisfa. Tutto il resto lo condividono: il linguaggio,
+il modo di comporre, gli esiti, la regola tra valori e dati.
+
+## Da Lisp
+
+**L1. Omoiconicità: tutto è un termine.** Sono termini dello stesso linguaggio:
+- un programma, il piano che calcola e il valore che stampa;
+- una sessione di banco, il luogo di una issue, una libreria generata da uno schema.
+
+Ciò che bottega stampa, bottega lo rilegge. Quindi ogni cosa si guarda, si trasforma e si
+dimostra con funzioni ordinarie, non con strumenti a parte. Due esempi:
+- `images` e `histories` di disegno sono funzioni su un piano;
+- la sessione di banco è un modulo che si ricontrolla.
+
+Un formato esterno (YAML, JSON, HTML, GraphQL, argv) è sempre una *proiezione* di un termine,
+fatta con la regola comune (B4). Non è mai il posto in cui una cosa vive.
+
+Anche lo zucchero di un mondo è una funzione da termine a termine, e si vede. In banco
+`(git "status")` diventa `(run (exec "git" (list "status")))`, e `,plan` lo mostra.
+
+**L2. Componibilità: ciò che ha un nome si compone con tutto ciò che ha un tipo compatibile,
+anche attraverso i mondi.** Non esiste una composizione propria di un mondo: la composizione è
+una sola (B2). Ne seguono alcuni requisiti, non opzioni:
+- una pipeline di disegno è un passo di una riga di banco;
+- un programma di affresco è un passo di una riga di banco: si apre come webapp, chi lo usa
+  risponde, e il passo restituisce un valore tipato (B2);
+- l'`update` di affresco può restituire un piano;
+- un valore di prospettiva entra in una pipeline di disegno come qualunque altro valore.
+
+Se due mondi non si compongono, a sbagliare è uno dei due mondi, non la richiesta di comporli.
+
+**L3. Un nucleo piccolo, il resto è libreria.** Un mondo aggiunge librerie e un esecutore, mai
+forme al nucleo:
+- `extern` e `builtin` stanno solo nelle librerie curate;
+- un mondo che ha bisogno del nucleo ne usa l'API (`check-forms`, `parse-expr`) e non lo
+  modifica.
+
+**L4. Eval e apply, in senso proprio.**
+- `eval` è il valutatore di bottega, uno solo, puro e totale: da un termine calcola un piano.
+- `apply` è uno solo anche lui: esegue un piano e, per ogni richiesta, chiama il mondo a cui
+  appartiene.
+
+I due si chiamano a vicenda. La risposta del mondo va alla continuazione di un `bind`, `eval`
+calcola il passo successivo, e `apply` lo esegue. Una richiesta può contenere un altro programma,
+come una pipeline o una pagina, e il suo mondo lo esegue con lo stesso ciclo.
+
+Quindi *essere incluso in un altro piano non cambia niente*. `racket app.rkt run` è `apply` del
+`main` di un programma, e una riga di banco che lo usa è `apply` dello stesso termine dentro un
+piano più grande. Non c'è un livello privilegiato, e nessun mondo ha un runner che sia un
+programma a parte.
+
+Il ciclo non toglie la totalità. Ogni giro di `eval` termina; ciò che può non finire è il
+dialogo con il mondo, e il tipo lo dice (B1, B3).
+
+## Il substrato
+
+**B1. Il piano è un dato. Calcolarlo è puro e totale; il mondo entra solo come risposta.**
+- Valutare una riga, una pipeline o un modello non tocca niente: il risultato è un albero di
+  costruttori.
+- La totalità vale per il calcolo (ricorsione, copertura dei casi, tipi che non mentono), non per
+  il mondo. Il mondo può non rispondere, e il tipo lo dice (B3).
+
+**B2. Un piano solo.** La composizione si scrive una volta, in bottega:
+- `ret` e `bind`;
+- `then`, che non legge la risposta del primo passo;
+- `branch`, che decide su un sì/no del mondo;
+- `attempt`, che porta un fallimento a dato.
+
+Ogni mondo contribuisce solo due cose:
+- **descrizioni**: dati puri del suo lavoro, come `Proc` o `Container`;
+- **richieste**: costruttori che consegnano una descrizione al mondo e dicono che cosa torna,
+  come `run : Proc → Plan Out`, l'export di una `Dir`, l'osservazione di un `Remote Bool`.
+
+Un piano può contenere richieste a mondi diversi, come in `(then (test (host ".")) (git "push"))`.
+
+Anche una persona è un mondo. `open : Program M Msg → Plan R` serve il programma su localhost, ne
+dà l'indirizzo e attende. Il programma dice da sé quando ha finito, e con quale valore: per
+esempio un campo `result : M → Maybe R`, che la prima volta che vale `just r` chiude il passo con
+`r`. Una scelta fatta in una pagina diventa così un dato, che il piano usa:
+`(bind (open pick-pods) (λ (ps) …))`. Chiudere la pagina senza finire è un `failed`, come un
+processo interrotto.
+
+Che tutte le esecuzioni possibili si possano elencare prima di partire è una **proprietà del
+termine**, non un linguaggio a parte. Un piano senza `bind` su dati (solo `then`, `branch`,
+`attempt`) ha un numero finito di storie. Su quel piano i teoremi d'ordine (`Before`,
+`Precedes`) si decidono calcolando, con `auto`. Su un piano con `bind` valgono ancora, ma si
+dimostrano per struttura, «per ogni risposta». Le storie e i teoremi d'ordine sono definiti una
+volta sola, sul piano comune.
+
+**B3. L'esito è un valore, mai un'eccezione.** Un piano eseguito dà un
+`Outcome A = done A | failed Failure`:
+- `bind` prosegue solo su `done`;
+- `attempt` rende il fallimento un dato;
+- chi sta in cima (il prompt, il runner di un programma) gestisce sempre tutti e due i casi.
+
+Un errore del mondo, sia l'exit code di un processo sia un errore del motore di Dagger, diventa
+un `failed` che dice cosa e dove. Un valore letto dal mondo passa dal kernel come ogni termine.
+
+**B4. Una regola sola tra valore e dato, nei due versi:**
+- un record è una mappa per nome di campo;
+- un'enumerazione è il nome del costruttore;
+- un `Maybe` è una chiave che può mancare;
+- una lista è una sequenza.
+
+La stessa regola scrive (prospettiva verso YAML, ponteggio verso Nix) e legge (banco dal JSON di
+uno strumento), guidata dal tipo. Non esistono parser per strumento: la forma di uno strumento
+(`Pod`) è una dichiarazione di chi la usa, mai di bottega.
+
+**B5. Un mondo è un gestore di richieste, non un esecutore.** L'`apply` comune (L4) percorre il
+piano. Ogni mondo fornisce solo il gestore delle sue richieste: lanciare un processo, mandare una
+query a Dagger, servire una pagina. Il gestore riceve una descrizione già controllata,
+restituisce la risposta del mondo e non prende decisioni: le decisioni stanno nel piano. Legge i
+valori con un'API sola del substrato: costruttore, argomenti espliciti, campi.
+
+**B6. Il tipo dice chi esegue.** Una richiesta appartiene a un mondo per il suo tipo, e
+`apply` la passa a quel mondo. Al prompt non si scrive `dagger` o `process`: si chiama la
+funzione, e `,plan` mostra a chi va ogni passo.
+
+Lo stesso mondo può avere più gestori per la stessa richiesta. Una pagina di affresco si può
+servire al browser o disegnare nel terminale. Quale gestore usare lo sceglie il contesto in cui
+`apply` gira (la porta di ponteggio, un terminale, la CI); il piano resta lo stesso termine.
+
+**B7. Tre momenti, con gli stessi nomi dappertutto.** Sono L4 visto da fuori:
+- `check`: tipi e teoremi;
+- `plan`: `eval`, cioè il piano mostrato nella proiezione del mondo (GraphQL, YAML, HTML, argv),
+  senza eseguirlo;
+- `run`: `apply`.
+
+Al prompt di banco sono la riga, `,plan` e invio.
+
+## Dove i mondi tradiscono i principi oggi
+
+| | che cosa | principio | lo spostamento |
+|---|---|---|---|
+| disegno | `then`/`branch`/`otherwise` esistono solo dentro la famiglia `Obj` (`disegno/lib/engine.rkt`), insieme alle storie (`dagger.rkt`) | L2, B2 | diventano quelli comuni; un'osservazione diventa una richiesta. *Fatto*: un export è già una richiesta (`disegno/run.rkt`). *Provato*: richiedere un programma di disegno al prompt rende ambiguo `then` (`engine.rkt`, `plan.rkt`); finché c'è, al prompt si compone con `bind` |
+| disegno | un errore del motore è un'eccezione (`exn:engine`), e il programma esce con 1 | B3 | `failed` |
+| banco | `Cmd` è un piano proprio, in `banco/lib/cmd.rkt` | B2 | *Fatto*: il piano è `bottega/lib/plan.rkt`, `apply` è `bottega/apply.rkt`; banco tiene `Proc`, `run` e `cd` |
+| banco | il lettore JSON ha la sua copia della regola | B4 | la regola comune, verso di lettura |
+| prospettiva | la regola sta in `render.rkt`, in un verso solo | B4 | la regola comune, verso di scrittura |
+| ponteggio | il JSON si legge a mano (`field h k` in `compose.rkt`) | B4 | la regola comune |
+| affresco | niente piano: «niente Cmd, aggiungerlo al primo effetto» (`affresco/run.rkt`) | L2, B2 | `update` può restituire un piano comune |
+| affresco | un programma si lancia solo da fuori (`racket app.rkt serve PORT`) e non restituisce niente | L2, B2 | `open` è una richiesta del piano comune; il programma dichiara il suo risultato |
+| tutti | ogni mondo ha un runner che è un programma a parte (`disegno/run.rkt`, `affresco/run.rkt`, `prospettiva/render.rkt`, l'esecutore di `banco/main.rkt`) | L4, B5 | un `apply` solo; i runner diventano i gestori delle richieste del loro mondo |
+| tutti | quattro copie di «leggi un valore» (`disegno/plan.rkt`, `prospettiva/render.rkt`, `affresco/run.rkt`, `banco/main.rkt`) | B5 | un'API sola nel substrato |
+| tutti | `check\|plan\|run`, `render\|show\|check`, `show\|serve\|check` | B7 | gli stessi tre nomi |
+
+Il nucleo (superficie, elaborazione, kernel, valutazione, stampa) non compare nella tabella: regge
+così com'è.
+
+## L'ordine
+
+Ogni passo lascia i test verdi e il cookbook invariato, oppure ne mostra la differenza.
+
+1. **L'API per leggere i valori (B5).** Uno spostamento meccanico: nessun comportamento cambia.
+2. **La regola valore ↔ dato (B4).** Prospettiva scrive con essa, banco e ponteggio leggono con
+   essa. I golden di prospettiva devono restare identici.
+3. **Il piano comune e l'esito (B2, B3).** Il `Cmd` di banco scende in `bottega/lib`, con
+   `branch`. `then`/`branch`/`otherwise` di disegno diventano quelli comuni, e le storie vengono
+   ridefinite sul piano comune. Un export e un'osservazione di Dagger diventano richieste, e
+   il gestore di disegno le soddisfa. Nasce l'`apply` comune (L4), e `disegno/run.rkt` diventa
+   `apply` del `main`. **Qui disegno si mette dentro banco**, ed è il punto di arrivo di L2.
+4. **Il tipo dice chi esegue (B6)** al prompt di banco.
+5. **I tre momenti (B7)** in ogni mondo.
+6. **Affresco nei due versi.** `open` porta un programma dentro un piano, cioè dentro banco, e
+   `update` può restituire un piano.

@@ -1,7 +1,7 @@
 #lang racket/base
 ;; banco: a line is checked before anything runs, a plan runs, and every failure is a value.
 
-(require rackunit racket/port banco/main)
+(require rackunit racket/port racket/runtime-path banco/main)
 
 ;; The output of a session made of these lines (colours are off: the output is not a terminal).
 (define (session . lines)
@@ -78,3 +78,13 @@
 ;; ask: the world is the description's type; no world is a failure, and a world cannot make a type lie
 (check-true (says? (session "(the (Cmd Nat) (ask 3))") "no world answers a Nat"))
 (check-true (says? (session "(the (Cmd Nat) (ask (exec \"true\" nil)))") "the world answered a Proc with something that is not a Nat"))
+
+;; disegno is a world: its pipelines are checked at the prompt, and the type says who runs them.
+;; Without a Dagger session the step is a failure, not an exception; a % name is the core's only.
+(define-runtime-path root "..")   ; raco test runs here, in tests/; a require at the prompt is from the current directory
+(define (with-01 . lines)
+  (parameterize ([current-directory root]) (apply session "(require \"cookbook/01-files.rkt\")" lines)))
+(check-true (says? (with-01 "(main 3)") "expected (Obj Kind.directory), found Nat"))
+(check-true (says? (with-01 "(main (host \"cookbook/hello\"))") "no Dagger session"))
+(check-true (says? (with-01 "(succeeds? (main (host \"cookbook/hello\")))") "false : Bool"))
+(check-true (says? (with-01 "(%host-dir \"/etc\")") "%host-dir is reserved to the core"))

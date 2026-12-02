@@ -5,8 +5,8 @@
 ;;   racket prog.rkt [check|plan|run]    default: run under a Dagger session, plan otherwise
 
 (require racket/match racket/list racket/path racket/port racket/string
-         bottega/check bottega/core/state "dialect.rkt" "plan.rkt" "graphql.rkt" "session.rkt")
-(provide main-program plan-text)
+         bottega/check bottega/core/state bottega/core/eval bottega/core/term bottega/apply "dialect.rkt" "plan.rkt" "graphql.rkt" "session.rkt")
+(provide main-program plan-text run-export export-type?)
 
 (define (main-program file)
   (define args (vector->list (current-command-line-arguments)))
@@ -51,16 +51,41 @@
 ;; The report: one line per output, with its time; a failing step shows the end of its stderr.
 ;; ponytail: lines say the command, not the definition's docstring; Chez tracked which definition
 ;; each step came from (and streamed the OTel logs). Add both when CI needs grouped output.
-(define (run-plan entry)
+(define (run-plan entry) (run-export (entry-value entry)))
+
+;; An Export, live: what `run` does for main, and what disegno answers when a plan asks it.
+(define (run-export v)
   (parameterize ([observe observe-live]
                  [realize-dry #f]
                  [read-secret (λ (ch) (timed "reading a secret" (λ () (query (format "{ ~a }" (chain->graphql ch))))))]
                  [run-id (number->string (current-milliseconds))])
-    (realize (entry-value entry) resolve-live
+    (realize v resolve-live
              (λ (ch)
                (define t (timed (outcome ch) (λ () (query (format "{ ~a }" (chain->graphql ch))))
                                 #:seconds #t))
                (printf "✓ ~a  ~as\n" (outcome ch) t)))))
+
+;; --- disegno as a world of the common plan (PRINCIPLES.md L4, B5) ---
+;; An (Export Dir) asked by a plan, at banco's prompt or in another plan, runs here, the same as
+;; `racket prog.rkt run` runs main. Its answer is ⊤; an engine error is a failure, not an exception.
+;; ponytail: the Dagger session is the caller's: `dagger api with-session banco`. banco opening it
+;; lazily comes when a first use asks for it.
+
+(define (export-type? D)
+  (and (eq? (head D) (builtin 'obj))
+       (let ([k (explicit D)]) (and (pair? k) (eq? (display-name (head (car k))) 'Kind.export)))))
+
+(register-world!
+ export-type?
+ (λ (d _A _tty?)
+   (cond
+     [(not (session?)) (cons 'failed (failure 'refused "no Dagger session: start banco with `dagger api with-session banco`"))]
+     [else
+      (with-handlers ([exn:engine? (λ (e) (define x (exn:engine-extensions e))
+                                     (cons 'failed (failure 'exited (hash-ref x 'exitCode 1) (exn-message e))))]
+                      [exn:fail:bottega? (λ (e) (cons 'failed (failure 'refused (exn-message e))))])
+        (parameterize ([program-dir (current-directory)]) (run-export d))   ; an Export path is from where the plan runs
+        (cons 'done (vglob (builtin 'tt) '())))])))
 
 ;; Runs thunk; on an engine error prints ✗ what, the exit code and the last lines of stderr.
 ;; → the result, or with #:seconds the time it took.
