@@ -13,12 +13,17 @@
 ;; Subscriptions are timers, one thread each, started when the page opens its stream and restarted
 ;; when subs gives another list. Every patch, a click's or a tick's, goes down that one stream, in
 ;; the order the server made it.
-;; ponytail: no Cmd: update stays pure, nothing runs because of a message. Add it with a first effect.
+;; update gives a plan of the common kind: it runs with the common apply, every world's handlers
+;; loaded, and its answer is the new model; a plan that fails leaves the model as it was, and the
+;; failure is printed. (open p), a line of the table (page), serves p on a free port and answers
+;; with its result the first time it is (just r).
+;; ponytail: a page closed before it finishes is not noticed: the step waits.
 
 (require racket/match racket/list racket/string racket/async-channel json xml net/url
-         web-server/servlet-env web-server/http
-         bottega/check bottega/runner bottega/core/state bottega/core/term bottega/core/eval
-         "ocra.rkt")
+         web-server/servlet-env web-server/http (prefix-in web: web-server/web-server)
+         (only-in web-server/servlet-dispatch dispatch/servlet)
+         bottega/check bottega/runner bottega/apply bottega/core/state bottega/core/term bottega/core/eval
+         banco/world disegno/run ponteggio/world "ocra.rkt")
 (provide main-program new-session step! fire! session-page session-every diff patch)
 
 (define (main-program file)
@@ -27,18 +32,32 @@
              ['() (let-values ([(xs _) (render (view (init)))]) (displayln (xexprs->string xs)))]
              [_ (usage!)])
     #:run (match-lambda
-            [(list (app string->number (? exact-nonnegative-integer? port))) (serve port)]
+            [(list (app string->number (? exact-nonnegative-integer? port)))
+             (parameterize ([current-program (main-value)]) (with-plan (λ () (serve port))))]
             [_ (usage!)])))
 
-;; --- the program: main's four fields, as values ---
+;; --- the program: its five fields, as values ---
+
+(define current-program (make-parameter #f))      ; the Program being served: main, or what open asked
+(define current-finish (make-parameter #f))       ; open's channel: the result, when the program has one
+
+(define (main-value)
+  (evaluate '() (tglob (or (resolve 'main) (oops "main is missing: (claim main (Program Model Msg Result))")))))
 
 (define (program-field i)
-  (match (force (evaluate '() (tglob (or (resolve 'main) (oops "main is missing: (claim main (Program Model Msg))")))))
+  (match (force (or (current-program) (main-value)))
     [(vglob k sp) #:when (builtin? k 'program) (car (list-ref (filter (λ (a) (eq? (cdr a) 'e)) sp) i))]
-    [_ (oops "main must be (program init update view)")]))
+    [_ (oops "main must be (program init update view subs result)")]))
 
 (define (init) (program-field 0))
-(define (update msg model) (apply-spine (program-field 1) (list (cons msg 'e) (cons model 'e))))
+(define (update msg model)                        ; the plan update gives, applied: → the new model
+  (match (with-plan (λ () (apply-plan (apply-spine (program-field 1) (list (cons msg 'e) (cons model 'e))) #f)))
+    [(cons 'done m) m]
+    [(cons 'failed f) (eprintf "✗ ~a\n" (show-term f)) model]))
+(define (result model)                            ; → the value, or #f while it has not finished
+  (match (force (apply-value (program-field 4) model 'e))
+    [(vglob k sp) #:when (builtin? k 'just) (car (last sp))]
+    [_ #f]))
 (define (view model) (reify 0 (apply-value (program-field 2) model 'e)))
 (define (subs model)                              ; → ((milliseconds . message) …)
   (for/list ([s (term->list (reify 0 (apply-value (program-field 3) model 'e)))])
@@ -135,6 +154,22 @@
 (define lock (make-semaphore 1))                  ; one model change at a time, whoever asks
 (define (locked f) (call-with-semaphore lock f))
 
+;; open: the program a page request carries, (page (page-of p)), served until it has a result.
+(register-request! 'page
+  (λ (r _tty?)
+    (define p (car (explicit (car (explicit r)))))
+    (define finish (make-async-channel))
+    (define confirmed (make-async-channel))       ; the port the system gave
+    (define stop
+      (parameterize ([current-program p] [current-finish finish])
+        (web:serve #:dispatch (dispatch/servlet respond) #:port 0 #:listen-ip "127.0.0.1"
+                   #:confirmation-channel confirmed)))
+    (printf "affresco: http://localhost:~a\n" (async-channel-get confirmed))
+    (flush-output)
+    (define v (async-channel-get finish))
+    (stop)
+    (cons 'done v)))
+
 (define (serve port)
   (printf "affresco: http://localhost:~a\n" port)
   (serve/servlet respond #:port port #:servlet-regexp #rx"" #:command-line? #t #:listen-ip #f))
@@ -190,6 +225,8 @@
   (set-session-model! s model) (set-session-page! s xs) (set-session-events! s events)
   (define new (subs model))
   (unless (equal? new (session-subs s)) (set-session-subs! s new) (restart-timers! s))
+  (define r (and (current-finish) (result model)))
+  (when r (async-channel-put (current-finish) r))
   (when (and (session-out s) (pair? ps)) (async-channel-put (session-out s) ps))
   ps)
 

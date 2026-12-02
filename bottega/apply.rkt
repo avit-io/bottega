@@ -70,12 +70,14 @@
 (define current-plan (make-parameter #f))
 (define (P x) (hash-ref (current-plan) x))
 
-;; bottega/lib/plan must be in scope (required by the session).
+;; The plan's names, by the builtin keys bottega/lib/plan binds (plan-ret, plan-done, …): whatever
+;; the module that runs the plan calls its own names, a done of its own does not hide the plan's.
+(define plan-names '(Cmd Req ret bind then branch otherwise fail attempt ask read-as
+                     done failed exited missing unreadable refused
+                     process chdir environment variable matches effect observation place page))
 (define (with-plan thunk)
-  (parameterize ([current-plan (for/hasheq ([n '(Cmd Req ret bind then branch otherwise fail attempt ask read-as
-                                                   done failed exited missing unreadable refused
-                                                   process chdir environment variable matches effect observation place)])
-                                 (values n (resolve n)))])
+  (parameterize ([current-plan (for/hasheq ([n plan-names])
+                                 (values n (builtin (string->symbol (format "plan-~a" n)))))])
     (thunk)))
 
 (define (failure kind . args)                   ; (failure 'exited 2 "ls x") → a Failure value

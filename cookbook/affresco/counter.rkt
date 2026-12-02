@@ -45,8 +45,8 @@
                         (span (list (class "digits")) (list (text (show (Model.count m)))))
                         (button (list (class "btn") (on-click inc)) (list (text "+"))))))))
 
-(claim main (Program Model Msg))
-(define main (program init update view silent))
+(claim main (Program Model Msg ⊤))
+(define main (program init (pure update) view silent never))
 
 ; --- le prove: che cosa il programma deve fare ---
 

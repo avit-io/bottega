@@ -9,7 +9,7 @@
 ; (ask (effect e))): a hidden type, ∀ D. D → Cmd A, cannot be split.
 ; ponytail: a new world adds its lines here; open data when bottega has them.
 
-(require bottega/lib/text banco/lib/proc disegno/lib/engine)
+(require bottega/lib/text banco/lib/proc disegno/lib/engine affresco/lib/page)
 
 ; --- what the world can answer ---
 
@@ -25,7 +25,7 @@
 
 ; --- the primitives: a request, and the type of its answer ---
 
-(data Req : (→ Type Type)
+(data Req : (→ Type (Type 1))                         ; one universe up: page holds the type of its answer
   (process     : (→ Proc (Req Out)))                 ; banco: a pipe of programs
   (chdir       : (→ String (Req ⊤)))                 ; banco: the directory of the steps that follow
   (environment : (→ String String (Req ⊤)))          ; banco: a variable for the processes that follow
@@ -33,7 +33,8 @@
   (matches     : (→ String (Req (List String))))     ; banco: the paths a glob pattern matches, from here
   (effect      : (→ (Obj Kind.export) (Req ⊤)))      ; disegno: an export, a publish, a command on the world
   (observation : (→ (Obj Kind.bool) (Req Bool)))     ; disegno: a yes or no of the world, when it is reached
-  (place       : (→ String (Req ⊤))))                ; ponteggio: enter the place of an issue's directory
+  (place       : (→ String (Req ⊤)))                 ; ponteggio: enter the place of an issue's directory
+  (page        : (→ (Page A) (Req A))))              ; affresco: serve a program, answer with its result
 
 ; --- the plan ---
 ; Cmd lives one universe up: bind and then hide a type.
@@ -61,3 +62,31 @@
         (λ (r) (ret (match r
                       ((done _) true)
                       ((failed _) false))))))
+
+; The handlers (bottega/apply.rkt) read a plan by these keys, whatever the names are where it runs.
+(builtin plan-Cmd Cmd)
+(builtin plan-Req Req)
+(builtin plan-ret ret)
+(builtin plan-bind bind)
+(builtin plan-then then)
+(builtin plan-branch branch)
+(builtin plan-otherwise otherwise)
+(builtin plan-fail fail)
+(builtin plan-attempt attempt)
+(builtin plan-ask ask)
+(builtin plan-read-as read-as)
+(builtin plan-done done)
+(builtin plan-failed failed)
+(builtin plan-exited exited)
+(builtin plan-missing missing)
+(builtin plan-unreadable unreadable)
+(builtin plan-refused refused)
+(builtin plan-process process)
+(builtin plan-chdir chdir)
+(builtin plan-environment environment)
+(builtin plan-variable variable)
+(builtin plan-matches matches)
+(builtin plan-effect effect)
+(builtin plan-observation observation)
+(builtin plan-place place)
+(builtin plan-page page)

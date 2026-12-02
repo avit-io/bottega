@@ -16,3 +16,12 @@
   (write-to  String Proc)
   (append-to String Proc)
   (read-from String Proc))
+
+; The handlers of banco's world (banco/world.rkt) read a Proc by these keys, whatever the names
+; are in the module that runs the plan.
+(builtin proc-exec exec)
+(builtin proc-into into)
+(builtin proc-write-to write-to)
+(builtin proc-append-to append-to)
+(builtin proc-read-from read-from)
+(builtin proc-out out)

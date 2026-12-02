@@ -42,8 +42,8 @@
 (claim subs (→ Model (List (Sub Msg))))
 (define (subs m) (if (Model.running m) (list (every 1000 tick)) (list)))
 
-(claim main (Program Model Msg))
-(define main (program init update view subs))
+(claim main (Program Model Msg ⊤))
+(define main (program init (pure update) view subs never))
 
 ; --- le prove ---
 

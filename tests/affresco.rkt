@@ -121,3 +121,22 @@
 ;; tmux: six user options per theme; osc: sixteen palette entries, then text, ground and cursor
 (check-equal? (length (regexp-match* #px"set -g @ocra-" (ocra-tmux caddr))) 6)
 (check-equal? (length (regexp-match* #px"\e\\][0-9;]+#[0-9a-f]{6}\a" (ocra-osc cadr))) 19)
+
+;; open: a program is a step of a plan. Served on a free port, a click chooses, and the plan gets
+;; the choice as its answer (cookbook/affresco/pick.rkt).
+(require racket/port racket/match net/url json bottega/apply bottega/core/state bottega/core/eval bottega/core/term)
+(define pick (example "pick.rkt"))
+(call-with-checked-file pick
+  (λ ()
+    (define-values (in out) (make-pipe))
+    (define got (box #f))
+    (define answer
+      (parameterize ([current-output-port out])
+        (thread (λ () (with-plan (λ () (let-values ([(v _) (compute (datum->syntax #f '(open pick)))]) (set-box! got (apply-plan v #f)))))))))
+    (define port (cadr (regexp-match #rx"localhost:([0-9]+)" (sync/timeout 10 (read-line-evt in)))))
+    (define base (string-append "http://localhost:" port))
+    (define id (cadr (regexp-match #rx"data-session=\"([0-9]+)\"" (port->string (get-pure-port (string->url (string-append base "/")))))))
+    (close-input-port (post-pure-port (string->url (string-append base "/event"))
+                                      (jsexpr->bytes (hasheq 'session id 'path '(0 2) 'event "click" 'value ""))))
+    (check-true (and (sync/timeout 10 (thread-dead-evt answer)) #t) "open answered")
+    (check-equal? (match (unbox got) [(cons 'done v) (vstr-s (force v))] [x x]) "prod")))
