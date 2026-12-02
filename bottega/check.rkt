@@ -7,7 +7,7 @@
 
 (require racket/runtime-path racket/path racket/string racket/list racket/match syntax/modresolve
          "core/state.rkt" "core/surface.rkt" "core/define.rkt" "core/ast.rkt" "core/eval.rkt" "core/print.rkt")
-(provide check-module check-file check-string call-with-checked-file call-with-prelude
+(provide check-module check-file check-string call-with-checked-file call-with-prelude check-forms
          split-requires prelude? register-library! current-languages current-implicit current-surfaces)
 
 (define-runtime-path lib-dir "lib")
@@ -74,10 +74,11 @@
 (define (check-module* path forms)
   (filter values (check-forms path forms (make-hash))))
 
-;; Every module sees the prelude, and what it requires.
-(define (check-forms path forms loaded)
+;; Every module sees the prelude, and what it requires. A session (banco) checks line after line
+;; in one scope: it imports the prelude once, then passes #:prelude #f.
+(define (check-forms path forms loaded #:prelude [with-prelude? (not (prelude? path))])
   (define-values (specs declarations) (split-requires forms))
-  (unless (prelude? path) (import-scope! (load-dependency! prelude-path loaded)))
+  (when with-prelude? (import-scope! (load-dependency! prelude-path loaded)))
   (unless (in-library? path)
     (for ([m (current-implicit)]) (import-scope! (load-dependency! (resolve-module-path m #f) loaded))))
   (for ([s specs])

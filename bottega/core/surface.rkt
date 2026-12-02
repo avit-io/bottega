@@ -8,7 +8,7 @@
 ;; Syntax objects come in, ast.rkt nodes go out; positions are kept on every node.
 
 (require racket/list racket/string syntax/parse "ast.rkt" "state.rkt")
-(provide parse-program syntax-loc register-sugar!)
+(provide parse-program parse-expr syntax-loc register-sugar!)
 
 (define (syntax-loc s)
   (srcloc (syntax-source s) (syntax-line s) (syntax-column s) (syntax-position s) (syntax-span s)))
