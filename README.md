@@ -96,8 +96,8 @@ Una riga è un termine di bottega, letto così com'è scritto: il prompt non lo 
 prima di partire e si calcola in un piano; `,plan` lo mostra senza eseguirlo, `,type` ne dà il
 tipo, e invio lo esegue. Un programma è una descrizione, `(exec "git" (list "status"))`, e un
 passo lo esegue: `(run (exec "git" (list "status")))`. Un programma si dichiara una volta, nell'init,
-come funzione di quanti argomenti gli si danno: `(claim git Program)` e `(define git (program
-"git"))`; al volo, `(program "git" "status")`. L'arità la calcola un tipo della prelude, `(Fn n
+come funzione di quanti argomenti gli si danno: `(claim git Command)` e `(define git (command
+"git"))`; al volo, `(command "git" "status")`. L'arità la calcola un tipo della prelude, `(Fn n
 String R)`, e gli argomenti scelgono `n`. `(git "status")` è una descrizione, quindi si compone:
 `(into (git "log") (grep "fix"))` è una pipe, `(write-to "f" (ls))` un file. `run` è una coercione
 dichiarata: dove si aspetta un passo e c'è una descrizione, l'elaboratore lo inserisce, e una riga
@@ -184,8 +184,12 @@ Un programma dice anche a che cosa è iscritto, in ogni stato: `subs`, che oggi 
 tempo (`every`). Il cronometro (`cookbook/affresco/timer.rkt`) è iscritto a un tick al secondo solo
 mentre corre, e lo prova: «fermo, il tempo non lo raggiunge». Il runtime accende e spegne i timer
 quando le iscrizioni cambiano; clic e tick arrivano al browser su un solo stream, nell'ordine del
-server. `update` resta puro: che possa restituire un piano comune, e che un programma si apra da
-banco come passo di un piano (`open`), è il passo che manca (`PRINCIPLES.md`, «L'ordine»).
+server. `update` restituisce un piano comune: il runtime lo esegue con lo stesso `apply` di banco
+e disegno, e la sua risposta è il nuovo stato; un `update` puro si scrive come sempre e si porta
+nel piano con `pure`. Un programma dice anche quando ha finito, con `result`, e allora si apre
+come passo di un piano: `(bind (open pick) (λ (s) (command "echo" "scelto:" s)))` serve la
+pagina su una porta libera, e la scelta fatta lì arriva al piano come dato
+(`cookbook/affresco/pick.rkt`).
 
 La pagina è in Ocra, il sistema visivo di affresco: ocra e nero di vite, in due temi. I token
 stanno in `affresco/ocra.rkt`, che genera anche il tema Tailwind (`racket affresco/ocra.rkt

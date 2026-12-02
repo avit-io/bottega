@@ -10,12 +10,12 @@ Le cose che mancano per usarlo ogni giorno, nell'ordine in cui le farei. Il perc
       fuori `into`, `glob` steso tra gli argomenti, il programma nudo, `(cd)` come casa, `host`
       reso assoluto alla scrittura, il `Proc` che parte da solo, `exit`. Erano impalcatura: il
       significato della riga dipendeva dal mondo, e la sessione salvata non era lo stesso programma.
-- [x] **Un programma come funzione dei suoi argomenti.** `(define git (program "git"))`, poi
+- [x] **Un comando come funzione dei suoi argomenti.** `(define git (command "git"))`, poi
       `(git "status")`: l'arità la calcola il tipo `Fn` della prelude, gli argomenti scelgono `n`.
 - [x] **Un programma è una descrizione.** Si compone in pipe e file, `(into (git "log") (grep
       "fix"))`; `run` è una coercione dichiarata, e una riga di banco è un passo.
 - [ ] **Gli strumenti del luogo come nomi (P5).** Il design li vuole nomi in scope, «argomenti →
-      `Cmd`»: ora si scrivono (`program`), ma il luogo non è un termine della sessione e non li
+      `Cmd`»: ora si scrivono (`command`), ma il luogo non è un termine della sessione e non li
       dichiara. Da progettare, non da riempire.
 - [ ] **`require` relativo.** Al prompt si risolve dalla directory corrente, nella sessione salvata
       da un'altra. Da progettare.

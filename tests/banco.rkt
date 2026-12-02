@@ -29,13 +29,13 @@
 (check-true (says? (session "(exec \"echo\" (list \"x\"))") "x\n"))       ; a line is a step: run, the coercion
 
 ;; a program as a function of as many arguments as it is given (Fn): declared, never guessed
-(define echo "(claim echo Program)\n(define echo (program \"echo\"))")
+(define echo "(claim echo Command)\n(define echo (command \"echo\"))")
 (check-true (says? (session echo "(echo \"uno\" \"due\" \"tre\")") "uno due tre"))
 (check-true (says? (session echo "(begin (echo \"a\") (echo))") "a\n"))
 (check-true (says? (session echo "(echo 3)") "expected String"))
-(check-true (says? (session "((program \"echo\") \"subito\")") "subito"))
+(check-true (says? (session "((command \"echo\") \"subito\")") "subito"))
 ;; a program is a description: it composes into pipes and files, and is a step where one is expected
-(define grep "(claim grep Program)\n(define grep (program \"grep\"))")
+(define grep "(claim grep Command)\n(define grep (command \"grep\"))")
 (check-true (says? (session echo grep "(into (echo \"uno\") (grep \"u\"))") "uno"))
 (check-false (says? (session echo grep "(into (echo \"uno\") (grep \"z\"))") "uno\n"))
 (check-true (says? (session echo grep "(when (succeeds? (into (echo \"si\") (grep \"-q\" \"s\"))) (echo \"trovato\"))") "trovato"))
@@ -113,7 +113,7 @@
 (check-true (says? plan-out "(ask (process (exec \"cat\" (list \"out/x\"))))"))
 (check-true (says? (shown 'type "(passes? (pipe container (from \"alpine\")))") "(Cmd Bool)"))
 (check-true (says? (shown 'type "(exec \"echo\" (list \"x\"))") "Proc"))      ; ,type: the term as written
-(check-true (says? (shown 'plan "((program \"echo\") \"-n\" \"x\")") "(exec \"echo\" (list \"-n\" \"x\"))"))   ; the arity, seen
+(check-true (says? (shown 'plan "((command \"echo\") \"-n\" \"x\")") "(exec \"echo\" (list \"-n\" \"x\"))"))   ; the arity, seen
 (check-true (says? (session "(enter \"/\")") "enter /: not an issue"))
 
 ;; disegno is a world: its pipelines are checked at the prompt, and the type says who runs them.

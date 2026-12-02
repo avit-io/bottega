@@ -11,14 +11,14 @@
 (define (run p) (ask (process p)))
 (coercion run)
 
-; A program as a function of its arguments, as many as it is given (Fn, in the prelude), that
-; makes a description: (define git (program "git")), then (git "status") is (exec "git"
+; A command as a function of its arguments, as many as it is given (Fn, in the prelude), that
+; makes a description: (define git (command "git")), then (git "status") is (exec "git"
 ; (list "status")), and it composes: (into (git "log") (grep "fix")), (write-to "f" (ls)).
-(claim Program (Type 1))
-(define Program (∀ ((n Nat)) (Fn n String Proc)))
+(claim Command (Type 1))
+(define Command (∀ ((n Nat)) (Fn n String Proc)))
 
-(claim program (∀ ((n Nat)) (→ String (Fn n String Proc))))
-(define (program name) (collect n (λ (args) (exec name args))))
+(claim command (∀ ((n Nat)) (→ String (Fn n String Proc))))
+(define (command name) (collect n (λ (args) (exec name args))))
 
 (claim cd (→ String (Cmd ⊤)))              ; the directory of the steps that follow
 (define (cd d) (ask (chdir d)))

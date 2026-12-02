@@ -5,7 +5,7 @@
 ; suoi fratelli. Così ogni funzione sulla vista è ricorsiva in modo strutturale, senza passare
 ; per una lista di alberi. Si scrive con le funzioni dei tag: (div attributi (list figlio …)).
 
-(require bottega/lib/text)
+(require bottega/lib/text bottega/lib/plan affresco/lib/page)
 
 ; Un attributo: un valore, o un evento che diventa un messaggio. Il messaggio di un input si
 ; calcola dal testo del campo.
@@ -24,13 +24,29 @@
 (data Sub : (→ Type Type)
   (every : (→ Nat M (Sub M))))                    ; ogni tanti millisecondi, il messaggio
 
-; Il programma: lo stato iniziale, come un messaggio lo cambia, come si vede, e a che cosa è
-; iscritto in ogni stato.
-(record (Program Model Msg)
+; Il programma: lo stato iniziale, come un messaggio lo cambia, come si vede, a che cosa è
+; iscritto in ogni stato, e quando ha finito. update restituisce un piano (bottega/lib/plan):
+; il runtime lo esegue con l'apply comune, e la risposta è il nuovo stato. Un update puro si
+; scrive come sempre e si porta nel piano con pure. result dice, in ogni stato, se il programma
+; ha finito e con quale valore: chi l'ha aperto con open riceve quel valore.
+(record (Program Model Msg Result) : (Type 1)
   (init Model)
-  (update (→ Msg Model Model))
+  (update (→ Msg Model (Cmd Model)))
   (view (→ Model (Html Msg)))
-  (subs (→ Model (List (Sub Msg)))))
+  (subs (→ Model (List (Sub Msg))))
+  (result (→ Model (Maybe Result))))
+
+(claim pure (→ (→ A S S) (→ A S (Cmd S))))   ; un update che non chiede niente al mondo
+(define (pure f) (λ (msg m) (ret (f msg m))))
+
+(claim never (→ S (Maybe R)))              ; un programma che non finisce: si serve e basta
+(define (never _) nothing)
+
+; Aprire un programma è un passo del piano: lo serve su localhost, e risponde con il suo result.
+; Una scelta fatta in una pagina diventa un dato: (bind (open pick) (λ (x) …)).
+(extern page-of : (→ (Program S A R) (Page R)) page-of)
+(claim open (→ (Program S A R) (Cmd R)))
+(define (open p) (ask (page (page-of p))))
 
 (builtin html-end end)
 (builtin html-text text-then)
@@ -43,18 +59,18 @@
 
 ; --- scrivere una vista ---
 
-(claim then (→ (Html M) (Html M) (Html M)))      ; una sequenza, poi un'altra
-(define (then h rest)
+(claim html++ (→ (Html M) (Html M) (Html M)))      ; una sequenza, poi un'altra
+(define (html++ h rest)
   (match h
     (end rest)
-    ((text-then s next) (text-then s (then next rest)))
-    ((node t as cs next) (node t as cs (then next rest)))))
+    ((text-then s next) (text-then s (html++ next rest)))
+    ((node t as cs next) (node t as cs (html++ next rest)))))
 
 (claim all-of (→ (List (Html M)) (Html M)))
 (define (all-of hs)
   (match hs
     (nil end)
-    ((:: h more) (then h (all-of more)))))
+    ((:: h more) (html++ h (all-of more)))))
 
 (claim text (→ String (Html M)))
 (define (text s) (text-then s end))
