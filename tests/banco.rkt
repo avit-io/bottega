@@ -54,3 +54,18 @@
 ;; a key in camelCase is a field in kebab-case
 (check-true (says? (session "(record Meta (last-modified Nat))" "(read-as Meta (echo \"{\\\"lastModified\\\": 7}\"))")
                    "(meta 7) : Meta"))
+
+;; a session as a module: a line that does not check stops everything before anything runs;
+;; replay runs every line and says whether the world made one fail
+(define (forms . lines)
+  (define in (open-input-string (apply string-append (map (λ (l) (string-append l "\n")) lines))))
+  (let loop () (define s (read-syntax 'test in)) (if (eof-object? s) '() (cons s (loop)))))
+
+(define rejected-out
+  (with-output-to-string
+    (λ () (check-exn #rx"expected Nat, found String"
+                     (λ () (replay (forms "(echo \"non devo partire\")" "(+ 1 \"x\")")))))))
+(check-false (says? rejected-out "non devo partire"))
+(check-true (parameterize ([current-output-port (open-output-nowhere)]) (replay (forms "(echo \"uno\")" "(+ 1 1)"))))
+(check-false (parameterize ([current-output-port (open-output-nowhere)] [current-error-port (open-output-nowhere)])
+               (replay (forms "(ls \"/non/esiste\")" "(echo \"due\")"))))

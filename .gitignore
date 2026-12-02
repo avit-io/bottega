@@ -5,3 +5,4 @@ dagger.lock
 cookbook/bin/
 cookbook/out/
 cookbook/reports/
+.banco/

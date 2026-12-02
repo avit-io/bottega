@@ -61,24 +61,29 @@ il mondo:
 issue. Al posto della riga con `grep` e `awk`:
 
 ```racket
-[pagamenti] banco> (pods prod)
-(list (pod "api-7f9" running 0) (pod "worker-2c1" crash-loop 14))
+[pagamenti] banco> (bind (pods "prod") (λ (ps) (ret (map name (filter (λ (p) (not (ready? p))) ps)))))
+(list "worker-2c1" "job-1") : (List String)
 ```
 
-`pods` restituisce una lista di `Pod`, e su quella si lavora con le funzioni del linguaggio, non
-con `awk`:
-
-```racket
-[pagamenti] banco> (filter crashing? (pods prod))
-```
+`pods` restituisce una lista di `Pod`, e su quella si lavora con le funzioni del linguaggio
+(`filter`, `map`, `ready?`), non con `awk`.
 
 Da dove viene `pods`? Nessuno ha scritto un parser per `kubectl`. Qualcuno ha scritto **la
 forma** che gli interessa, cioè i campi che vuole e non tutti quelli che `kubectl` stampa, e
-la riga di comando che produce il JSON:
+la riga di comando che produce il JSON. La forma segue l'annidamento del JSON (`items`,
+`metadata.name`, `status`), e prende solo i campi che servono:
 
 ```racket
-(record Pod (name String) (phase Phase) (restarts Nat))
-(define (pods ns) (read-as (List Pod) (kubectl "get" "pods" "-n" ns "-o" "json")))
+(record Meta (name String))
+(record Container (ready Bool) (restart-count Nat))
+(record Status (phase String) (container-statuses (Maybe (List Container))))
+(record Pod (metadata Meta) (status Status))
+(record PodList (items (List Pod)))
+
+(claim pods (→ String (Cmd (List Pod))))
+(define (pods ns)
+  (bind (read-as PodList (kubectl "get" "pods" "-n" ns "-o" "json"))
+        (λ (l) (ret (PodList.items l)))))
 ```
 
 Il resto lo fa una regola sola, la stessa per ogni strumento: un oggetto JSON diventa un record
@@ -149,16 +154,16 @@ Quello che resta per strumento è una forma (`Pod`) e una riga di comando, ed è
 codice che legge testo. Sta dove serve: in un modulo di chi la usa, o nel luogo della issue.
 Uno strumento che non dà JSON resta testo, come oggi, e nessuno gli scrive un parser apposta.
 
-**Che cosa succede quando premi invio**, per `(pods prod)`:
+**Che cosa succede quando premi invio**, per `(pods "prod")`:
 
-1. il checker controlla che `pods` esista e che `prod` sia un namespace. Se no, si ferma qui;
-2. calcola il piano: «lancia `kubectl get pods -n prod -o json`, poi leggi l'uscita come lista
-   di `Pod`»;
+1. il checker controlla che `pods` esista e che `"prod"` sia del tipo giusto. Se no, si ferma qui;
+2. calcola il piano: «lancia `kubectl get pods -n prod -o json`, poi leggi l'uscita
+   come `PodList`, e prendine `items`»;
 3. l'esecutore lancia `kubectl` e restituisce i byte del JSON;
-4. il lettore legge il JSON come `List Pod`: prende i campi `name`, `phase` e `restarts`, e
+4. il lettore legge il JSON come `PodList`: prende `items`, e di ogni pod `metadata.name` e `status`, e
    ignora gli altri. Il valore che costruisce passa dal kernel, come ogni termine. Se un campo
    manca o ha il tipo sbagliato, il lettore non forza niente: l'esito è un fallimento con il nome
-   del campo («`phase`: atteso uno fra Running, Pending, …, trovato "Unknown"»);
+   del campo («`items[0].status: the field phase is missing`»);
 5. il prompt guarda l'esito: se è riuscito stampa la lista, se è fallito stampa perché. In tutti
    e due i casi aggiunge la riga alla sessione.
 
@@ -166,7 +171,7 @@ Il passo 4 è il punto in cui la struttura torna. Il mondo dà solo byte; la for
 non un parser scritto a mano.
 
 **Che cosa vuol dire il tipo di `pods`.** `pods` non legge il mondo. Il suo tipo è
-`Namespace → Cmd (List Pod)`: restituisce un piano, e calcolarlo è una funzione qualunque, che
+`String → Cmd (List Pod)`: restituisce un piano, e calcolarlo è una funzione qualunque, che
 termina sempre. Il piano, eseguito, non promette dei pod: promette un **esito**, o i pod o un
 fallimento con le sue ragioni. Il fallimento non è un'eccezione nascosta: è un valore,
 `failed`, che si può prendere e guardare con `attempt`. Se nessuno lo fa, lo prende il prompt.

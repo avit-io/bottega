@@ -108,9 +108,12 @@ di `flussi/ARCHITECTURE.md`) percorso all'indietro. Un comando ha quindi tre par
   che servono, e il resto si ignora.
 
 ```racket
-(record Pod (name String) (phase Phase) (restarts Nat))
-(claim pods (→ Namespace (Cmd (List Pod))))
-(define (pods ns) (read-as (List Pod) (kubectl "get" "pods" "-n" (Namespace.name ns) "-o" "json")))
+(record Meta (name String))
+(record Status (phase String))
+(record Pod (metadata Meta) (status Status))
+(record PodList (items (List Pod)))          ; la forma segue l'annidamento del JSON di kubectl
+(claim pods (→ String (Cmd (List Pod))))
+(define (pods ns) (bind (read-as PodList (kubectl "get" "pods" "-n" ns "-o" "json")) (λ (l) (ret (PodList.items l)))))
 ```
 
 Revisione 3: prima qui c'era un decodificatore scritto a mano per ogni strumento. È stato tolto
@@ -125,7 +128,7 @@ in bottega.
 - **un comando tipato non è un concetto nuovo: è una `define`.** Per chi usa banco succede così.
   Lancia `(kubectl "get" "pods" "-o" "json")` e riceve byte. Quando vuole dei `Pod` invece dei
   byte, scrive al prompt `pods` come sopra: la forma `Pod` e una `define` con `read-as`. Da
-  quel momento `(pods prod)` dà una `List Pod`. La `define` entra nella sessione
+  quel momento `(pods "prod")` dà una `List Pod`. La `define` entra nella sessione
   (P4), quindi non si perde. Se serve anche domani o a un altro, la si sposta in un modulo e la
   si richiede con `require`, come ogni funzione bottega. Non c'è un registro dei comandi né un
   formato di plugin: un comando tipato vive dove vivono le funzioni, cioè nei moduli di chi lo
@@ -134,7 +137,7 @@ in bottega.
   come Unix: `Cmd Out → Cmd Out`. `bind` aspetta il valore e lo passa: `Cmd A → (A → Cmd B) →
   Cmd B`. Non è un'aggiunta: è la monade che un comando con un risultato è già;
 - **in mezzo si calcola puro.** Fra due comandi, filtrare, contare e confrontare sono funzioni
-  bottega sul valore, dalla parte di eval: `(bind (pods prod) (λ (ps) (show (filter crashing? ps))))`;
+  bottega sul valore, dalla parte di eval: `(bind (pods "prod") (λ (ps) (ret (filter (λ (p) (not (ready? p))) ps))))`;
 - **`branch` guarda il valore, non solo l'exit code**: `(branch (all ready? ps) deploy wait)`;
 - **anche l'uscita è un termine.** Il risultato di una riga tipata si stampa come termine
   bottega in forma normale: si legge, si copia di nuovo nel prompt come argomento, si salva.
@@ -142,7 +145,7 @@ in bottega.
   completa. Una tabella si mostra quando il valore è una lista di record (P10), ma è solo una
   vista sul termine.
 
-**`Cmd A` non promette un `A`: promette un esito.** `pods : Namespace → Cmd (List Pod)` non
+**`Cmd A` non promette un `A`: promette un esito.** `pods : String → Cmd (List Pod)` non
 legge il mondo e non dice «ecco dei pod». Restituisce un piano, e il piano, eseguito, dà sempre
 un `Outcome`, mai un'eccezione:
 
@@ -260,7 +263,7 @@ dicono perché rimandare non ci incastra.
 
 ```racket
 banco> (into (git "log" "--oneline") (grep "fix"))       ; byte → byte, in streaming
-banco> (pipe ps (filter crashing?) length)               ; il threading di bottega, puro
+banco> (pipe ps (filter ready?) length)                   ; il threading di bottega, puro
 ```
 
 Motivo: in bottega `pipe` è puro, e chi lo legge sa che non succede niente nel mondo. Se la
@@ -272,7 +275,7 @@ P2 (e i due colori di P10) non si vedrebbe più nella riga. Due cose diverse, du
 Motivo: è l'unica forma in cui un argomento è sempre un termine bottega normale. I simboli
 (`(git log --oneline)`) confondono un nome in scope con un'opzione: `log` è una variabile o una
 parola? Le keyword servono a un comando di cui si conoscono le opzioni, e quello è già un comando
-tipato (P8), con argomenti tipati: `(pods prod)`, non `(kubectl "get" "pods" "-n" "prod")`. Le
+tipato (P8), con argomenti tipati: `(pods "prod")`, non `(kubectl "get" "pods" "-n" "prod")`. Le
 stringhe restano dove si parla con uno strumento che banco non conosce, ed è giusto che lì si veda.
 
 **S3. Un programma interattivo eredita il terminale quando nessuno legge la sua uscita.**
