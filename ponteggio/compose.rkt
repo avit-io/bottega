@@ -31,7 +31,7 @@
                     `(input ,(field i 'name) ,(field i 'path) ,(field i 'ref) ,(string->symbol (field i 'access)))))
           (list ,@(for/list ([t (field p 'tools '())]) `(tool ,(field t 'name) ,(field t 'version))))
           (list ,@(for/list ([s (field p 'services '())]) `(service ,(field s 'name) ,(port (field s 'port)))))
-          (list ,@(for/list ([s (field p 'secrets '())]) `(secret ,(field s 'name))))
+          (list ,@(for/list ([s (field p 'secrets '())]) `(secret ,(field s 'name) ,(if (field s 'confirm) 'true 'false))))
           ,(let ([j (field p 'projection)]) (if j `(just (projection ,(field j 'flake) ,(field j 'function))) 'nothing))
           auto))
 
@@ -276,12 +276,15 @@
   (when (and (file-exists? link) (not (link-exists? link))) (delete-file link))   ; una issue di prima
   (unless (link-exists? link) (make-file-or-directory-link ".ponteggio/landing" link))
   ;; secrets: che cosa vuol dire ogni segreto dichiarato, per l'istanza; il factotum legge questo
-  (define secret-names (for/list ([s (field landed 'secrets '())]) (field s 'name)))
+  ;; lo stesso segreto dichiarato da più luoghi: uno solo, e chiede conferma se uno la chiede
+  (define declared (field landed 'secrets '()))
+  (define secret-names (remove-duplicates (for/list ([s declared]) (field s 'name))))
+  (define (confirm? n) (for/or ([s declared]) (and (equal? (field s 'name) n) (field s 'confirm))))
   (define meaning (if (null? secret-names) (hash) ((current-secret-meaning) gen attr secret-names)))
   (for ([n secret-names] #:unless (hash-ref meaning n #f))
     (eprintf "~a: l'istanza non gli dà un significato, nel luogo non esiste\n" n))
   (put (build-path gen "secrets")
-       (string-append* (for/list ([n secret-names] #:when (hash-ref meaning n #f)) (format "~a ~a ~a\n" n (car (hash-ref meaning n)) (cdr (hash-ref meaning n))))))
+       (string-append* (for/list ([n secret-names] #:when (hash-ref meaning n #f)) (format "~a ~a ~a~a\n" n (car (hash-ref meaning n)) (cdr (hash-ref meaning n)) (if (confirm? n) " confirm" "")))))
   (put (build-path dir "status") "composed\n")
   (values (field landed 'tools) converged?))
 

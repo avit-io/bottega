@@ -62,6 +62,9 @@
   (check-equal? (hash-ref (read-place (place-file dir "x" "(tools (agda) (go \"1.24\"))\n(secrets DB_PASSWORD)\n")) 'tools)
                 (list (hasheq 'name "agda" 'version "") (hasheq 'name "go" 'version "1.24")))
   (says "(tools (go \"1.x\"))" "«1.x» is not a valid Version")
+  (check-equal? (hash-ref (read-place (place-file dir "x" "(secrets A (B confirm))\n")) 'secrets)
+                (list (hasheq 'name "A" 'confirm #f) (hasheq 'name "B" 'confirm #t)))
+  (says "(secrets (B sempre))" "a secret is NAME, or (NAME confirm)")
   (says "(tools (go 1.24))" "the version of go is a string")
   (says "(services (postgres 5432) (admin 5432))" "postgres and admin are both on port 5432")
   (says "(tool (go \"1.24\"))" "is not one of them")
@@ -210,7 +213,7 @@
   ;; i segreti: l'istanza dà un senso a GIT_EXAMPLE (git su git.example) e a id_prova (una chiave
   ;; ssh), non a NOPE; il factotum legge .ponteggio/secrets, e la porta monta i suoi socket, dà a git
   ;; il suo helper per quell'host solo, e a ssh il suo agent; di ~/.ssh nessuna chiave privata
-  (issue (string-append (uses "write" "read") "(secrets GIT_EXAMPLE id_prova NOPE)\n"))
+  (issue (string-append (uses "write" "read") "(secrets (GIT_EXAMPLE confirm) id_prova NOPE)\n"))
   (define asked-secrets #f)
   (parameterize ([current-secret-meaning (λ (gen attr names)
                                            (set! asked-secrets names)
@@ -218,8 +221,8 @@
                  [current-error-port (open-output-nowhere)])
     (compose))
   (check-equal? asked-secrets '("GIT_EXAMPLE" "id_prova" "NOPE"))
-  (check-equal? (file->string (in-issue ".ponteggio" "secrets")) "GIT_EXAMPLE git git.example\nid_prova ssh id_prova\n")
-  (check-equal? (read-secrets (in-issue)) '(("GIT_EXAMPLE" "git" "git.example") ("id_prova" "ssh" "id_prova")))
+  (check-equal? (file->string (in-issue ".ponteggio" "secrets")) "GIT_EXAMPLE git git.example confirm\nid_prova ssh id_prova\n")
+  (check-equal? (read-secrets (in-issue)) '(("GIT_EXAMPLE" "git" "git.example" "confirm") ("id_prova" "ssh" "id_prova")))
   (let ([args (bwrap-args (in-issue))])
     (define (set? k v) (let loop ([l args]) (and (>= (length l) 3) (or (equal? (take l 3) (list "--setenv" k v)) (loop (cdr l))))))
     (define (in-ssh f) (string-append (getenv "HOME") "/.ssh/" f))
@@ -290,6 +293,45 @@
                 (format "Host *\n# Include ~a/*.conf\nHost *.vsock\n  ProxyCommand x\nInclude relativo.conf\n\n" (path->string d)))
   (delete-directory/files d))
 
+;; --- la conferma ---
+
+(let ()
+  (define answers '(no once session no))
+  (define asked '())
+  (define ok? (make-confirm (λ (name what) (set! asked (cons name asked)) (begin0 (car answers) (set! answers (cdr answers))))))
+  (check-false (ok? "P" "git p"))                         ; no
+  (check-equal? (ok? "P" "git p") "confermato")          ; sì, questa volta
+  (check-equal? (ok? "P" "git p") "confermato per la sessione")
+  (check-equal? (ok? "P" "git p") "già confermato per la sessione")   ; non si chiede più
+  (check-false (ok? "Q" "firma ssh"))                     ; un altro segreto si chiede da sé
+  (check-equal? (reverse asked) '("P" "P" "P" "Q")))
+
+;; git: un segreto con conferma, detto no e poi sì
+(let ([secrets '(("PROD" "git" "prod.example" "confirm"))]
+      [fill (λ (req) "username=u\npassword=p\n")])
+  (define (ask yes?) (call-with-values (λ () (answer "get" '(("host" . "prod.example")) secrets fill
+                                                     #:confirm (λ _ (and yes? "confermato"))))
+                                       list))
+  (check-equal? (ask #f) '("" "factotum: PROD per git prod.example non confermato, niente"))
+  (check-equal? (ask #t) '("username=u\npassword=p\n" "factotum: PROD per git prod.example, confermato")))
+
+;; ssh: una chiave con conferma
+(let ()
+  (define logged '())
+  (define-values (from-place to-factotum) (make-pipe))
+  (define-values (from-factotum to-place) (make-pipe))
+  (define yes? #f)
+  (thread (λ () (agent-session from-place to-place '(("id_prod" #"key-a" #t)) fake-agent
+                               (λ (l) (set! logged (cons l logged)))
+                               #:confirm (λ _ (and yes? "confermato")))))
+  (define (sign) (write-msg to-factotum (bytes-append (bytes 13) (str #"key-a") (str #"dati") (u32 0))) (read-msg from-factotum))
+  (check-equal? (sign) (bytes 5))
+  (set! yes? #t)
+  (check-equal? (sign) (bytes-append (bytes 14) (str #"firma")))
+  (check-equal? (reverse logged) '("factotum: id_prod firma per ssh non confermata, niente"
+                                   "factotum: id_prod firma per ssh, confermato"))
+  (close-output-port to-factotum))
+
 ;; --- il factotum ---
 
 ;; la regola: solo get, solo per un host dichiarato, e ogni richiesta si dice
@@ -347,7 +389,7 @@
   (define declared
     (parameterize ([current-key-dir keys])
       (declared-keys '(("id_a" "ssh" "id_a") ("id_manca" "ssh" "id_manca") ("G" "git" "git.example")))))
-  (check-equal? declared '(("id_a" . #"key-a")))        ; una chiave senza .pub non esiste
+  (check-equal? declared '(("id_a" #"key-a" #f)))       ; una chiave senza .pub non esiste
   (define logged '())
   (define-values (from-place to-factotum) (make-pipe))
   (define-values (from-factotum to-place) (make-pipe))

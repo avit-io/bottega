@@ -29,9 +29,11 @@
   (port Port))
 
 ; Un segreto è solo un nome: il tipo non ha un posto per il valore. Per questo «i segreti
-; compaiono solo come nomi» non è un teorema da provare, è la forma del dato.
+; compaiono solo come nomi» non è un teorema da provare, è la forma del dato. confirm: il factotum
+; non lo usa finché qualcuno, fuori dal luogo, non dice sì (ARCHITECTURE.md §7).
 (record Secret
-  (name String))
+  (name String)
+  (confirm Bool))
 
 ; Due servizi dello stesso luogo non stanno sulla stessa porta. È un controllo alla dichiarazione
 ; (auto), così vale anche per un repo da solo; fra luoghi diversi lo dice Distinct-ports.

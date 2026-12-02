@@ -9,13 +9,15 @@
 ;;                               togliere, bloccare); la chiave privata non entra mai nel luogo
 ;;   ponteggio credential AZIONE dentro: il credential.helper di git, che gira la richiesta al socket
 ;; Ogni uso, dato o rifiutato, va in DIR/log; il valore mai. Quali segreti: .ponteggio/secrets, righe
-;; «NOME git HOST» o «NOME ssh CHIAVE» (~/.ssh/CHIAVE.pub), scritte da compose con l'istanza.
+;; «NOME git HOST» o «NOME ssh CHIAVE» (~/.ssh/CHIAVE.pub), scritte da compose con l'istanza; con
+;; «confirm» in fondo, il factotum chiede un sì nella sua finestra, fuori dal luogo, prima di ogni uso
+;; (o una volta per la sessione). Dal luogo non si può rispondere: il terminale è fuori.
 ;; ponytail: git solo `get`; `store` ed `erase` non si girano fuori (gli helper di fuori, come gh, non
 ;; ne hanno bisogno). Un token scaduto si rinnova fuori.
 
 (require racket/unix-socket racket/string racket/port racket/system racket/file racket/date net/base64)
 (provide socket-dir read-secrets read-request answer serve credential
-         current-key-dir declared-keys agent-session)
+         current-key-dir declared-keys agent-session make-confirm)
 
 ;; Il socket sta fuori, con un percorso corto (un socket unix non passa i ~108 byte), uno per issue.
 ;; Nel luogo si monta la directory, non i socket: un factotum riavviato si ritrova.
@@ -23,13 +25,44 @@
   (build-path (or (getenv "XDG_RUNTIME_DIR") (format "/tmp/ponteggio-~a" (or (getenv "USER") "")))
               "ponteggio" name))
 
-;; .ponteggio/secrets → ((nome tipo valore) …), tipo "git" o "ssh"
+;; .ponteggio/secrets → ((nome tipo valore ["confirm"]) …), tipo "git" o "ssh"
 (define (read-secrets dir)
   (define f (build-path dir ".ponteggio" "secrets"))
   (if (file-exists? f)
-      (for/list ([l (file->lines f)] #:when (= (length (string-split l)) 3))
+      (for/list ([l (file->lines f)] #:when (memv (length (string-split l)) '(3 4)))
         (string-split l))
       '()))
+
+(define (confirm? s) (and (= (length s) 4) (equal? (list-ref s 3) "confirm")))
+
+;; --- la conferma ---
+;; ask: (nome che-cosa) → 'once | 'session | 'no. make-confirm ne fa (nome che-cosa) → #f, o come
+;; è stato detto sì: ricorda i sì per la sessione (la vita del factotum), e fa una domanda alla volta.
+(define (make-confirm ask)
+  (define session (make-hash))
+  (define one-at-a-time (make-semaphore 1))
+  (λ (name what)
+    (call-with-semaphore
+     one-at-a-time
+     (λ ()
+       (cond [(hash-ref session name #f) "già confermato per la sessione"]
+             [else (case (ask name what)
+                     [(session) (hash-set! session name #t) "confermato per la sessione"]
+                     [(once) "confermato"]
+                     [else #f])])))))
+
+;; Nella finestra del factotum: avvisa la sessione tmux, chiede, aspetta un minuto; il silenzio è no.
+(define (terminal-ask issue)
+  (λ (name what)
+    (define tmux (and (getenv "TMUX") (find-executable-path "tmux")))
+    (when tmux
+      (system* tmux "display-message" "-t" (string-append "=" issue)
+               (format "factotum: ~a (~a) chiede conferma, nella finestra factotum" name what)))
+    (printf "\a~a (~a): s = sì, questa volta · t = sì, per la sessione · altro = no › " name what)
+    (flush-output)
+    (define l (sync/timeout 60 (read-line-evt (current-input-port) 'any)))
+    (newline)
+    (cond [(equal? l "s") 'once] [(equal? l "t") 'session] [else 'no])))
 
 (define (of-kind kind secrets) (filter (λ (s) (equal? (cadr s) kind)) secrets))
 
@@ -46,12 +79,15 @@
 
 ;; La regola, pura: → (values risposta riga-di-log). fill chiede fuori, ed è un argomento così i test
 ;; non chiamano git.
-(define (answer action req secrets fill)
+(define (answer action req secrets fill #:confirm [ok? (λ _ "")])
   (define host (cond [(assoc "host" req) => cdr] [else ""]))
-  (define declared (for/first ([s (of-kind "git" secrets)] #:when (equal? (caddr s) host)) (car s)))
+  (define s (for/first ([s (of-kind "git" secrets)] #:when (equal? (caddr s) host)) s))
+  (define how (and s (if (confirm? s) (ok? (car s) (format "git ~a" host)) "")))
   (cond [(not (equal? action "get")) (values "" #f)]
-        [(not declared) (values "" (format "factotum: git ~a non è dichiarato, niente" host))]
-        [else (values (fill req) (format "factotum: ~a per git ~a" declared host))]))
+        [(not s) (values "" (format "factotum: git ~a non è dichiarato, niente" host))]
+        [(not how) (values "" (format "factotum: ~a per git ~a non confermato, niente" (car s) host))]
+        [else (values (fill req) (format "factotum: ~a per git ~a~a" (car s) host
+                                         (if (equal? how "") "" (string-append ", " how))))]))
 
 ;; Le credenziali di fuori, dagli helper di sempre; senza prompt: se nessuno le ha, niente.
 (define (outside-fill req)
@@ -85,15 +121,15 @@
 
 (define current-key-dir (make-parameter (build-path (find-system-path 'home-dir) ".ssh")))
 
-;; Le chiavi dichiarate, ((nome . blob) …): il blob è la seconda parola del .pub, in base64. Una
-;; chiave senza .pub non si può riconoscere, quindi non esiste.
+;; Le chiavi dichiarate, ((nome blob confirm?) …): il blob è la seconda parola del .pub, in base64.
+;; Una chiave senza .pub non si può riconoscere, quindi non esiste.
 (define (declared-keys secrets)
   (for*/list ([s (of-kind "ssh" secrets)]
               [f (in-value (build-path (current-key-dir) (string-append (caddr s) ".pub")))]
               #:when (file-exists? f)
               [ws (in-value (string-split (file->string f)))]
               #:when (>= (length ws) 2))
-    (cons (car s) (base64-decode (string->bytes/utf-8 (cadr ws))))))
+    (list (car s) (base64-decode (string->bytes/utf-8 (cadr ws))) (confirm? s))))
 
 (define (identities body)                             ; 12 → ((blob . commento) …)
   (define in (open-input-bytes (subbytes body 1)))
@@ -105,10 +141,10 @@
          (for/list ([i ids]) (bytes-append (ssh-string (car i)) (ssh-string (cdr i))))))
 
 ;; Una connessione dal luogo. upstream: → (values in out) verso l'agent di fuori, o (values #f #f).
-(define (agent-session in out keys upstream log!)
+(define (agent-session in out keys upstream log! #:confirm [ok? (λ _ "")])
   (define-values (ain aout) (upstream))
   (define (ask msg) (if aout (begin (write-framed aout msg) (or (read-framed ain) failure)) failure))
-  (define (key-of blob) (for/first ([k keys] #:when (equal? (cdr k) blob)) (car k)))
+  (define (key-of blob) (for/first ([k keys] #:when (equal? (cadr k) blob)) k))
   (let loop ()
     (define msg (read-framed in))
     (when (and msg (positive? (bytes-length msg)))
@@ -120,8 +156,12 @@
                    (identities-answer (filter (λ (i) (key-of (car i))) (identities r)))
                    r)]
          [(13) (define k (key-of (read-framed (open-input-bytes (subbytes msg 1)))))
-               (cond [k (log! (format "factotum: ~a firma per ssh" k)) (ask msg)]
-                     [else (log! "factotum: ssh, una chiave non dichiarata, niente") failure])]
+               (define how (and k (if (caddr k) (ok? (car k) "firma ssh") "")))
+               (cond [(not k) (log! "factotum: ssh, una chiave non dichiarata, niente") failure]
+                     [(not how) (log! (format "factotum: ~a firma per ssh non confermata, niente" (car k))) failure]
+                     [else (log! (format "factotum: ~a firma per ssh~a" (car k)
+                                         (if (equal? how "") "" (string-append ", " how))))
+                           (ask msg)])]
          ;; session-bind lega la firma all'host: lo si lascia passare, all'agent di fuori serve
          [(27) (if (equal? (read-framed (open-input-bytes (subbytes msg 1))) #"session-bind@openssh.com")
                    (ask msg)
@@ -150,7 +190,9 @@
     (loop)))
 
 ;; Fuori dal luogo: git (una richiesta per connessione, la prima riga è l'azione) e ssh.
-(define (serve dir name #:fill [fill outside-fill] #:upstream [upstream outside-agent])
+(define (serve dir name #:fill [fill outside-fill] #:upstream [upstream outside-agent]
+               #:ask [ask (terminal-ask name)])
+  (define ok? (make-confirm ask))
   (define sd (socket-dir name))
   (make-directory* sd)
   (define (log! line)
@@ -160,13 +202,13 @@
   (define git-listener (listen sd "sock"))
   (define agent-listener (listen sd "agent"))
   (printf "factotum di ~a: ~a\n" name
-          (string-join (for/list ([s (read-secrets dir)]) (format "~a (~a ~a)" (car s) (cadr s) (caddr s))) ", "))
+          (string-join (for/list ([s (read-secrets dir)]) (format "~a (~a ~a~a)" (car s) (cadr s) (caddr s) (if (confirm? s) ", con conferma" ""))) ", "))
   (thread (λ () (accept-loop agent-listener
-                             (λ (in out) (agent-session in out (declared-keys (read-secrets dir)) upstream log!)))))
+                             (λ (in out) (agent-session in out (declared-keys (read-secrets dir)) upstream log! #:confirm ok?)))))
   (accept-loop git-listener
                (λ (in out)
                  (define action (string-trim (or (read-line in) "")))
-                 (define-values (resp log-line) (answer action (read-request in) (read-secrets dir) fill))
+                 (define-values (resp log-line) (answer action (read-request in) (read-secrets dir) fill #:confirm ok?))
                  (write-string resp out)
                  (when log-line (log! log-line)))))
 

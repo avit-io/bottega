@@ -434,7 +434,12 @@ Le regole:
 - **un segreto può chiedere conferma.** Dichiarato `(secrets (CLOUD_PROD confirm))`, il factotum
   non risponde finché qualcuno fuori dal luogo non dice sì: una volta, o per la sessione. Dentro
   non c'è modo di dirlo. Così un agente può lavorare in un luogo che conosce la produzione senza
-  poterla usare in silenzio: l'isolamento vero non è il bind, è chi decide;
+  poterla usare in silenzio: l'isolamento vero non è il bind, è chi decide. **Fatto**: `confirm`
+  è un campo di `Secret` nel termine (se due luoghi dichiarano lo stesso segreto, basta che uno la
+  chieda); il factotum avvisa la sessione tmux e chiede nella sua finestra, fuori dal luogo
+  (`s` questa volta, `t` per la sessione, altro o un minuto di silenzio: no), una domanda alla
+  volta. Dal luogo il server tmux non si raggiunge, quindi chi è dentro non può rispondersi da
+  solo. Senza tmux nessuno può confermare, e il segreto resta chiuso;
 - **i segreti a scadenza restano a scadenza.** Il factotum chiede alla fonte un token breve
   quando la fonte lo sa fare (un login SSO, un ruolo assunto), e non lo rinnova oltre la sessione
   del luogo. Chiudere la issue revoca tutto ciò che si può revocare.
@@ -443,8 +448,8 @@ Che cosa resta fuori, per ora:
 
 - gli strumenti che leggono solo un file o una variabile, senza helper: si danno al lancio, come
   variabile del solo processo che li chiede (`factotum run NOME -- comando`), mai alla shell;
-- la conferma fuori dal luogo: all'inizio una notifica nel terminale da cui si è entrati, poi
-  qualcosa di meglio;
+- la conferma lontano dal terminale (una notifica sul telefono, un'altra persona che approva):
+  oggi è la finestra del factotum;
 - in un luogo dentro un altro luogo (un flusso nella issue), un factotum che chiede al factotum
   di fuori: la forma è la stessa, il socket si monta di nuovo.
 

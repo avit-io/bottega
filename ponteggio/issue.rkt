@@ -20,7 +20,7 @@
   (place (list)
          (list (tool "go" "1.22") (tool "golangci-lint" "1.61"))
          (list (service "postgres" 5432))
-         (list (secret "DB_PASSWORD"))
+         (list (secret "DB_PASSWORD" false))
          nothing
          auto))
 
@@ -29,7 +29,7 @@
   (place (list)
          (list (tool "go" "1.24") (tool "golangci-lint" "1.61"))
          (list (service "postgres" 5432))
-         (list (secret "DB_PASSWORD"))
+         (list (secret "DB_PASSWORD" false))
          nothing
          auto))
 

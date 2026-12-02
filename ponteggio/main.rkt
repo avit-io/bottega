@@ -226,7 +226,8 @@
   (define tmux (find-executable-path "tmux"))
   (cond
     [(not tmux)
-     (unless (null? (read-secrets dir)) (thread (λ () (serve dir name))))
+     ;; senza tmux la shell ha il terminale: nessuno può confermare, e un segreto con conferma resta chiuso
+     (unless (null? (read-secrets dir)) (thread (λ () (serve dir name #:ask (λ _ 'no)))))
      (exit (if (system* shell) 0 1))]
     [else
      ;; rientrare riattacca la stessa sessione; ogni finestra nuova apre la stessa porta. Una finestra

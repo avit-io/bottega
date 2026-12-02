@@ -4,7 +4,7 @@
 ;;   (uses (bottega "~/personal/bottega" main write) (sito "~/src/sito" main read))
 ;;   (tools (racket "9.1") (dagger "1.0.0") (agda))        ; no version: any
 ;;   (services (postgres 5432))
-;;   (secrets DB_PASSWORD)
+;;   (secrets DB_PASSWORD (CLOUD_PROD confirm))            ; confirm: a yes from outside, each use
 ;;   (projection "github:avit-io/bottega" "lib.ponteggio") ; only for a place with inputs
 ;;
 ;; becomes
@@ -60,6 +60,12 @@
      `(service ,(name-of name "services") ,(syntax-e port))]
     [_ (fail e "services: a service is (name port), like (postgres 5432)")]))
 
+(define (secret-form e)                          ; NAME, or (NAME confirm)
+  (match (syntax->list e)
+    [#f `(secret ,(name-of e "secrets") false)]
+    [(list name flag) #:when (eq? (syntax-e flag) 'confirm) `(secret ,(name-of name "secrets") true)]
+    [_ (fail e "secrets: a secret is NAME, or (NAME confirm), like (CLOUD_PROD confirm)")]))
+
 (define (projection-form stx)
   (match (entries stx)
     [(list flake function) #:when (and (string? (syntax-e flake)) (string? (syntax-e function)))
@@ -94,7 +100,7 @@
     `(place (list ,@(map input-form (section 'uses)))
             (list ,@(map tool-form (section 'tools)))
             (list ,@(map service-form (section 'services)))
-            (list ,@(for/list ([s (section 'secrets)]) `(secret ,(name-of s "secrets"))))
+            (list ,@(map secret-form (section 'secrets)))
             ,(let ([p (hash-ref found 'projection #f)]) (if p (projection-form p) 'nothing))
             auto))
   (define (stx d) (datum->syntax #f d (and here (vector (syntax-source here) (syntax-line here) (syntax-column here)
