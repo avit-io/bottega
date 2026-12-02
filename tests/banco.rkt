@@ -24,8 +24,8 @@
 ;; program's name is not a name of the language, wherever it is written.
 (check-true (says? (session "(run (exec \"echo\" (list \"ciao\")))") "ciao"))
 (check-true (says? (session "(run (into (exec \"echo\" (list \"uno\")) (exec \"grep\" (list \"uno\"))))") "uno"))
-(check-true (says? (session "(echo \"ciao\")") "echo"))
-(check-false (says? (session "(echo \"ciao\")") "ciao\n"))
+(check-true (says? (session "(kubectl \"get\")") "unknown name: kubectl"))   ; not declared: not a name
+(check-true (says? (session "(echo \"ciao\")") "ciao\n"))                      ; banco/lib/posix declares it
 (check-true (says? (session "(exec \"echo\" (list \"x\"))") "x\n"))       ; a line is a step: run, the coercion
 
 ;; a program as a function of as many arguments as it is given (Fn): declared, never guessed
@@ -113,6 +113,7 @@
 (check-true (says? plan-out "(ask (process (exec \"cat\" (list \"out/x\"))))"))
 (check-true (says? (shown 'type "(passes? (pipe container (from \"alpine\")))") "(Cmd Bool)"))
 (check-true (says? (shown 'type "(exec \"echo\" (list \"x\"))") "Proc"))      ; ,type: the term as written
+(check-true (says? (shown 'type "(git \"status\")") "Proc"))   ; posix's git hides the short name Query.git (Dagger)
 (check-true (says? (shown 'plan "((command \"echo\") \"-n\" \"x\")") "(exec \"echo\" (list \"-n\" \"x\"))"))   ; the arity, seen
 (check-true (says? (session "(enter \"/\")") "enter /: not an issue"))
 
