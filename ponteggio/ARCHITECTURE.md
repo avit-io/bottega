@@ -350,7 +350,8 @@ dell'ambiente: non si costruisce un filesystem sopra tutto.
   git/<repo>/     dentro: il .git comune del repo, a cui porta il .git del worktree
   landing         le versioni d'atterraggio, una per strumento: ciò che l'istanza legge (§4)
   svc/<name>/     status, port, log, ctl (start | stop), come /proc/n/ctl
-  secret/<name>   alla factotum: dice solo se il segreto c'è, il valore non si legge mai
+  secret/<name>   alla factotum: se il segreto c'è e ogni suo uso, il valore non si legge mai
+  factotum        dentro: il socket a cui gli strumenti chiedono le credenziali (sotto)
   sessions/<n>/   chi è attaccato (shell, claude): who, ctl (kill)
   log             in coda: le azioni sull'ambiente
 ```
@@ -371,7 +372,8 @@ Le altre regole:
 - **`ctl`/`status` come `/proc`:** si legge per osservare, si agisce solo scrivendo su un `ctl`;
 - **`check/`:** ogni teorema un file; perché un ambiente non è composto lo dice `grep fail check/*`;
 - **segreti alla factotum:** in Plan 9 factotum tiene le chiavi e i processi non le vedono mai.
-  Qui il valore arriva al processo come variabile d'ambiente al lancio, nessun file lo contiene;
+  Qui il valore arriva solo al processo che lo chiede, per il protocollo che lo strumento ha già,
+  e nessun file del luogo lo contiene (sotto, «Segreti alla factotum»);
 - **`svc/` e `sessions/`** seguono lo stesso modello, ciascuno con il suo `ctl`;
 - più avanti, `net/` per dichiarare le aperture di rete.
 
@@ -381,6 +383,73 @@ Si realizza per gradi:
    `check/` e `status`;
 2. **un server** quando servono file vivi (`svc/*/status`, `sessions/`): Linux monta 9P
    (`mount -t 9p`), quindi un piccolo server 9P in Racket, senza FUSE. Non ancora provato.
+
+### Segreti alla factotum
+
+Oggi la porta monta `~/.ssh` e la configurazione di git nella `HOME` del luogo: chi è dentro,
+persona o agente, può leggere le chiavi, copiarle, usarle per qualunque cosa. È l'opposto di
+quello che il luogo promette per gli strumenti: lì ciò che non è dichiarato non esiste, qui
+esiste tutto ciò che sta in `~/.ssh`.
+
+In Plan 9 il problema non c'è: le chiavi le tiene factotum, un processo a parte, e chi deve
+autenticarsi non le chiede, gli chiede di **fare** l'autenticazione. Il valore non attraversa
+mai il programma che lo usa.
+
+**Gli strumenti hanno già il protocollo.** Quasi nessuno legge davvero una chiave da un file:
+chiede a qualcuno.
+
+| strumento | come chiede |
+|---|---|
+| git | `credential.helper`: host e protocollo in, utente e password fuori |
+| ssh | `SSH_AUTH_SOCK`: firma per conto di chi chiede, la chiave non esce |
+| AWS | `credential_process`: un comando che stampa credenziali a scadenza |
+| kubectl | plugin `exec` nel kubeconfig: un comando che stampa un token |
+| docker | `credsStore`: lo stesso, per i registry |
+
+Quindi il factotum di ponteggio non chiede di cambiare gli strumenti: è **un processo fuori dal
+luogo, e dentro un socket solo**, con accanto gli helper che quei protocolli già cercano. Nella
+`HOME` del luogo non c'è più `~/.ssh`: c'è un `.gitconfig` col suo `credential.helper`, un
+`SSH_AUTH_SOCK`, un `~/.aws/config` col suo `credential_process`, e tutti parlano allo stesso
+socket.
+
+Le regole:
+
+- **risponde solo ai segreti dichiarati.** `(secrets GIT_EXAMPLE CLOUD_STAGING)` nel termine è la
+  lista che il factotum riceve all'ingresso. Una richiesta per un segreto che il luogo non
+  dichiara non riceve un rifiuto ragionato: per il luogo quel segreto non esiste, come uno
+  strumento fuori dall'atterraggio. La regola di Plan 9 che ponteggio già segue per i file e gli
+  strumenti, applicata alle chiavi;
+- **che cosa vuol dire un nome lo dice l'istanza (§4).** Il nome è del termine, la fonte è del
+  mondo: per un'istanza aziendale `GIT_EXAMPLE` è «chiedi al login di git.example», per un'altra
+  è una voce di sops, o un ssh-agent. Il cantiere vuoto non dà significato a nessun nome: un luogo
+  personale senza istanza non ha segreti. Bottega fissa il protocollo del socket, non le fonti;
+- **il valore non tocca il luogo.** Arriva al processo che l'ha chiesto, per il protocollo dello
+  strumento, e basta: nessun file sotto la issue, nessuna variabile esportata nella shell, quindi
+  niente nella cronologia, nei log degli strumenti o nel contesto di Claude Code. Dove si può non
+  arriva nemmeno quello: ssh firma, non consegna;
+- **ogni uso è un'osservazione.** Il factotum scrive in `log` chi ha chiesto che cosa, e quando;
+  `secret/<nome>` dice se il segreto c'è e quante volte è stato usato. È stato del mondo, non
+  termine (§7, sopra): si guarda dopo, non cambia l'ambiente;
+- **un segreto può chiedere conferma.** Dichiarato `(secrets (CLOUD_PROD confirm))`, il factotum
+  non risponde finché qualcuno fuori dal luogo non dice sì: una volta, o per la sessione. Dentro
+  non c'è modo di dirlo. Così un agente può lavorare in un luogo che conosce la produzione senza
+  poterla usare in silenzio: l'isolamento vero non è il bind, è chi decide;
+- **i segreti a scadenza restano a scadenza.** Il factotum chiede alla fonte un token breve
+  quando la fonte lo sa fare (un login SSO, un ruolo assunto), e non lo rinnova oltre la sessione
+  del luogo. Chiudere la issue revoca tutto ciò che si può revocare.
+
+Che cosa resta fuori, per ora:
+
+- gli strumenti che leggono solo un file o una variabile, senza helper: si danno al lancio, come
+  variabile del solo processo che li chiede (`factotum run NOME -- comando`), mai alla shell;
+- la conferma fuori dal luogo: all'inizio una notifica nel terminale da cui si è entrati, poi
+  qualcosa di meglio;
+- in un luogo dentro un altro luogo (un flusso nella issue), un factotum che chiede al factotum
+  di fuori: la forma è la stessa, il socket si monta di nuovo.
+
+Il primo passo è il bisogno che c'è già: git verso un host privato dentro il luogo. Un factotum
+col solo `credential.helper`, un socket, la lista dei segreti presa dal termine. Basta a togliere
+`~/.ssh` dalla porta.
 
 ## 8. Legame con i flussi
 
