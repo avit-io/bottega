@@ -114,6 +114,7 @@
 (check-true (says? (shown 'type "(passes? (pipe container (from \"alpine\")))") "(Cmd Bool)"))
 (check-true (says? (shown 'type "(exec \"echo\" (list \"x\"))") "Proc"))      ; ,type: the term as written
 (check-true (says? (shown 'type "(git \"status\")") "Proc"))   ; posix's git hides the short name Query.git (Dagger)
+(check-true (says? (session "(http \"x\")") "unknown name: http"))   ; Query names no type: Query.http has no short name
 (check-true (says? (shown 'plan "((command \"echo\") \"-n\" \"x\")") "(exec \"echo\" (list \"-n\" \"x\"))"))   ; the arity, seen
 (check-true (says? (session "(enter \"/\")") "enter /: not an issue"))
 
