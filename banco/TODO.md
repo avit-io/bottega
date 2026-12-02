@@ -27,6 +27,12 @@ Le cose che mancano per usarlo ogni giorno, nell'ordine in cui le farei. Il perc
 - [x] **Glob.** `(glob "*.go")` è una richiesta (riga `matches`), `Cmd (List String)`, ordinata;
       i percorsi vanno tra gli argomenti con `bind` e `++`.
 - [x] **Completamento con Tab, per nome.** I nomi in scope.
+- [x] **I comandi di base.** `banco/lib/posix.rkt` dichiara le utility POSIX e `git` come `Command`,
+      nel vocabolario del prompt: `(ls "-la")` al prompt nudo. Il resto è della casa o del luogo.
+      Un nome dichiarato nasconde un nome corto di un altro mondo: `git` non è più `Query.git`.
+- [ ] **I campi radice di Dagger come nomi corti.** `(http "…")` al prompt è `Query.http`: la
+      regola dei nomi corti sceglie col tipo del primo argomento, e per `Query.*` quello non è un
+      `self` ma un argomento (`url`). Da decidere se la regola debba legare il prefisso al tipo.
 - [x] **Il vocabolario della casa.** `bottega.lib.banco { init = ./banco.rkt; }`: un file
       `#lang banco` di definizioni, letto prima della prima riga e scritto in testa alla sessione.
 - [x] **File.** `write-to`, `append-to`, `read-from`: costruttori di `Proc`, come `into`. I file

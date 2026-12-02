@@ -36,7 +36,7 @@
 (define names (make-parameter #f))          ; banco's world's names, as the checker knows them
 
 ;; The environment of the prompt: the plan, and every world's vocabulary.
-(define vocabulary '(bottega/lib/plan banco/lib/proc banco/lib/cmd disegno/lib/dagger ponteggio/lib/place))
+(define vocabulary '(bottega/lib/plan banco/lib/proc banco/lib/cmd banco/lib/posix disegno/lib/dagger ponteggio/lib/place))
 
 (define (call-with-session thunk)
   (with-fresh-state
