@@ -19,7 +19,7 @@
 ;; Untagged: two constructors with the same fields give the same YAML; tag them when a chart needs it.
 
 (require racket/match racket/list racket/string racket/file json
-         bottega/check bottega/runner bottega/core/state bottega/core/term bottega/core/eval bottega/core/print)
+         bottega/check bottega/runner bottega/data bottega/core/state bottega/core/term bottega/core/eval bottega/core/print)
 (provide main-program render-text value-json)
 
 (define (main-program file)
@@ -51,13 +51,7 @@
 (define (value-json file name)
   (let ()
     (call-with-checked-file file
-      (λ () (jsexpr->string (jsexpr (term->data (reify 0 (evaluate '() (tglob (resolve name)))))))))))
-
-(define (jsexpr d)
-  (match d
-    [(mapping ps) (for/hasheq ([p ps]) (values (car p) (jsexpr (cdr p))))]
-    [(? list?) (map jsexpr d)]
-    [_ d]))
+      (λ () (jsexpr->string (data->jsexpr (term->data (reify 0 (evaluate '() (tglob (resolve name)))))))))))
 
 ;; --- the environments: main applied to every constructor of its domain ---
 
@@ -72,50 +66,6 @@
       (oops "~a: an environment is a constructor without arguments" k))
     (define v (apply-spine (evaluate '() (tglob (resolve 'main))) (list (cons (vglob k '()) 'e))))
     (cons (symbol->string (display-name k)) (term->data (reify 0 v)))))
-
-;; --- normal forms → data ---
-
-(struct mapping (pairs))                          ; a record: ((field . data) …), in order
-(define erased (string->uninterned-symbol "proof"))
-(define absent (string->uninterned-symbol "nothing"))
-
-(define (spine t)                                 ; → (values head explicit-arguments)
-  (let loop ([t t] [args '()])
-    (match t
-      [(tapp f a 'e) (loop f (cons a args))]
-      [(tapp f _ _) (loop f args)]
-      [_ (values t args)])))
-
-(define (field-names k)                           ; a constructor's explicit binders
-  (let loop ([t (force (global-type (lookup k)))] [l 0])
-    (match t
-      [(vpi x vis _ _ _) (let ([rest (loop (force (pi-codomain t (vvar l))) (+ l 1))])
-                           (if (eq? vis 'e) (cons x rest) rest))]
-      [_ '()])))
-
-(define (term->data t)
-  (define-values (head args) (spine t))
-  (define (is? key) (match head [(tglob n) (builtin? n key)] [_ #f]))
-  (define lit (literal-of t))
-  (cond [(tnum? t) (tnum-n t)]
-        [(tstr? t) (tstr-s t)]
-        [lit (if (symbol? lit) (symbol->string lit) lit)]
-        [(is? 'true) #t]
-        [(is? 'false) #f]
-        [(or (is? 'tt) (is? 'refl)) erased]
-        [(is? 'nothing) absent]
-        [(is? 'just) (term->data (car args))]
-        [(is? 'nil) '()]
-        [(is? 'cons) (cons (term->data (car args)) (term->data (cadr args)))]
-        [(and (tglob? head) (constructor? (tglob-name head)))
-         (define k (tglob-name head))
-         (if (null? args)
-             (symbol->string (display-name k))     ; an enumeration
-             (mapping (for*/list ([(f a) (in-parallel (field-names k) args)]
-                                  [d (in-value (term->data a))]
-                                  #:unless (or (eq? d erased) (eq? d absent)))
-                        (cons f d))))]
-        [else (oops "cannot become data: ~s" (term->sexp '() t))]))
 
 ;; --- data → YAML ---
 ;; Strings are always quoted, as JSON strings (valid YAML), so "2012-10-17" or "true" stay text.
