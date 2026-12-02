@@ -18,7 +18,7 @@
 
 (require racket/list racket/string racket/pretty racket/file racket/port racket/system json
          bottega/core/state (only-in bottega/core/primitives version<=?) "read.rkt")
-(provide compose-issue git current-reflect)
+(provide compose-issue git current-reflect current-secret-meaning)
 
 (define (field h k [default #f]) (hash-ref h k default))
 (define (expand p) (simplify-path (path->complete-path (expand-user-path p))))
@@ -96,6 +96,22 @@
         [reflected (hasheq 'tools (for/list ([n (sort (hash-keys reflected) symbol<?)])
                                     (hasheq 'name (symbol->string n) 'version (hash-ref reflected n))))]
         [else (hasheq)]))
+
+;; Il significato dei segreti, dall'istanza (secret : nome → { git = host; } | null), per ora solo
+;; git: (gen attr (nome …)) → hash nome → host. Un'istanza senza `secret` non dà significato a niente.
+(define current-secret-meaning
+  (make-parameter
+   (λ (gen attr names)
+     (define nix (or (find-executable-path "nix") (oops* "nix non è nel PATH: serve a dare un senso ai segreti")))
+     (define expr
+       (format "let i = (builtins.getFlake ~s).inputs.projection.~a; s = i.secret or (_: null); in builtins.listToAttrs (map (n: { name = n; value = let m = s n; in if m == null then null else m.git or null; }) [ ~a])"
+               (string-append "path:" (path->string gen)) attr (string-append* (for/list ([n names]) (format "~s " n)))))
+     (define out (open-output-string))
+     (define err (open-output-string))
+     (unless (parameterize ([current-output-port out] [current-error-port err])
+               (system* nix "eval" "--json" "--impure" "--expr" expr))
+       (oops* "l'istanza non dà un senso ai segreti: ~a" (string-trim (get-output-string err))))
+     (for/hash ([(k v) (string->jsexpr (get-output-string out))] #:when (string? v)) (values (symbol->string k) v)))))
 
 (define (reflects? dest)
   (and (not (file-exists? (build-path dest "ponteggio.rkt"))) (file-exists? (build-path dest "flake.nix"))))
@@ -254,6 +270,13 @@
   (define link (build-path dir "landing"))
   (when (and (file-exists? link) (not (link-exists? link))) (delete-file link))   ; una issue di prima
   (unless (link-exists? link) (make-file-or-directory-link ".ponteggio/landing" link))
+  ;; secrets: che cosa vuol dire ogni segreto dichiarato, per l'istanza; il factotum legge questo
+  (define secret-names (for/list ([s (field landed 'secrets '())]) (field s 'name)))
+  (define meaning (if (null? secret-names) (hash) ((current-secret-meaning) gen attr secret-names)))
+  (for ([n secret-names] #:unless (hash-ref meaning n #f))
+    (eprintf "~a: l'istanza non gli dà un significato, nel luogo non esiste\n" n))
+  (put (build-path gen "secrets")
+       (string-append* (for/list ([n secret-names] #:when (hash-ref meaning n #f)) (format "~a ~a\n" n (hash-ref meaning n)))))
   (put (build-path dir "status") "composed\n")
   (values (field landed 'tools) converged?))
 

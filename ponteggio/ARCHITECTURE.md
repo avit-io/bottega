@@ -185,12 +185,13 @@ altro nel luogo: il file `landing` (§7), una riga per strumento, `go 1.26` o `m
 legge `landing` come un programma di Plan 9 legge `/proc`: non sa come è stato calcolato, sa che
 è vero.
 
-Un'istanza è un flake che esporta due funzioni, nel suo vocabolario:
+Un'istanza è un flake che esporta queste funzioni, nel suo vocabolario:
 
 | funzione | firma | che cosa fa |
 |---|---|---|
 | `read` | sorgente di un repo → `{ <strumento> = "<versione>"; }` | riflette i vincoli di un repo che non ha `ponteggio.rkt` |
 | `env` | `{ repos, landing }` → devShell | l'ambiente dei repo (nome → flake, al commit del lock), con le versioni di `landing` |
+| `secret` | nome → `{ git = "<host>"; }` o `null` | che cosa vuol dire un segreto dichiarato, per il factotum (§7); facoltativa |
 
 Ponteggio sa solo ordinare versioni. I nomi che entrano da `read` sono gli stessi che `env` ritrova
 in `landing`: **l'istanza parla a se stessa attraverso ponteggio**, e nessuno traduce. Il resto del
@@ -447,9 +448,16 @@ Che cosa resta fuori, per ora:
 - in un luogo dentro un altro luogo (un flusso nella issue), un factotum che chiede al factotum
   di fuori: la forma è la stessa, il socket si monta di nuovo.
 
-Il primo passo è il bisogno che c'è già: git verso un host privato dentro il luogo. Un factotum
-col solo `credential.helper`, un socket, la lista dei segreti presa dal termine. Basta a togliere
-`~/.ssh` dalla porta.
+Il primo passo è il bisogno che c'è già: git verso un host privato dentro il luogo. **Fatto**
+(`factotum.rkt`): compose chiede all'istanza il significato dei segreti dichiarati e lo scrive in
+`.ponteggio/secrets` («NOME host»); `enter` apre il factotum fuori dal luogo, in una finestra tmux
+sua; la porta monta la directory del socket in `/n/<issue>/factotum` e, con `GIT_CONFIG_COUNT`,
+azzera gli helper di git per quegli host e mette `ponteggio credential`. Il factotum chiede al git
+di fuori, cioè agli helper di sempre, e risponde solo a `get` per un host dichiarato. Provato su un
+host privato con il login dell'helper di fuori assente dal luogo.
+
+Non basta ancora a togliere `~/.ssh` dalla porta: un remote `git@…` usa ssh, non l'helper. È il
+passo dopo, `SSH_AUTH_SOCK` col factotum che firma.
 
 ## 8. Legame con i flussi
 

@@ -84,7 +84,7 @@
         src = pkgs.lib.fileset.toSource {
           root = ./.;
           fileset = pkgs.lib.fileset.unions [ ./info.rkt ./bottega ./prospettiva
-            ./ponteggio/lib.rkt ./ponteggio/project.rkt ./ponteggio/compose.rkt ./ponteggio/main.rkt ./ponteggio/read.rkt
+            ./ponteggio/lib.rkt ./ponteggio/project.rkt ./ponteggio/compose.rkt ./ponteggio/main.rkt ./ponteggio/factotum.rkt ./ponteggio/read.rkt
             ./ponteggio/dialect.rkt ./ponteggio/surface.rkt ./ponteggio/language.rkt ./ponteggio/lang ];
         };
         nativeBuildInputs = [ pkgs.racket pkgs.makeWrapper ];
@@ -98,7 +98,7 @@
           makeWrapper ${pkgs.racket}/bin/racket $out/bin/ponteggio-project \
             --set PLTCOLLECTS "$out/share/bottega:" --add-flags "$out/share/bottega/ponteggio/project.rkt"
           makeWrapper ${pkgs.racket}/bin/racket $out/bin/ponteggio --suffix PATH : ${pkgs.lib.makeBinPath [ pkgs.git pkgs.bubblewrap ]} \
-            --set PLTCOLLECTS "$out/share/bottega:" --add-flags "$out/share/bottega/ponteggio/main.rkt"
+            --set PLTCOLLECTS "$out/share/bottega:" --set PONTEGGIO "$out/bin/ponteggio" --add-flags "$out/share/bottega/ponteggio/main.rkt"
         '';
       };
 
@@ -133,6 +133,7 @@
       # ponytail: two repos exporting the same tool: the last one wins, whatever its version.
       cantiere = {
         read = _: { };
+        secret = _: null;
         env = { repos, landing }:
           let
             tools = builtins.foldl' (acc: r: acc // (r.packages.${system} or { })) { } (builtins.attrValues repos);

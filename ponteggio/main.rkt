@@ -2,14 +2,16 @@
 ;; ponteggio DIR [BOTTEGA-URL]        compone la issue di DIR (compose.rkt)
 ;; ponteggio enter DIR [BOTTEGA-URL]  la compone ed entra (ponteggio/ARCHITECTURE.md §6): una sessione
 ;;                                    tmux col nome della issue, una finestra alla radice e una per
-;;                                    repo, e ogni finestra è nel luogo
+;;                                    repo, e ogni finestra è nel luogo; fuori, il factotum
+;; ponteggio factotum DIR             il factotum della issue, fuori dal luogo (factotum.rkt, §7)
+;; ponteggio credential AZIONE        dentro: il credential.helper di git
 ;; Il luogo è un namespace bwrap: /nix, /etc e il sistema in lettura, la issue in scrittura, i repo in
 ;; lettura o in scrittura secondo la issue, ai loro percorsi di sempre, una HOME vuota tranne git, ssh
 ;; e Claude Code. Gli strumenti sono quelli d'atterraggio, dalla devShell della issue (.ponteggio/env).
 ;; ponytail: il PATH del profilo utente resta dopo l'atterraggio (claude, tmux, git vengono da lì);
 ;; un luogo che non vede altro chiederà di dichiarare anche questi.
 
-(require racket/string racket/system racket/list racket/file racket/port racket/path "compose.rkt" "read.rkt")
+(require racket/string racket/system racket/list racket/file racket/port racket/path "compose.rkt" "read.rkt" "factotum.rkt")
 (provide bwrap-args door-script gitfiles!)
 
 (define (oops* fmt . args) (raise-user-error (apply format fmt args)))
@@ -57,6 +59,7 @@
   (define d (path->string dir))
   (define home (getenv "HOME"))
   (define (in-home p) (string-append home "/" p))
+  (define hosts (map cdr (read-secrets dir)))
   (append
    '("--ro-bind" "/nix" "/nix" "--ro-bind" "/etc" "/etc"
      "--ro-bind-try" "/run/current-system" "/run/current-system"
@@ -74,12 +77,42 @@
                (if (equal? b "--ro-bind") (list "--ro-bind" (mount-mnt m) (mount-mnt m)) '())
                (list "--ro-bind" (mount-gitfile m) (string-append (mount-home m) "/.git")
                      "--ro-bind" (mount-gitfile m) (string-append (mount-mnt m) "/.git")))))
+   (resolver-args)
+   ;; il factotum (§7): la directory del suo socket
+   (if (null? hosts) '() (list "--bind-try" (path->string (socket-dir (issue-name dir))) (factotum-home dir)))
+   ;; l'ambiente: bwrap applica le opzioni in ordine, quindi ogni --setenv va dopo --clearenv
    (list "--clearenv"
          "--setenv" "HOME" home
          "--setenv" "USER" (or (getenv "USER") "")
          "--setenv" "TERM" (or (getenv "TERM") "xterm-256color")
          "--setenv" "LANG" (or (getenv "LANG") "C.UTF-8")
-         "--setenv" "PATH" (format "/etc/profiles/per-user/~a/bin:/run/current-system/sw/bin" (or (getenv "USER") "")))))
+         "--setenv" "PATH" (format "/etc/profiles/per-user/~a/bin:/run/current-system/sw/bin" (or (getenv "USER") "")))
+   ;; git chiede al factotum le credenziali degli host dichiarati, e solo a lui: gli helper di sempre
+   ;; per quell'host si azzerano (una voce vuota), senza toccare la configurazione di git
+   (if (null? hosts) '()
+       (append
+        (list "--setenv" "PONTEGGIO_FACTOTUM" (string-append (factotum-home dir) "/sock")
+              "--setenv" "GIT_CONFIG_COUNT" (number->string (* 2 (length hosts))))
+        (append*
+         (for/list ([h hosts] [k (in-naturals)])
+           (define key (format "credential.https://~a.helper" h))
+           (list "--setenv" (format "GIT_CONFIG_KEY_~a" (* 2 k)) key
+                 "--setenv" (format "GIT_CONFIG_VALUE_~a" (* 2 k)) ""
+                 "--setenv" (format "GIT_CONFIG_KEY_~a" (add1 (* 2 k))) key
+                 "--setenv" (format "GIT_CONFIG_VALUE_~a" (add1 (* 2 k))) (format "!~a credential" (self)))))))))
+
+;; /etc si vede, ma /etc/resolv.conf è spesso un link fuori da /etc (WSL: /mnt/wsl/resolv.conf,
+;; systemd-resolved: /run/systemd/resolve/…): senza il bersaglio, nel luogo i nomi non si risolvono.
+(define (resolver-args)
+  (define conf "/etc/resolv.conf")
+  (define target (and (link-exists? conf) (path->string (normalize-path conf))))
+  (if (and target (not (string-prefix? target "/etc/"))) (list "--ro-bind-try" target target) '()))
+
+;; Dentro, il factotum della issue è in /n/<issue>/factotum, come il .git comune in /n/<issue>/git.
+(define (factotum-home dir) (format "/n/~a/factotum" (issue-name dir)))
+
+;; ponteggio stesso: il wrapper lo dice in PONTEGGIO; fuori da Nix, quello nel PATH.
+(define (self) (or (getenv "PONTEGGIO") (let ([p (find-executable-path "ponteggio")]) (and p (path->string p))) "ponteggio"))
 
 (define (sh-quote s) (string-append "'" (string-replace s "'" "'\\''") "'"))
 
@@ -124,6 +157,7 @@
       (fprintf out "\nexport TMPDIR=/tmp TMP=/tmp TEMP=/tmp TEMPDIR=/tmp\nPS1=~a\n"
                (sh-quote (format "[~a] \\w \\$ " (issue-name dir))))))
   (gitfiles! dir)
+  (make-directory* (socket-dir (issue-name dir)))
   (define bwrap (or (find-executable-path "bwrap") (oops* "bwrap non è nel PATH")))
   (define shell (build-path gen "shell"))
   (call-with-output-file shell #:exists 'truncate
@@ -143,7 +177,9 @@
   (define name (issue-name dir))
   (define tmux (find-executable-path "tmux"))
   (cond
-    [(not tmux) (exit (if (system* shell) 0 1))]
+    [(not tmux)
+     (unless (null? (read-secrets dir)) (thread (λ () (serve dir name))))
+     (exit (if (system* shell) 0 1))]
     [else
      ;; rientrare riattacca la stessa sessione; ogni finestra nuova apre la stessa porta. Una finestra
      ;; alla radice (Claude Code vede tutta la issue) e una per repo, al suo percorso di sempre: tmux ci
@@ -151,12 +187,22 @@
      (unless (parameterize ([current-error-port (open-output-nowhere)]) (system* tmux "has-session" "-t" (string-append "=" name)))
        (system* tmux "new-session" "-d" "-s" name "-n" "luogo" "-c" (path->string dir) shell)
        (system* tmux "set-option" "-t" name "default-command" shell)
+       ;; il factotum gira fuori dal luogo, nella sua finestra: lì si vede ogni uso di un segreto
+       (unless (null? (read-secrets dir))
+         (system* tmux "new-window" "-d" "-t" (string-append "=" name ":") "-n" "factotum" "-c" (path->string dir)
+                  (format "exec ~a factotum ~a" (sh-quote (self)) (sh-quote (path->string dir)))))
        (for ([m (mounts dir)])
          (system* tmux "new-window" "-d" "-t" (string-append "=" name ":") "-n" (mount-name m) "-c" (mount-home m) shell)))
      (exit (if (system* tmux (if (getenv "TMUX") "switch-client" "attach-session") "-t" (string-append "=" name)) 0 1))]))
 
 (module+ main
   (define args (vector->list (current-command-line-arguments)))
+  (when (and (pair? args) (equal? (car args) "credential"))
+    (credential (if (pair? (cdr args)) (cadr args) ""))
+    (exit 0))
+  (when (and (pair? args) (equal? (car args) "factotum") (pair? (cdr args)))
+    (define dir (expand (cadr args)))
+    (serve dir (issue-name dir)))
   (define-values (verb rest) (if (and (pair? args) (equal? (car args) "enter")) (values enter (cdr args)) (values compose! args)))
   (when (null? rest) (eprintf "uso: ponteggio [enter] DIR [BOTTEGA-URL]\n") (exit 2))
   (verb (expand (car rest)) (if (pair? (cdr rest)) (cadr rest) "github:avit-io/bottega")))

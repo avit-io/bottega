@@ -5,7 +5,7 @@
 
 (require rackunit racket/file racket/string racket/list racket/runtime-path racket/port racket/system
          bottega/check (only-in prospettiva/dialect languages)
-         ponteggio/read ponteggio/compose ponteggio/main)
+         ponteggio/read ponteggio/compose ponteggio/main ponteggio/factotum)
 
 (define-runtime-path root "..")
 (define model (build-path root "ponteggio" "issue.rkt"))
@@ -206,6 +206,29 @@
   (check-equal? (names unread) '(("go" "1.24")))
   (check-true (string-contains? (file->string (in-issue ".ponteggio" "flake.nix")) "repos = { };"))
   (delete-file (in-issue "mnt" "b" "flake.nix"))
+  ;; i segreti: l'istanza dà un senso a GIT_EXAMPLE (git su git.example), non a NOPE; il factotum legge
+  ;; .ponteggio/secrets, e la porta monta il suo socket e dà a git il suo helper per quell'host solo
+  (issue (string-append (uses "write" "read") "(secrets GIT_EXAMPLE NOPE)\n"))
+  (define asked-secrets #f)
+  (parameterize ([current-secret-meaning (λ (gen attr names) (set! asked-secrets names) (hash "GIT_EXAMPLE" "git.example"))]
+                 [current-error-port (open-output-nowhere)])
+    (compose))
+  (check-equal? asked-secrets '("GIT_EXAMPLE" "NOPE"))
+  (check-equal? (file->string (in-issue ".ponteggio" "secrets")) "GIT_EXAMPLE git.example\n")
+  (check-equal? (read-secrets (in-issue)) '(("GIT_EXAMPLE" . "git.example")))
+  (let ([args (bwrap-args (in-issue))])
+    (define (set? k v) (let loop ([l args]) (and (>= (length l) 3) (or (equal? (take l 3) (list "--setenv" k v)) (loop (cdr l))))))
+    (check-true (set? "PONTEGGIO_FACTOTUM" "/n/issue/factotum/sock"))
+    (check-true (set? "GIT_CONFIG_COUNT" "2"))
+    (check-true (set? "GIT_CONFIG_KEY_0" "credential.https://git.example.helper"))
+    (check-true (set? "GIT_CONFIG_VALUE_0" ""))
+    (check-true (and (member "/n/issue/factotum" args) #t))
+    ;; bwrap applica le opzioni in ordine: una variabile prima di --clearenv sparirebbe
+    (check-true (and (member "PONTEGGIO_FACTOTUM" (member "--clearenv" args)) #t)))
+  (issue (uses "write" "read"))
+  (compose)
+  (check-equal? (file->string (in-issue ".ponteggio" "secrets")) "")
+  (check-false (member "PONTEGGIO_FACTOTUM" (bwrap-args (in-issue))))
   ;; un ref che non c'è, una directory che non è un repo, una issue senza ingressi, una senza issue
   (make-directory* (build-path dir "c"))
   (issue (format "(uses (c ~s main read))\n" (path->string (build-path dir "c"))))
@@ -217,3 +240,43 @@
   (make-directory* (build-path dir "vuota"))
   (check-regexp-match #rx"non ha ponteggio.rkt: la issue" (error-of (λ () (compose-issue (build-path dir "vuota")))))
   (delete-directory/files dir))
+
+;; --- il factotum ---
+
+;; la regola: solo get, solo per un host dichiarato, e ogni richiesta si dice
+(let ([secrets '(("GIT_EXAMPLE" . "git.example"))]
+      [fill (λ (req) "username=u\npassword=p\n")])
+  (define (ask action host) (call-with-values (λ () (answer action (list (cons "protocol" "https") (cons "host" host)) secrets fill)) list))
+  (check-equal? (ask "get" "git.example") '("username=u\npassword=p\n" "factotum: GIT_EXAMPLE per git git.example"))
+  (check-equal? (ask "get" "altro.example") '("" "factotum: git altro.example non è dichiarato, niente"))
+  (check-equal? (ask "store" "git.example") '("" #f))
+  (check-equal? (read-request (open-input-string "protocol=https\nhost=a=b\n\nignorata=1\n"))
+                '(("protocol" . "https") ("host" . "a=b"))))
+
+;; un giro vero: il factotum su un socket, l'helper che gli chiede, il log della issue
+(let ([dir (make-temporary-directory)]
+      [run (make-temporary-directory "/tmp/pf~a")])          ; corto: un socket unix non passa ~108 byte
+  (make-directory* (build-path dir ".ponteggio"))
+  (display-to-file "GIT_EXAMPLE git.example\n" (build-path dir ".ponteggio" "secrets"))
+  (putenv "XDG_RUNTIME_DIR" (path->string run))
+  (define server (thread (λ () (serve dir "i" #:fill (λ (req) (format "username=~a\npassword=p\n" (cdr (assoc "protocol" req))))))))
+  (define sock (build-path (socket-dir "i") "sock"))
+  (let wait ([n 100]) (unless (or (file-exists? sock) (zero? n)) (sleep 0.05) (wait (sub1 n))))
+  (putenv "PONTEGGIO_FACTOTUM" (path->string sock))
+  (define (helper action req)
+    (with-output-to-string
+      (λ () (parameterize ([current-input-port (open-input-string req)]) (credential action)))))
+  (parameterize ([current-output-port (open-output-nowhere)])
+    (check-equal? (helper "get" "protocol=https\nhost=git.example\n\n") "username=https\npassword=p\n")
+    (check-equal? (helper "get" "protocol=https\nhost=altro.example\n\n") "")
+    (check-equal? (helper "store" "protocol=https\nhost=git.example\n\n") ""))
+  (sleep 0.1)
+  (define log (file->string (build-path dir "log")))
+  (check-regexp-match #rx"factotum: GIT_EXAMPLE per git git.example" log)
+  (check-regexp-match #rx"altro.example non è dichiarato" log)
+  (check-false (regexp-match? #rx"password" log))          ; il valore non va nel log
+  (putenv "PONTEGGIO_FACTOTUM" "/non/esiste")             ; senza factotum: nessuna risposta, nessun errore
+  (check-equal? (helper "get" "protocol=https\nhost=git.example\n\n") "")
+  (kill-thread server)
+  (delete-directory/files dir)
+  (delete-directory/files run))
