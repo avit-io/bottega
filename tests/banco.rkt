@@ -1,0 +1,56 @@
+#lang racket/base
+;; banco: a line is checked before anything runs, a plan runs, and every failure is a value.
+
+(require rackunit racket/port banco/main)
+
+;; The output of a session made of these lines (colours are off: the output is not a terminal).
+(define (session . lines)
+  (with-output-to-string
+    (λ ()
+      (call-with-session
+       (λ ()
+         (define in (open-input-string (apply string-append (map (λ (l) (string-append l "\n")) lines))))
+         (let loop ()
+           (define stx (read-syntax 'test in))
+           (unless (eof-object? stx) (eval-line stx) (loop))))))))
+
+(define (says? out s) (regexp-match? (regexp-quote s) out))
+
+;; pure: a value and its type
+(check-true (says? (session "(+ 2 2)") "4 : Nat"))
+(check-true (says? (session "(claim double (→ Nat Nat))" "(define (double n) (+ n n))" "(double 21)") "42 : Nat"))
+
+;; a program at the prompt runs; into is a pipe
+(check-true (says? (session "(echo \"ciao\")") "ciao"))
+(check-true (says? (session "(into (echo \"uno\") (grep \"uno\"))") "uno"))
+
+;; a line that does not check runs nothing
+(define bad (session "(then (echo \"partito\") (+ 1 \"x\"))"))
+(check-false (says? bad "partito"))
+(check-true (says? bad "✗"))
+
+;; bind reads the value; then stops at the first failure; attempt makes the failure a value
+(check-true (says? (session "(stdout (echo \"preso\"))") "\"preso\\n\" : String"))
+(check-false (says? (session "(then (ls \"/non/esiste\") (echo \"dopo\"))") "dopo"))
+(check-true (says? (session "(then (ls \"/non/esiste\") (echo \"dopo\"))") "ls /non/esiste: exit 2"))
+(check-true (says? (session "(attempt (ls \"/non/esiste\"))") "(failed (exited 2 \"ls /non/esiste\")) : (Outcome Out)"))
+(check-true (says? (session "(succeeds? (ls \"/non/esiste\"))") "false : Bool"))
+(check-true (says? (session "(run (exec \"non-esiste-davvero\" nil))") "non-esiste-davvero: no such program"))
+
+;; the reader: JSON led by the type; extra keys ignored, a missing Maybe is nothing; the errors say where
+(define shapes
+  (list "(data Phase running pending crash-loop-back-off)"
+        "(record Pod (name String) (phase Phase) (restarts Nat) (ready Bool) (node (Maybe String)))"))
+(define (read-pods json) (apply session (append shapes (list (format "(read-as (List Pod) (echo ~s))" json)))))
+
+(check-true (says? (read-pods "[{\"name\":\"a\",\"phase\":\"CrashLoopBackOff\",\"restarts\":14,\"ready\":false,\"extra\":1}]")
+                   "(list (pod \"a\" crash-loop-back-off 14 false nothing)) : (List Pod)"))
+(check-true (says? (read-pods "[{\"name\":\"a\",\"phase\":\"Unknown\",\"restarts\":0,\"ready\":true}]")
+                   "[0].phase: expected one of running, pending, crash-loop-back-off, found \"Unknown\""))
+(check-true (says? (read-pods "[{\"name\":\"a\",\"phase\":\"Running\",\"ready\":true}]") "[0]: the field restarts is missing"))
+(check-true (says? (read-pods "non è json") "the output is not JSON"))
+(check-true (says? (apply session (append shapes (list "(attempt (read-as Pod (echo \"[]\")))")))
+                   "(failed (unreadable \"the output: expected an object, found []\")) : (Outcome Pod)"))
+;; a key in camelCase is a field in kebab-case
+(check-true (says? (session "(record Meta (last-modified Nat))" "(read-as Meta (echo \"{\\\"lastModified\\\": 7}\"))")
+                   "(meta 7) : Meta"))

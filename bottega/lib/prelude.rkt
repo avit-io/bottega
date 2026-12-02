@@ -209,6 +209,12 @@
     (nil       (list))
     ((:: x xs) (:: (f x) (map f xs)))))
 
+(claim filter (→ (→ A Bool) (List A) (List A)))
+(define (filter p n)
+  (match n
+    (nil       (list))
+    ((:: x xs) (if (p x) (:: x (filter p xs)) (filter p xs)))))
+
 ; --- Maybe: a value that may be absent; in a configuration, a key left out ---
 
 (data Maybe : (→ Type Type)
