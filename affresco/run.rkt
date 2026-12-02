@@ -1,8 +1,9 @@
 #lang racket/base
 ;; The runtime of an affresco program: Elm's loop, on the server. The model never leaves it; the
-;; browser sends events and receives patches. A program's main submodule calls main-program.
-;;   racket app.rkt show         the initial view, as HTML
-;;   racket app.rkt serve PORT   the program, on http://localhost:PORT
+;; browser sends events and receives patches. A program's main submodule calls main-program
+;; (bottega/runner.rkt):
+;;   racket app.rkt plan         the initial view, as HTML
+;;   racket app.rkt run PORT     the program, on http://localhost:PORT
 ;;   racket app.rkt check        types and proofs
 ;;
 ;; A view is a normal form: its nodes become x-expressions, its events stay terms, found by the
@@ -16,21 +17,18 @@
 
 (require racket/match racket/list racket/string racket/async-channel json xml net/url
          web-server/servlet-env web-server/http
-         bottega/check bottega/core/state bottega/core/term bottega/core/eval
-         "dialect.rkt" "ocra.rkt")
+         bottega/check bottega/runner bottega/core/state bottega/core/term bottega/core/eval
+         "ocra.rkt")
 (provide main-program new-session step! fire! session-page session-every diff patch)
 
 (define (main-program file)
-  (define args (vector->list (current-command-line-arguments)))
-  (with-handlers ([exn:fail:bottega? (λ (e) (eprintf "~a\n" (exn-message e)) (exit 1))])
-    (parameterize ([current-implicit implicit])
-      (call-with-checked-file file
-        (λ ()
-          (match args
-            [(list "check") (displayln "checked: types and proofs")]
-            [(list "show") (let-values ([(xs _) (render (view (init)))]) (displayln (xexprs->string xs)))]
-            [(list "serve" port) (serve (string->number port))]
-            [_ (eprintf "usage: racket app.rkt show | serve PORT | check\n") (exit 2)]))))))
+  (run-main file #:usage "app.rkt check | plan | run PORT"
+    #:plan (match-lambda
+             ['() (let-values ([(xs _) (render (view (init)))]) (displayln (xexprs->string xs)))]
+             [_ (usage!)])
+    #:run (match-lambda
+            [(list (app string->number (? exact-nonnegative-integer? port))) (serve port)]
+            [_ (usage!)])))
 
 ;; --- the program: main's four fields, as values ---
 

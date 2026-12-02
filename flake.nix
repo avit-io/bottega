@@ -88,7 +88,7 @@
       prospettiva = { src, model, name ? "prospettiva" }:
         pkgs.runCommand name { } ''
           export HOME=$TMPDIR
-          ${bottega}/bin/racket ${src}/${model} render $out
+          ${bottega}/bin/racket ${src}/${model} run $out
         '';
 
       # What reads a repo's ponteggio.rkt, and composes an issue: only the core, prospettiva and
@@ -177,7 +177,7 @@
           mkdir -p $out/share $out/bin
           cp -r ${src} $out/share/app && chmod -R u+w $out/share/app
           ${bottega}/bin/raco make $out/share/app/${program}
-          makeWrapper ${bottega}/bin/racket $out/bin/${name} --add-flags "$out/share/app/${program} serve"
+          makeWrapper ${bottega}/bin/racket $out/bin/${name} --add-flags "$out/share/app/${program} run"
         '';
     in {
       packages.${system} = {

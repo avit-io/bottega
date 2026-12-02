@@ -3,7 +3,7 @@
 ;; patches; and patches turn the old page into the new one.
 
 (require rackunit racket/file racket/string racket/runtime-path
-         bottega/check affresco/run (only-in affresco/dialect implicit))
+         bottega/check affresco/run)
 
 (define-runtime-path root "..")
 (define (example f) (build-path root "cookbook" "affresco" f))
@@ -16,7 +16,7 @@
   (define src (string-replace (file->string file) from to #:all? #f))
   (check-true (string-contains? src to))
   (define msg (with-handlers ([exn:fail? exn-message])
-                (parameterize ([current-implicit implicit])
+                (let ()
                   (check-string (cadr (regexp-match #px"^#lang affresco\n(.*)$" src))))
                 #f))
   (check-true (and msg (string-contains? msg expected) #t) (format "~a → ~a: expected «~a», got ~s" from to expected msg)))
@@ -36,7 +36,7 @@
 
 ;; --- the runtime: a click, a keystroke ---
 
-(parameterize ([current-implicit implicit])
+(let ()
   (call-with-checked-file counter
     (λ ()
       (define s (new-session))
@@ -64,7 +64,7 @@
 ;; it ticks twice as often
 (rejects-change "(list (every 1000 tick)) (list)" "(list (every 500 tick)) (list)" "running-ticks: refl: expected" #:in timer)
 
-(parameterize ([current-implicit implicit])
+(let ()
   (call-with-checked-file timer
     (λ ()
       (define s (new-session))

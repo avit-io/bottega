@@ -1,7 +1,7 @@
 #lang racket/base
 ;; The three moments of a disegno program, Zuccari's: the inner design (check: types and
 ;; theorems), the outer design (plan: the GraphQL, one per outcome of the branches), the work
-;; (run: the execution on Dagger). A program's main submodule calls main-program.
+;; (run: the execution on Dagger). A program's main submodule calls main-program (bottega/runner.rkt).
 ;;   racket prog.rkt [check|plan|run]    default: run under a Dagger session, plan otherwise
 ;;
 ;; main is a plan of the common kind (bottega/lib/plan.rkt), and run is the common apply of it
@@ -10,28 +10,24 @@
 ;; GraphQL and sends it, live; dry (plan), it prints it, and answers each observation both ways.
 
 (require racket/match racket/list racket/path racket/port racket/string
-         bottega/check bottega/core/state bottega/core/eval bottega/core/term bottega/apply
+         bottega/check bottega/runner bottega/core/state bottega/core/eval bottega/core/term bottega/apply
          "plan.rkt" "graphql.rkt" "session.rkt")
 (provide main-program plan-text)
 
 (define (main-program file)
-  (define args (vector->list (current-command-line-arguments)))
-  (define mode (match args
-                 ['() (if (session?) 'run 'plan)]
-                 [(list (and m (or "check" "plan" "run"))) (string->symbol m)]
-                 [_ (eprintf "usage: racket program.rkt [check|plan|run]\n") (exit 2)]))
-  (with-handlers ([exn:fail:bottega? (λ (e) (eprintf "~a\n" (exn-message e)) (exit 1))])
-    (parameterize ([program-dir (path-only (simplify-path (path->complete-path file)))])
-      (call-with-checked-file file
-        (λ ()
-          (with-plan
-            (λ ()
-              (case mode
-                [(check) (displayln "checked: types and theorems")]
-                [(plan) (print-plans (all-plans 'main))]
-                [(run) (match (apply-plan (entry-value 'main) #t)
-                         [(cons 'done _) (void)]
-                         [(cons 'failed f) (eprintf "✗ ~a\n" (show-term f)) (exit 1)])]))))))))
+  (run-main file #:usage "program.rkt [check | plan | run]"
+    #:default (if (session?) 'run 'plan)
+    #:around (λ (go) (parameterize ([program-dir (path-only (simplify-path (path->complete-path file)))]) (go)))
+    #:plan (match-lambda
+             ['() (with-plan (λ () (print-plans (all-plans 'main))))]
+             [_ (usage!)])
+    #:run (match-lambda
+            ['() (with-plan
+                  (λ ()
+                    (match (apply-plan (entry-value 'main) #t)
+                      [(cons 'done _) (void)]
+                      [(cons 'failed f) (eprintf "✗ ~a\n" (show-term f)) (exit 1)])))]
+            [_ (usage!)])))
 
 ;; For each outcome of the branches: the observations taken, and the outputs in order.
 (define (print-plans plans)

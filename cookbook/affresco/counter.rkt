@@ -6,10 +6,10 @@
 ; solo le differenze. Le prove in fondo sono i test: si scrivono prima, e il programma è
 ; giusto quando compila.
 ;
-;   racket cookbook/affresco/counter.rkt show        l'HTML della vista iniziale
-;   racket cookbook/affresco/counter.rkt serve 8080  il programma, su http://localhost:8080
+;   racket cookbook/affresco/counter.rkt plan        l'HTML della vista iniziale
+;   racket cookbook/affresco/counter.rkt run 8080    il programma, su http://localhost:8080
 
-(require bottega/lib/text)
+(require bottega/lib/text affresco/lib/html)
 
 (record Model
   (count Nat)

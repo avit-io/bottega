@@ -74,11 +74,11 @@ raco test tests/                 # i test e i teoremi delle librerie
 racket cookbook/02-go-build.rkt plan                                  # il piano, in GraphQL
 dagger api with-session racket cookbook/02-go-build.rkt run           # l'opera, su Dagger
 
-racket cookbook/prospettiva/service.rkt show qa                       # una proiezione, in YAML
+racket cookbook/prospettiva/service.rkt plan qa                       # una proiezione, in YAML
 nix build .#example                                                   # tutte, come derivazione
 
-racket cookbook/affresco/counter.rkt serve 8080                       # un programma, su localhost:8080
-racket cookbook/affresco/timer.rkt serve 8080                         # un programma iscritto al tempo
+racket cookbook/affresco/counter.rkt run 8080                         # un programma, su localhost:8080
+racket cookbook/affresco/timer.rkt run 8080                           # un programma iscritto al tempo
 nix run .#counter -- 8080                                             # lo stesso, costruito da Nix
 nix flake check                                                       # i teoremi e i test
 ```

@@ -2,9 +2,9 @@
 ;; The projections of a model. main takes an environment, a constructor of an enumeration, and
 ;; gives that environment's configuration: every environment is a view of the same model, and the
 ;; theorems are the invariants of the projection. Here they are computed and written as YAML, for
-;; Nix to build. A model's main submodule calls main-program.
-;;   racket model.rkt render DIR    DIR/<env>/values.yaml, for every environment
-;;   racket model.rkt show ENV      one environment, on stdout
+;; Nix to build. A model's main submodule calls main-program (bottega/runner.rkt):
+;;   racket model.rkt plan [ENV]    the YAML of ENV, or of every environment, on stdout
+;;   racket model.rkt run DIR       DIR/<env>/values.yaml, for every environment
 ;;   racket model.rkt check         types and theorems only
 ;;
 ;; A value becomes data in one way only, from its normal form with the proofs erased:
@@ -19,28 +19,27 @@
 ;; Untagged: two constructors with the same fields give the same YAML; tag them when a chart needs it.
 
 (require racket/match racket/list racket/string racket/file json
-         bottega/check bottega/core/state bottega/core/term bottega/core/eval bottega/core/print)
+         bottega/check bottega/runner bottega/core/state bottega/core/term bottega/core/eval bottega/core/print)
 (provide main-program render-text value-json)
 
 (define (main-program file)
-  (define args (vector->list (current-command-line-arguments)))
-  (with-handlers ([exn:fail:bottega? (λ (e) (eprintf "~a\n" (exn-message e)) (exit 1))])
-    (let ()
-      (call-with-checked-file file
-        (λ ()
-          (match args
-            [(list "check") (displayln "checked: types and theorems")]
-            [(list "render" dir)
+  (run-main file #:usage "model.rkt check | plan [ENV] | run DIR"
+    #:plan (match-lambda
+             [(list name)
+              (display (yaml (cdr (or (assoc name (environments))
+                                      (oops "~a is not an environment: ~a" name (string-join (map car (environments)) ", "))))))]
+             ['() (for ([e (environments)] [i (in-naturals)])
+                    (when (> i 0) (newline))
+                    (printf "# ~a\n~a" (car e) (yaml (cdr e))))]
+             [_ (usage!)])
+    #:run (match-lambda
+            [(list dir)
              (for ([e (environments)])
                (define file (build-path dir (car e) "values.yaml"))
                (make-parent-directory* file)
                (call-with-output-file file #:exists 'truncate (λ (out) (write-string (yaml (cdr e)) out)))
                (printf "~a\n" file))]
-            [(list "show" name)
-             (define e (or (assoc name (environments))
-                           (oops "~a is not an environment: ~a" name (string-join (map car (environments)) ", "))))
-             (display (yaml (cdr e)))]
-            [_ (eprintf "usage: racket model.rkt render DIR | show ENV | check\n") (exit 2)]))))))
+            [_ (usage!)])))
 
 ;; One environment's YAML, for the tests.
 (define (render-text file name)

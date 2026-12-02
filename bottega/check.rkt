@@ -8,7 +8,7 @@
 (require racket/runtime-path racket/path racket/string racket/list racket/match syntax/modresolve
          "core/state.rkt" "core/surface.rkt" "core/define.rkt" "core/ast.rkt" "core/eval.rkt" "core/print.rkt")
 (provide check-module check-file check-string call-with-checked-file call-with-prelude check-forms
-         split-requires prelude? current-implicit)
+         split-requires prelude?)
 
 (define-runtime-path lib-dir "lib")
 (define-runtime-path prelude-path "lib/prelude.rkt")
@@ -27,8 +27,6 @@
          (and (path? name) (equal? (path->string name) "lib") (path? world)
               (equal? (simplify-path (build-path world 'up)) root)))))
 
-;; The modules a dialect's programs require without saying so (affresco: its Html).
-(define current-implicit (make-parameter '()))
 
 ;; A notation (PRINCIPLES.md L5): #lang X reads a file with X/surface.rkt's surface, a procedure
 ;; from the module's forms to bottega forms (ponteggio: (tools (go "1.24")) becomes a Place), if
@@ -80,8 +78,6 @@
 (define (check-forms path forms loaded #:prelude [with-prelude? (not (prelude? path))])
   (define-values (specs declarations) (split-requires forms))
   (when with-prelude? (import-scope! (load-dependency! prelude-path loaded)))
-  (unless (in-library? path)
-    (for ([m (current-implicit)]) (import-scope! (load-dependency! (resolve-module-path m #f) loaded))))
   (for ([s specs])
     (at (syntax-loc s)
       (define file (with-handlers ([exn:fail? (λ (_) #f)])
