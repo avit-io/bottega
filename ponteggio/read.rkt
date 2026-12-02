@@ -1,5 +1,5 @@
 #lang racket/base
-;; Reading a place: a ponteggio.rkt (#lang ponteggio) or a term.rkt (#lang prospettiva), checked,
+;; Reading a place: a ponteggio.rkt (#lang ponteggio) or a term.rkt (#lang bottega), checked,
 ;; a value of it as JSON data: the-place, or another (converged).
 
 (require json prospettiva/render)

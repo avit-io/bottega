@@ -1,4 +1,4 @@
-#lang disegno
+#lang bottega
 ; Capitolo 9 — Le prove come programmi
 ;
 ; Lungo il libro programmi e prove si sono scritti allo stesso modo. Questo capitolo lo dice per

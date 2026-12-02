@@ -1,4 +1,4 @@
-#lang disegno
+#lang bottega
 ; 09 — AWS Parameter Store: la configurazione di un servizio, scritta dopo i test
 ;
 ; Le credenziali sono segreti dichiarati nella firma di main: il piano nomina le variabili

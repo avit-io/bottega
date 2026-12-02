@@ -1,5 +1,5 @@
 #lang racket/base
-;; #lang disegno: the cookbook's dry plans, the same GraphQL as the Chez disegno's (tests/golden),
+;; disegno: the cookbook's dry plans, the same GraphQL as the Chez disegno's (tests/golden),
 ;; and the programs that must be rejected.
 
 (require rackunit racket/file racket/string racket/path racket/runtime-path
@@ -18,7 +18,7 @@
   (define recipe (build-path root "cookbook" (path-replace-extension g #".rkt")))
   (check-equal? (normalize (plan-text recipe)) (file->string (build-path golden g)) (path->string g)))
 
-;; every recipe and chapter 9 check as #lang disegno
+;; every recipe and chapter 9 check as #lang bottega
 (for ([f (append (filter (λ (p) (regexp-match? #rx"^[0-9].*[.]rkt$" (path->string (file-name-from-path p)))) (directory-list (build-path root "cookbook") #:build? #t))   ; disegno's, not the subdirectories
                  (list (build-path root "book" "09-proofs-as-programs.rkt")
                        (build-path root "book" "solutions" "09-proofs-as-programs.rkt")))])

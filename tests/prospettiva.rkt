@@ -1,5 +1,5 @@
 #lang racket/base
-;; #lang prospettiva: the example's projection, as YAML (tests/golden), and the models whose
+;; prospettiva: the example's projection, as YAML (tests/golden), and the models whose
 ;; invariants do not hold.
 
 (require rackunit racket/file racket/string racket/runtime-path
@@ -16,7 +16,7 @@
   (check-true (string-contains? src to))
   (define msg (with-handlers ([exn:fail? exn-message])
                 (let ()
-                  (check-string (cadr (regexp-match #px"^#lang prospettiva\n(.*)$" src))))
+                  (check-string (cadr (regexp-match #px"^#lang bottega\n(.*)$" src))))
                 #f))
   (check-true (and msg (string-contains? msg expected) #t) (format "~a → ~a: expected «~a», got ~s" from to expected msg)))
 

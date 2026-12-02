@@ -1,4 +1,4 @@
-#lang disegno
+#lang bottega
 ; 01 — File: leggere dall'host, costruire, scrivere
 ;
 ; Il programma non tocca il disco: dichiara cosa riceve, (Host "percorso") nella firma di main,

@@ -1,4 +1,4 @@
-#lang disegno
+#lang bottega
 ; Git and kustomize: the GitOps repo as a directory of the plan. The clone reads the world (a
 ; branch moves) and so is not cached; the change is a computation on the directory; commit and
 ; push are an effect. Whoever writes the program says the commits' author: it is their convention.

@@ -1,4 +1,4 @@
-#lang disegno
+#lang bottega
 ; 00 — Le basi: tipi, definizioni, prove
 ;
 ; Disegno è Scheme con i tipi dipendenti, come Pie: `(claim nome tipo)` e poi

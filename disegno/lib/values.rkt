@@ -1,4 +1,4 @@
-#lang disegno
+#lang bottega
 ; Refined values for the plan: the literal stays, the type changes. engine.rkt uses them.
 
 (require bottega/lib/text bottega/lib/paths bottega/lib/net)

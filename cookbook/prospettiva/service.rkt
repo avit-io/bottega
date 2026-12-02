@@ -1,4 +1,4 @@
-#lang prospettiva
+#lang bottega
 ; Un servizio, quattro ambienti: un modello solo, e ogni ambiente ne è una proiezione.
 ;
 ; Il servizio dice com'è fatto una volta (la porta, le repliche); l'ambiente aggiunge dove gira.

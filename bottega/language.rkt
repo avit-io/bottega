@@ -17,5 +17,14 @@
        (let-values ([(specs _) (split-requires forms)])
          ;; the hover tooltips ride on an expression of the body, where check-syntax finds them
          (with-syntax ([(spec ...) (if (prelude? source) specs (cons #'bottega/lib/prelude specs))]
-                       [hover (syntax-property #'(void) 'mouse-over-tooltips tooltips)])
-           #'(#%module-begin (require spec ...) hover))))]))
+                       [hover (syntax-property #'(void) 'mouse-over-tooltips tooltips)]
+                       [file (and (path? source) (path->string source))])
+           ;; a module with a main is a program: running it hands it to whom main's type says
+           (if (and (path? source) (has-main? forms))
+               #'(#%module-begin (require spec ...) hover
+                  (module+ main (require bottega/run) (run-file file)))
+               #'(#%module-begin (require spec ...) hover)))))]))
+
+(define-for-syntax (has-main? forms)
+  (for/or ([f forms])
+    (let ([d (syntax->datum f)]) (and (pair? d) (eq? (car d) 'claim) (pair? (cdr d)) (eq? (cadr d) 'main)))))

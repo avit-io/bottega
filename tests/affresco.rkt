@@ -1,5 +1,5 @@
 #lang racket/base
-;; #lang affresco: the example's proofs reject a wrong program; the runtime turns events into
+;; affresco: the example's proofs reject a wrong program; the runtime turns events into
 ;; patches; and patches turn the old page into the new one.
 
 (require rackunit racket/file racket/string racket/runtime-path
@@ -17,7 +17,7 @@
   (check-true (string-contains? src to))
   (define msg (with-handlers ([exn:fail? exn-message])
                 (let ()
-                  (check-string (cadr (regexp-match #px"^#lang affresco\n(.*)$" src))))
+                  (check-string (cadr (regexp-match #px"^#lang bottega\n(.*)$" src))))
                 #f))
   (check-true (and msg (string-contains? msg expected) #t) (format "~a → ~a: expected «~a», got ~s" from to expected msg)))
 

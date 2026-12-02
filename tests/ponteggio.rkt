@@ -16,7 +16,7 @@
 (define (check-source src)
   (with-handlers ([exn:fail? exn-message])
     (let ()
-      (check-string (cadr (regexp-match #px"^#lang prospettiva\n(.*)$" src))))
+      (check-string (cadr (regexp-match #px"^#lang bottega\n(.*)$" src))))
     #f))
 
 (check-false (check-source (file->string model)))
@@ -102,7 +102,7 @@
   (check-equal? (file->string (in-issue "check" "lands")) "ok\n")
   (check-equal? (file->string (in-issue "check" "converged")) "fail\na dichiara go 1.22, l'atterraggio è 1.24\n")
   (check-equal? (file->string (in-issue "landing")) "go 1.24\nnodejs 22\n")
-  (check-true (string-prefix? (file->string (in-issue "term")) "#lang prospettiva"))
+  (check-true (string-prefix? (file->string (in-issue "term")) "#lang bottega"))
   ;; il lock fissa i commit, e i montaggi sono worktree: a su un branch col nome della issue, b staccato
   (define lock (file->string (in-issue "lock")))
   (check-regexp-match #px"^a [0-9a-f]{40}\nb [0-9a-f]{40}\n$" lock)

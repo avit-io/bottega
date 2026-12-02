@@ -1,4 +1,4 @@
-#lang disegno
+#lang bottega
 ; 06 — Scrivere le proprie garanzie
 ;
 ; Il piano è un dato: le proprietà si scrivono come funzioni sul piano e si provano come

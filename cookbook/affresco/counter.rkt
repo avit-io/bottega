@@ -1,4 +1,4 @@
-#lang affresco
+#lang bottega
 ; Un contatore con un nome: l'architettura di Elm, totale, sul server.
 ;
 ; Il programma è tre cose pure: lo stato iniziale, come un messaggio cambia lo stato, e come lo

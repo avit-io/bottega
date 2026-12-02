@@ -1,4 +1,4 @@
-#lang disegno
+#lang bottega
 ; ArgoCD: sync an application and wait for it to be healthy. The server can be plain or in a
 ; secret (Setting); authentication is a token or a user and password, all secrets.
 ; Syncing is an effect; «is the application healthy?» is an observation, the truth of that moment.

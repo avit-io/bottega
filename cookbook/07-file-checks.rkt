@@ -1,4 +1,4 @@
-#lang disegno
+#lang bottega
 ; 07 — File: che cosa si scrive, e il contenuto guardato da Dagger
 ;
 ; Le directory sono valori del motore. Il programma sa che cosa scrive, e lo prova; del
