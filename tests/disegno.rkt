@@ -19,7 +19,7 @@
   (check-equal? (normalize (plan-text recipe)) (file->string (build-path golden g)) (path->string g)))
 
 ;; every recipe and chapter 9 check as #lang disegno
-(for ([f (append (find-files (λ (p) (regexp-match? #rx"[0-9][^/]*[.]rkt$" (path->string p))) (build-path root "cookbook"))
+(for ([f (append (filter (λ (p) (regexp-match? #rx"^[0-9].*[.]rkt$" (path->string (file-name-from-path p)))) (directory-list (build-path root "cookbook") #:build? #t))   ; disegno's, not the subdirectories
                  (list (build-path root "book" "09-proofs-as-programs.rkt")
                        (build-path root "book" "solutions" "09-proofs-as-programs.rkt")))])
   (check-not-exn (λ () (check-file f)) (path->string f)))

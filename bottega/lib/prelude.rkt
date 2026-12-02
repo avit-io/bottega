@@ -209,6 +209,12 @@
     (nil       (list))
     ((:: x xs) (:: (f x) (map f xs)))))
 
+(claim length (→ (List A) Nat))
+(define (length n)
+  (match n
+    (nil       0)
+    ((:: _ xs) (+ 1 (length xs)))))
+
 ; --- an arity computed by a type: (Fn 2 String R) is (→ String String R) ---
 ; A function of type (∀ ((n Nat)) (Fn n A R)) takes as many A as it is given: the arguments
 ; pick n (the elaborator, by the cases of Fn). collect gathers them into a list, in order.
