@@ -53,23 +53,31 @@
 (check-true (says? (session "(succeeds? (run (exec \"ls\" (list \"/non/esiste\"))))") "false : Bool"))
 (check-true (says? (session "(run (exec \"non-esiste-davvero\" nil))") "non-esiste-davvero: no such program"))
 
-;; the reader: JSON led by the type; extra keys ignored, a missing Maybe is nothing; the errors say where
+;; the reader: JSON led by the type, by the common rule (bottega/data.rkt): a key is the field's
+;; name, a string the constructor's, as written; extra keys ignored, a missing Maybe is nothing
 (define shapes
-  (list "(data Phase running pending crash-loop-back-off)"
+  (list "(data Phase Running Pending CrashLoopBackOff)"
         "(record Pod (name String) (phase Phase) (restarts Nat) (ready Bool) (node (Maybe String)))"))
 (define (read-pods json) (apply session (append shapes (list (format "(read-as (List Pod) (stdout (run (exec \"echo\" (list ~s)))))" json)))))
 
 (check-true (says? (read-pods "[{\"name\":\"a\",\"phase\":\"CrashLoopBackOff\",\"restarts\":14,\"ready\":false,\"extra\":1}]")
-                   "(list (pod \"a\" crash-loop-back-off 14 false nothing)) : (List Pod)"))
+                   "(list (pod \"a\" CrashLoopBackOff 14 false nothing)) : (List Pod)"))
 (check-true (says? (read-pods "[{\"name\":\"a\",\"phase\":\"Unknown\",\"restarts\":0,\"ready\":true}]")
-                   "[0].phase: expected one of running, pending, crash-loop-back-off, found \"Unknown\""))
+                   "[0].phase: expected one of Running, Pending, CrashLoopBackOff, found \"Unknown\""))
+(check-true (says? (read-pods "[{\"name\":\"a\",\"phase\":\"running\",\"restarts\":0,\"ready\":true}]")
+                   "[0].phase: expected one of Running"))                  ; nothing is guessed: no case folding
 (check-true (says? (read-pods "[{\"name\":\"a\",\"phase\":\"Running\",\"ready\":true}]") "[0]: the field restarts is missing"))
 (check-true (says? (read-pods "non è json") "the output is not JSON"))
 (check-true (says? (apply session (append shapes (list "(attempt (read-as Pod (stdout (run (exec \"echo\" (list \"[]\"))))))")))
                    "(failed (unreadable \"the output: expected an object, found []\")) : (Outcome Pod)"))
-;; a key in camelCase is a field in kebab-case
-(check-true (says? (session "(record Meta (last-modified Nat))" "(read-as Meta (stdout (run (exec \"echo\" (list \"{\\\"lastModified\\\": 7}\")))))")
-                   "(meta 7) : Meta"))
+;; a key is the field's name as the tool writes it; another spelling is another field
+(define (read-meta field json) (session (format "(record Meta (~a Nat))" field) (format "(read-as Meta (stdout (run (exec \"echo\" (list ~s)))))" json)))
+(check-true (says? (read-meta "lastModified" "{\"lastModified\": 7}") "(meta 7) : Meta"))
+(check-true (says? (read-meta "last-modified" "{\"lastModified\": 7}") "the field last-modified is missing"))
+;; a refined literal is its text, both ways: read back by the elaborator, its proofs by auto
+(define (read-port json) (session "(require bottega/lib/net)" (format "(read-as Port (stdout (run (exec \"echo\" (list ~s)))))" json)))
+(check-true (says? (read-port "8080") ": Port"))
+(check-true (says? (read-port "99999") "unreadable"))
 
 ;; a session as a module: a line that does not check stops everything before anything runs;
 ;; replay runs every line and says whether the world made one fail

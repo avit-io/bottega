@@ -30,7 +30,8 @@
 (define (oops fmt . args)
   (define msg (apply format fmt args))
   (define loc (here))
-  (raise (exn:fail:bottega (if loc (string-append (srcloc->string loc) ": " msg) msg)
+  (define where (and loc (srcloc->string loc)))  ; a term built by a program has a position without a source
+  (raise (exn:fail:bottega (if where (string-append where ": " msg) msg)
                            (current-continuation-marks)
                            loc)))
 

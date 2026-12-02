@@ -31,3 +31,17 @@
 (let ([dev (render-text model "dev")])
   (check-false (string-contains? dev "hostname"))
   (check-true (string-contains? dev "probe:\n  path: \"/healthz\"\n  port: 8080\n")))
+
+;; One rule both ways (PRINCIPLES.md B4): every environment, written as data and read back as
+;; a Values by the same rule, is the same normal form; the proofs come back by auto.
+(require json bottega/data bottega/core/state bottega/core/term bottega/core/eval
+         (only-in bottega/core/elab infer empty-ctx zonked) bottega/core/surface)
+(call-with-checked-file model
+  (λ ()
+    (define Values (evaluate '() (tglob (resolve 'Values))))
+    (for ([k (global-info (lookup (resolve 'Env)))])
+      (define written (reify 0 (apply-value (evaluate '() (tglob (resolve 'main))) (vglob k '()) 'e)))
+      (define j (string->jsexpr (jsexpr->string (data->jsexpr (term->data written)))))
+      (define e `(the Values ,(json->term Values j '())))
+      (define-values (t _) (infer empty-ctx (parse-expr (datum->syntax #f e))))
+      (check-equal? (reify 0 (evaluate '() (zonked 0 '() t))) written (format "~a, back and forth" k)))))
