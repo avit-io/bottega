@@ -1,6 +1,6 @@
 #lang racket/base
 ;; apply: one for every world (PRINCIPLES.md L4, B5, B6). eval computes a plan (bottega/lib/plan.rkt);
-;; apply walks it: the control (then, branch, otherwise…) is here only, and every request, (ask r),
+;; apply walks it: the control (then, branch, or-else…) is here only, and every request, (ask r),
 ;; goes to the handler of r's line in the table of primitives (Req). A handler is a leaf: it answers,
 ;; or it says why not, and decides nothing. The answer goes back to eval through bind.
 ;;
@@ -8,7 +8,7 @@
 ;;   (register-request! name live [dry])        a handler for the Req constructor name: r tty? → outcome
 ;;   (apply-plan v tty?)                        → (cons 'done value) or (cons 'failed failure)
 ;;   (dry thunk #:trace emit)                   apply without touching the world (B7, plan): every
-;;                                              request goes to its dry handler; otherwise and fail emit
+;;                                              request goes to its dry handler; or-else and fail emit
 ;;
 ;; tty?: nobody reads this step's answer, so a process may talk to the terminal.
 ;; ponytail: the reader (B4) lives here until prospettiva's render shares the same rule.
@@ -72,9 +72,9 @@
 
 ;; The plan's names, by the builtin keys bottega/lib/plan binds (plan-ret, plan-done, …): whatever
 ;; the module that runs the plan calls its own names, a done of its own does not hide the plan's.
-(define plan-names '(Cmd Req ret bind then branch otherwise fail attempt ask read-as
+(define plan-names '(Cmd Req ret bind then branch or-else fail attempt ask read-as
                      done failed exited missing unreadable refused
-                     process chdir environment variable matches effect observation place page))
+                     process chdir environment variable matches arguments effect observation place page))
 (define (with-plan thunk)
   (parameterize ([current-plan (for/hasheq ([n plan-names])
                                  (values n (builtin (string->symbol (format "plan-~a" n)))))])
@@ -114,11 +114,11 @@
      (match (apply-plan (car as) #f)
        [(cons 'done b) (apply-plan (if (true? b) (cadr as) (caddr as)) tty?)]
        [failed failed])]
-    [(eq? h (P 'otherwise))                       ; if a fails, b; then a's failure
+    [(eq? h (P 'or-else))                         ; if a fails, b, and b's answer
      (cond
-       [(dry?) (begin0 (apply-plan (car as) tty?) (trace! '(otherwise)) (apply-plan (cadr as) tty?))]
+       [(dry?) (apply-plan (car as) tty?) (trace! '(or-else)) (apply-plan (cadr as) tty?)]
        [else (match (apply-plan (car as) tty?)
-               [(cons 'failed f) (apply-plan (cadr as) tty?) (cons 'failed f)]
+               [(cons 'failed _) (apply-plan (cadr as) tty?)]
                [done done])])]
     [(eq? h (P 'fail))
      (define msg (vstr-s (force (car as))))

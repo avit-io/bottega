@@ -27,19 +27,21 @@
 
 
 ;; --- banco's world: processes, and the directory they run in (B5: only handlers) ---
-;; A step of a pipe: its argv, and the files its stdin and stdout are, if any.
-(struct step (argv in out append?))
+;; A step of a pipe: its argv, and the files its stdin, stdout and stderr are, if any.
+(struct step (argv in out append? err))
 
 (define (pipeline p)                            ; a Proc → (step …)
   (define as (explicit p))
   (define h (head p))
   (define (str i) (vstr-s (force (list-ref as i))))
   (cond
-    [(eq? h (N 'exec)) (list (step (cons (str 0) (strings (cadr as))) #f #f #f))]
+    [(eq? h (N 'exec)) (list (step (cons (str 0) (strings (cadr as))) #f #f #f #f))]
     [(eq? h (N 'into)) (append (pipeline (car as)) (pipeline (cadr as)))]
     [(eq? h (N 'read-from))                     ; the first step reads the file
      (define s (pipeline (cadr as)))
      (cons (struct-copy step (car s) [in (or (step-in (car s)) (str 0))]) (cdr s))]
+    [(eq? h (N 'errors-to))                     ; every step writes its stderr there
+     (for/list ([s (pipeline (cadr as))]) (if (step-err s) s (struct-copy step s [err (str 0)])))]
     [else                                       ; write-to, append-to: the last step writes it
      ;; ponytail: the innermost redirection wins, the outer file is not created (bash creates it empty)
      (define s (pipeline (cadr as)))
@@ -50,7 +52,8 @@
 (define (shown s)                               ; ls -l < in > out, as a shell would write it
   (string-join (append (step-argv s)
                        (if (step-in s) (list "<" (step-in s)) '())
-                       (if (step-out s) (list (if (step-append? s) ">>" ">") (step-out s)) '()))
+                       (if (step-out s) (list (if (step-append? s) ">>" ">") (step-out s)) '())
+                       (if (step-err s) (list "2>" (step-err s)) '()))
                " "))
 
 (define (file-stream? p) (and (file-stream-port? p) p))
@@ -90,23 +93,32 @@
   (define-values (v _ty) (compute (datum->syntax #f `(the (List String) (list ,@found)))))
   (cons 'done v))
 
+(define (arguments _r _tty?)                    ; (arguments): the script's, from the command line
+  (define-values (v _ty)
+    (compute (datum->syntax #f `(the (List String) (list ,@(vector->list (current-command-line-arguments)))))))
+  (cons 'done v))
+
 (register-request! 'process run-proc)
 (register-request! 'chdir chdir)
 (register-request! 'environment environment)
 (register-request! 'variable variable)
 (register-request! 'matches matches)
+(register-request! 'arguments arguments)
 
 ;; Each step's stdout is the next one's stdin, or its file. The last one writes to the terminal
-;; (tty?) or is captured. stderr always goes to the terminal. Like pipefail: the last code ≠ 0 is the
+;; (tty?) or is captured. stderr goes to the terminal, or to its file. Like pipefail: the last code ≠ 0 is the
 ;; outcome. The files are opened before any process starts: one that cannot be opened runs nothing.
 (define (spawn steps tty?)
   (flush-output (current-output-port))            ; what banco printed comes before what the process prints
   (define opened '())
+  (define errs (make-hash))                       ; one port per stderr file, shared by its steps
   (define (open! s)
     (define in (and (step-in s) (open-input-file (step-in s))))
     (define out (and (step-out s) (open-output-file (step-out s) #:exists (if (step-append? s) 'append 'truncate))))
-    (set! opened (append (filter values (list in out)) opened))
-    (cons in out))
+    (define err (and (step-err s)
+                     (hash-ref! errs (step-err s) (λ () (open-output-file (step-err s) #:exists 'truncate)))))
+    (set! opened (remove-duplicates (append (filter values (list in out err)) opened) eq?))
+    (list in out err))
   (define files
     (with-handlers ([exn:fail:filesystem? (λ (e) (for-each close-port opened) e)])
       (map open! steps)))
@@ -126,7 +138,7 @@
               ([s steps] [f files] [i (in-naturals 1)])
       (define last? (= i (length steps)))
       (define-values (sp o w e)
-        (apply subprocess (or (cdr f) (if last? out #f)) (or (car f) in) err (locate (car (step-argv s))) (cdr (step-argv s))))
+        (apply subprocess (or (cadr f) (if last? out #f)) (or (car f) in) (or (caddr f) err) (locate (car (step-argv s))) (cdr (step-argv s))))
       (when w (close-output-port w))
       (when (and in (not (eq? in (current-input-port)))) (close-input-port in))
       (when e (thread (λ () (copy-port e (current-error-port)) (close-input-port e))))

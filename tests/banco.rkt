@@ -52,6 +52,24 @@
 (check-true (says? (session "(attempt (run (exec \"ls\" (list \"/non/esiste\"))))") "(failed (exited 2 \"ls /non/esiste\")) : (Outcome Out)"))
 (check-true (says? (session "(succeeds? (run (exec \"ls\" (list \"/non/esiste\"))))") "false : Bool"))
 (check-true (says? (session "(run (exec \"non-esiste-davvero\" nil))") "non-esiste-davvero: no such program"))
+;; or-else is bash's ||: the second's answer is the plan's
+(check-true (says? (session "(or-else (ls \"/non/esiste\") (echo \"ripiego\"))") "ripiego"))
+(check-true (says? (session "(or-else (echo \"primo\") (echo \"mai\"))") "primo"))
+(check-false (says? (session "(or-else (echo \"primo\") (echo \"mai\"))") "mai"))
+
+;; stderr: to a file with errors-to, dropped with quiet
+(define err-file (make-temporary-file))
+(void (session (format "(errors-to ~s (ls \"/non/esiste\"))" (path->string err-file))))
+(check-true (says? (file->string err-file) "/non/esiste"))
+(delete-file err-file)
+(check-equal? (with-output-to-string
+                (λ () (parameterize ([current-error-port (current-output-port)])
+                        (session "(quiet (ls \"/non/esiste\"))"))))
+              "")
+
+;; a script's arguments: (args), none at the prompt
+(parameterize ([current-command-line-arguments (vector "uno" "due")])
+  (check-true (says? (session "args") "(list \"uno\" \"due\") : (List String)")))
 
 ;; the reader: JSON led by the type, by the common rule (bottega/data.rkt): a key is the field's
 ;; name, a string the constructor's, as written; extra keys ignored, a missing Maybe is nothing

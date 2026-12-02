@@ -182,7 +182,10 @@
      (expeditor-configure)
      (current-expeditor-reader (λ (in) (read-syntax 'banco in)))
      (current-expeditor-completer complete)
-     (call-with-expeditor (λ (read) (k (λ () (read #:prompt (prompt-text))))))
+     ;; ponytail: a plain prompt; expeditor pads the rows after the first with the prompt's raw
+     ;; length, escapes included (ee.rkt, phantom-prompt), and the line breaks. Colour it when fixed there.
+     (define (plain s) (regexp-replace* #rx"\033\\[[0-9;]*m" s ""))
+     (call-with-expeditor (λ (read) (k (λ () (read #:prompt (plain (prompt-text)))))))
      (with-handlers ([exn:fail:filesystem? void])
        (define h (current-expeditor-history))
        (write-to-file (take h (min 1000 (length h))) history-file #:exists 'truncate))]
@@ -248,11 +251,13 @@
   (when (saved-file) (printf "~a\n" (paint 'ink-muted (format "session: ~a" (saved-file))))))
 
 ;;   racket banco/main.rkt           the prompt
-;;   racket banco/main.rkt FILE      a #lang banco script: checked whole, then run (also as #!/usr/bin/env banco)
+;;   racket banco/main.rkt FILE ARG… a #lang banco script: checked whole, then run (also as #!/usr/bin/env banco);
+;;                                   the ARGs are the script's (args)
 (define (prompt) (call-with-session (λ () (with-reader repl))))
 
 (module+ main
   (match (current-command-line-arguments)
     [(vector) (prompt)]
-    [(vector file) (dynamic-require `(submod (file ,(path->string (path->complete-path file))) main) #f)]
-    [_ (eprintf "usage: banco [FILE]\n") (exit 2)]))
+    [(vector file args ...)
+     (parameterize ([current-command-line-arguments (list->vector args)])
+       (dynamic-require `(submod (file ,(path->string (path->complete-path file))) main) #f))]))

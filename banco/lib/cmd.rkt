@@ -57,3 +57,7 @@
 ; runs in (cd), when it runs.
 (claim host (→ String Directory))
 (define (host p) (%host-dir p))
+
+; The arguments the script was run with (banco script.rkt a b), none at the prompt.
+(claim args (Cmd (List String)))
+(define args (ask arguments))

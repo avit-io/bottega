@@ -36,13 +36,13 @@
     (for ([ev (cdr p)])
       (match ev
         [(list 'if ch b) (printf "# if ~a → ~a\n" (chain->graphql ch) (if b "true" "false"))]
-        [(list 'otherwise) (displayln "# if something before fails:")]
+        [(list 'or-else) (displayln "# if something before fails:")]
         [(list 'fails msg) (printf "# fails: ~a\n" msg)]
         [(list 'output ch) (displayln (chain->graphql ch))]))))
 
 ;; Every outcome of the branches, dry: the common apply, with each observation answered from
 ;; prefix (then #t), again and again until every answer has been tried.
-;; → ((taken . events) …), events (if chain bool), (output chain), (fails message), (otherwise).
+;; → ((taken . events) …), events (if chain bool), (output chain), (fails message), (or-else).
 (define answers (make-parameter #f))              ; dry: a procedure, the chain of an observation → bool
 
 (define (all-plans entry)

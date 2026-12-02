@@ -10,7 +10,7 @@ un `apply` solo lo esegue, chiedendo ogni passo al mondo a cui appartiene. I pri
 Un mondo non è un linguaggio a parte, è un vocabolario. Porta le sue **descrizioni** (un
 container, un processo, un luogo), le sue righe nella tabella delle primitive (`Req`, in
 `bottega/lib/plan.rkt`) e un gestore che le soddisfa. Il controllo (`then`, `branch`, `bind`,
-`otherwise`, `attempt`) è uno solo, quello del piano comune. Quindi i mondi si compongono in uno
+`or-else`, `attempt`) è uno solo, quello del piano comune. Quindi i mondi si compongono in uno
 stesso piano, e una teoria su un piano, come «il test viene prima del deploy», guarda dentro
 tutti i mondi.
 
