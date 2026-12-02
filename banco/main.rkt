@@ -9,7 +9,7 @@
 ;;   ,plan e   the plan of e, without running it      ,type e   its type      ,quit, exit or Ctrl-D
 ;; At the prompt a call to a name that is not in scope but is a program, (git "status"), is
 ;; (run (exec "git" (list "status"))).
-;; ponytail: the programs come from PATH; inside a ponteggio place they will be the landing's tools (P5).
+;; Inside a ponteggio place the programs are the place's tools, PONTEGGIO_PATH (P5); outside, PATH.
 ;; ponytail: the line is coloured as Racket (expeditor), not yet by what it does (Ocra roles, after the check).
 
 (require racket/match racket/list racket/string racket/port racket/pretty bottega/apply
@@ -59,8 +59,29 @@
 ;;   (ls (glob "*.go")) → the glob first, its paths spliced in (argv, below)
 ;; The binders of λ, claim, define, data and record are left alone. Nothing else: which world
 ;; answers a step is said by its request, in the plan (B6).
+;; Inside a ponteggio place the programs are its tools (P5): those in PONTEGGIO_PATH, the landing's
+;; PATH, which the door exports. A program of the host that the place does not declare is not a
+;; name: the line is refused before anything runs. (exec "name" …) is the service door, explicit.
+(define (place-path) (getenv "PONTEGGIO_PATH"))
+
+(define (tool-path name)
+  (define p (place-path))
+  (if p
+      (for/first ([d (string-split p ":")]
+                  #:when (let ([f (build-path d name)]) (and (file-exists? f) (memq 'execute (file-or-directory-permissions f)))))
+        (build-path d name))
+      (find-executable-path name)))
+
+(define (locate name) (or (tool-path name) (find-executable-path name)))   ; the place's first, for exec too
+
 (define (program? x)
-  (and (symbol? x) (not (scope-ref x)) (find-executable-path (symbol->string x)) #t))
+  (and (symbol? x) (not (scope-ref x))
+       (let ([name (symbol->string x)])
+         (cond [(tool-path name) #t]
+               [(find-executable-path name)
+                (raise (exn:fail:bottega (format "~a: not a tool of this place (declare it, or (exec ~s …))" name name)
+                                         (current-continuation-marks) #f))]
+               [else #f]))))
 
 (define (hosts d)
   (match d
@@ -189,7 +210,7 @@
 
 (define (run-proc r tty?)                       ; (process p)
   (define steps (pipeline (car (explicit r))))
-  (define missing (for/first ([s steps] #:unless (find-executable-path (car s))) (car s)))
+  (define missing (for/first ([s steps] #:unless (locate (car s))) (car s)))
   (if missing
       (cons 'failed (failure 'missing missing))
       (spawn steps tty?)))
@@ -232,7 +253,7 @@
               ([s steps] [i (in-naturals 1)])
       (define last? (= i (length steps)))
       (define-values (sp o w e)
-        (apply subprocess (if last? out #f) in err (find-executable-path (car s)) (cdr s)))
+        (apply subprocess (if last? out #f) in err (locate (car s)) (cdr s)))
       (when w (close-output-port w))
       (when (and in (not (eq? in (current-input-port)))) (close-input-port in))
       (when e (thread (λ () (copy-port e (current-error-port)) (close-input-port e))))
@@ -313,7 +334,7 @@
     (λ ()
       (unless found
         (set! found
-              (for*/list ([d (string-split (or (getenv "PATH") "") ":")]
+              (for*/list ([d (string-split (or (place-path) (getenv "PATH") "") ":")]
                           #:when (directory-exists? d)
                           [f (with-handlers ([exn:fail? (λ (_) '())]) (directory-list d))])
                 (string->symbol (path->string f)))))

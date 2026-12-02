@@ -1,7 +1,7 @@
 #lang racket/base
 ;; banco: a line is checked before anything runs, a plan runs, and every failure is a value.
 
-(require rackunit racket/port racket/runtime-path banco/main)
+(require rackunit racket/port racket/file racket/runtime-path banco/main)
 
 ;; The output of a session made of these lines (colours are off: the output is not a terminal).
 (define (session . lines)
@@ -115,3 +115,16 @@
 (check-true (says? (session "(then (setenv \"BANCO_TEST\" \"visto\") (sh \"-c\" \"echo $BANCO_TEST\"))") "visto"))
 (check-true (says? (session "(setenv \"A=B\" \"x\")") "not a variable name"))
 (check-true (says? (session "pwd") (regexp-replace #rx"/$" (path->string (current-directory)) "")))
+
+;; Inside a place the programs are its tools (P5): PONTEGGIO_PATH, the landing's PATH. A program
+;; of the host the place does not declare is refused before anything runs; exec is the service door.
+(define tools (make-temporary-directory))
+(with-output-to-file (build-path tools "saluta") (λ () (printf "#!/bin/sh\necho \"$@\"\n")))
+(file-or-directory-permissions (build-path tools "saluta") #o755)
+(parameterize ([current-environment-variables (environment-variables-copy (current-environment-variables))])
+  (putenv "PONTEGGIO_PATH" (path->string tools))
+  (check-true (says? (session "(saluta \"dal luogo\")") "dal luogo"))
+  (check-true (says? (session "(ls \"/\")") "ls: not a tool of this place"))
+  (check-false (says? (session "(then (echo \"partito\") (ls))") "partito"))
+  (check-true (says? (session "(exec \"ls\" (list \"-d\" \"/\"))") "/")))
+(delete-directory/files tools)
