@@ -155,9 +155,14 @@
     (delete-directory (build-path dir "a" "sub"))
     (delete-directory (in-issue "mnt" "a" "sub")))
   (define flake (file->string (in-issue ".ponteggio" "flake.nix")))
-  (check-true (string-contains? flake "projection.lib.ponteggio {"))
+  ;; l'istanza non vede il termine: riceve i repo e landing, un link come term
+  (check-true (string-contains? flake "projection.lib.cantiere.env {"))
   (check-true (string-contains? flake "github:avit-io/bottega"))
-  (check-true (string-contains? flake "tools = { };"))   ; nessun repo ha un flake
+  (check-true (string-contains? flake "repos = { };"))   ; nessun repo ha un flake
+  (check-true (string-contains? flake "landing = builtins.readFile ./landing;"))
+  (check-false (string-contains? flake "term.rkt"))
+  (check-true (link-exists? (in-issue "landing")))
+  (check-equal? (file->string (in-issue ".ponteggio" "landing")) "go 1.24\nnodejs 22\n")
   ;; il lavoro fatto nel montaggio: a passa a 1.24, e la issue si chiude
   (mounted "a" "(tools (go \"1.24\"))\n(services (postgres 5432))\n")
   (define-values (_ closed?) (compose))
@@ -166,7 +171,7 @@
   ;; la proiezione scelta nella issue
   (issue (string-append (uses "write" "read") "(projection \"git+file:///altrove\" \"lib.shell\")\n"))
   (compose)
-  (check-true (string-contains? (file->string (in-issue ".ponteggio" "flake.nix")) "projection.lib.shell {"))
+  (check-true (string-contains? (file->string (in-issue ".ponteggio" "flake.nix")) "projection.lib.shell.env {"))
   ;; b si legge soltanto: se la issue chiede go 1.27, non si apre, e il messaggio dice perché
   (issue (string-append (uses "write" "read") "(tools (go \"1.27\"))\n"))
   (check-regexp-match #rx"b si legge soltanto e dichiara go 1.24, ma l'atterraggio è 1.27" (error-of compose))
@@ -183,6 +188,20 @@
   (delete-file (in-issue "mnt" "b" "ponteggio.rkt"))
   (define-values (only-a __) (compose))
   (check-equal? (names only-a) '(("go" "1.24")))
+  ;; uno senza ponteggio.rkt ma con flake.nix: i suoi vincoli li riflette l'istanza della issue, dal
+  ;; montaggio così com'è; un read finto dice con che cosa lo si chiama
+  (display-to-file "{ }\n" (in-issue "mnt" "b" "flake.nix"))
+  (define asked #f)
+  (define-values (with-b ___)
+    (parameterize ([current-reflect (λ (gen attr repos)
+                                      (set! asked (list gen attr repos))
+                                      (hash "b" (hasheq 'go "1.24" 'agda "")))])
+      (compose)))
+  (check-equal? asked (list (in-issue ".ponteggio") "lib.cantiere" (list (cons "b" (in-issue "mnt" "b")))))
+  (check-equal? (names with-b) '(("agda" "") ("go" "1.24")))
+  (check-equal? (file->string (in-issue "landing")) "agda\ngo 1.24\n")
+  (check-true (string-contains? (file->string (in-issue ".ponteggio" "flake.nix")) "\"b\" = inputs.repo-1;"))
+  (delete-file (in-issue "mnt" "b" "flake.nix"))
   ;; un ref che non c'è, una directory che non è un repo, una issue senza ingressi, una senza issue
   (make-directory* (build-path dir "c"))
   (issue (format "(uses (c ~s main read))\n" (path->string (build-path dir "c"))))

@@ -134,10 +134,10 @@ scrive due file, da non modificare a mano:
   teoremi d'ingresso provati con `auto`, `converged` e `the-place`: **il luogo con l'atterraggio,
   presentato come un repo**. Se un teorema non vale la issue non si compone, e il messaggio lo
   dice con i nomi: «sito si legge soltanto e dichiara go 1.24, ma l'atterraggio è 1.27»;
-- `flake.nix`: la proiezione su `term.rkt`. Di default `bottega.lib.ponteggio`, la stessa
-  funzione di un repo da solo; `(projection "flake" "attributo")` nella issue ne sceglie
-  un'altra, con la stessa forma `{ file, tools }`. Dentro la directory, `nix develop` dà
-  l'ambiente della issue.
+- `flake.nix`: la devShell, fatta da un'istanza che legge `landing` e i flake dei repo, non il
+  termine (vedi «La proiezione è un'interfaccia», §4). Di default `bottega.lib.cantiere`;
+  `(projection "flake" "attributo")` nella issue ne sceglie un'altra, con la stessa forma
+  `{ read, env }`. Dentro la directory, `nix develop` dà l'ambiente della issue.
 
 Uno strumento è un attributo di nixpkgs, o un pacchetto che il flake di un repo esporta (dagger
 da bottega, agda da piforge attraverso il sito). Un pacchetto senza versione, come un wrapper, si
@@ -154,7 +154,7 @@ Un luogo si scrive in `#lang ponteggio`, a sezioni, tutte facoltative e ciascuna
 (tools (go "1.24") (golangci-lint "1.61") (agda))    ; «almeno»; senza versione: qualunque
 (services (postgres 5432))                           ; due servizi sulla stessa porta: errore
 (secrets DB_PASSWORD)                                ; solo il nome
-(projection "github:avit-io/bottega" "lib.ponteggio") ; solo una issue: chi fa la devShell
+(projection "github:avit-io/bottega" "lib.cantiere") ; in quale mondo vive: l'istanza (§4)
 ```
 
 La superficie (`surface.rkt`) lo riscrive in un valore `the-place : Place` di
@@ -171,14 +171,92 @@ Il tipo d'accesso decide il vincolo: chi si può scrivere può salire, chi si le
 - alla chiusura: ogni ingresso in scrittura dichiara esattamente l'atterraggio (`Converged`);
 - i segreti compaiono solo come nomi: non è un teorema, è la forma del dato.
 
+### La proiezione è un'interfaccia
+
+Ponteggio dice *che cosa* serve, e lo prova; *che cosa vuol dire* in un mondo concreto non lo sa.
+Un'azienda ha il suo modo di fare un ambiente di lavoro (un flake di base, le sue CA, le sue
+sorgenti private, le sue credenziali); una persona ha nixpkgs e basta. Ponteggio non traduce
+nessuno dei due: una tabella al centro che dice «go, da loro, è questo» andrebbe mantenuta
+per ogni mondo, e sarebbe rigida per costruzione.
+
+**L'istanza non vede il termine.** Il termine resta in prospettiva, unica fonte del dichiarato;
+verso Nix non passa né il termine né una sua traduzione. Passa un'osservazione, come per chiunque
+altro nel luogo: il file `landing` (§7), una riga per strumento, `go 1.26` o `mage`. Un'istanza
+legge `landing` come un programma di Plan 9 legge `/proc`: non sa come è stato calcolato, sa che
+è vero.
+
+Un'istanza è un flake che esporta due funzioni, nel suo vocabolario:
+
+| funzione | firma | che cosa fa |
+|---|---|---|
+| `read` | sorgente di un repo → `{ <strumento> = "<versione>"; }` | riflette i vincoli di un repo che non ha `ponteggio.rkt` |
+| `env` | `{ repos, landing }` → devShell | l'ambiente dei repo (nome → flake, al commit del lock), con le versioni di `landing` |
+
+Ponteggio sa solo ordinare versioni. I nomi che entrano da `read` sono gli stessi che `env` ritrova
+in `landing`: **l'istanza parla a se stessa attraverso ponteggio**, e nessuno traduce. Il resto del
+mondo (la cache, le sorgenti private, le CA, gli hook) non passa dal termine: `env` lo prende dai
+flake dei repo, che lo dicono già.
+
+`read` guarda il montaggio così com'è, non il commit del lock: il lavoro in corso conta, come per un
+`ponteggio.rkt`, ed è così che la convergenza si vede. `compose` lo chiama con l'istanza fissata dal
+flake della issue, e un repo con `ponteggio.rkt` si legge in Racket, senza chiedere a nessuno.
+
+```nix
+# .ponteggio/flake.nix: scritto prima di unificare, dipende solo dal lock e dall'istanza
+devShells.x86_64-linux.default = projection.lib.cantiere.env {
+  repos = { "b" = inputs.repo-1; };
+  landing = builtins.readFile ./landing;
+};
+```
+
+Il tipo sta al centro, la semantica fuori: l'istanza riceve un atterraggio già provato (reticolo,
+porte, percorsi) e non deve controllare niente, tranne che il suo mondo abbia davvero ciò che
+`landing` chiede: una versione che non c'è è un errore, non un ripiego silenzioso. Servizi e
+segreti seguiranno la stessa regola quando avranno i loro file (`svc/`, `secret/`, §7): la porta
+del namespace chiederà all'istanza che cosa vuol dire un segreto, e monterà solo quello.
+
+Bottega porta l'istanza di default, il **cantiere vuoto** (`lib.cantiere`): `read` non riflette
+niente (un repo di questo mondo ha il suo `ponteggio.rkt`), `env` fa di ogni riga di `landing` un
+attributo di nixpkgs almeno alla versione, o un pacchetto esportato da un repo. Un'istanza aziendale
+vive nel flake dell'azienda, accanto al resto, e non chiede di cambiarne una riga: bottega non sa
+che esiste.
+
+### Chi sceglie l'istanza
+
+Come in Haskell, l'istanza si risolve, non si passa a mano ogni volta. Ogni luogo può dire in
+quale mondo vive:
+
+```racket
+(projection "git+https://git.example/infra" "lib.ponteggio")
+```
+
+Un repo aziendale lo scrive nel suo `ponteggio.rkt`, una volta, e vale per ogni issue che lo
+monta: è la sua istanza *in scope*. Un repo che non ha `ponteggio.rkt`, o non lo dice, non ha
+preferenze. La issue può dirlo per sé, e per i repo che non si possono modificare.
+
+La scelta è un'altra dimensione del reticolo (§2), con le stesse regole delle versioni:
+
+- nessuno la dichiara ⊑ una qualsiasi: chi tace accetta quella degli altri;
+- la stessa istanza dichiarata da più luoghi è quell'istanza;
+- due istanze diverse sono ⊥: un ambiente solo non può vivere in due mondi. È la
+  **coerenza** delle typeclass, e diventa un teorema d'ingresso accanto a `Lands`: «api vive in
+  git.example/infra, sito in github:avit-io/bottega: o uno dei due cambia, o erano due issue»;
+- se alla fine nessuno l'ha dichiarata, vale quella di default: il cantiere vuoto.
+
+Così una issue di lavoro non dice niente di nuovo: i suoi repo dichiarano già il mondo
+aziendale, e l'atterraggio lo eredita. Una issue personale non lo dice, e resta su nixpkgs.
+
 ## 5. Che cosa resta fuori, per ora
 
 - le versioni che non sono numeri (`rc`, `beta`, un commit): per ora una versione è una sequenza
   di naturali, e l'ordine è quello lessicografico;
 - i servizi (database e simili): dichiarati, ma come si avviano si decide alla proiezione;
-- i repo che non si possono modificare: la loro dichiarazione sta in un catalogo fuori dal repo.
-  Il catalogo dei repo di lavoro vive in uno spazio di lavoro, **non in bottega**, che è pubblico;
-- i segreti: nell'ambiente entrano solo i nomi; da dove vengono i valori lo decide la proiezione.
+- i repo senza `ponteggio.rkt`: niente catalogo, che non convergerebbe mai (la chiusura legge la
+  dichiarazione al commit del repo). Ciò che dichiarano già nel loro flake lo riflette l'istanza
+  (`read`, §4); un repo senza nemmeno quello non dichiara niente, e la issue dice per lui ciò che
+  serve;
+- la coerenza dell'istanza (§4, «Chi sceglie l'istanza»): per ora la sceglie solo la issue;
+- i segreti: nel termine entrano solo i nomi; che cosa vogliono dire lo deciderà l'istanza (§4).
 
 ## 6. Entrare, lavorare, uscire
 
@@ -267,7 +345,7 @@ dell'ambiente: non si costruisce un filesystem sopra tutto.
   mnt/<repo>/     i repo, in lettura o in scrittura secondo la issue; dentro sono anche ai
                   loro percorsi di sempre (§6)
   git/<repo>/     dentro: il .git comune del repo, a cui porta il .git del worktree
-  landing         le versioni d'atterraggio, una per strumento
+  landing         le versioni d'atterraggio, una per strumento: ciò che l'istanza legge (§4)
   svc/<name>/     status, port, log, ctl (start | stop), come /proc/n/ctl
   secret/<name>   alla factotum: dice solo se il segreto c'è, il valore non si legge mai
   sessions/<n>/   chi è attaccato (shell, claude): who, ctl (kill)
@@ -321,6 +399,10 @@ ambienti descrivono dove.
 3. il lock e il namespace: il ref degli ingressi diventa vero (lock, worktree in `mnt/`); l'ambiente
    vede solo i montaggi (bwrap); `term`, `landing`, `check/`, `status`. Fatto, con un `enter` minimo
    (una sessione tmux col nome della issue, ogni finestra nel luogo);
+   b. la proiezione come interfaccia (§4): l'istanza `{ read, env }` legge `landing` e i flake
+      dei repo, non il termine; `lib.cantiere` di default; `read` sui montaggi senza
+      `ponteggio.rkt`. Fatto. Poi: un'istanza aziendale, fuori da bottega; la coerenza come
+      teorema d'ingresso;
 4. `ponteggio enter`: la sessione sull'ambiente. Fatto in parte: i repo ai percorsi di sempre, la
    porta che parte da dove la si apre, una finestra per repo (§6);
 5. la chiusura: `Converged` e `ctl close`, che rifiuta finché i repo non combaciano;

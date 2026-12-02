@@ -102,12 +102,21 @@
         '';
       };
 
-      # A place as a devShell: a repo's ponteggio.rkt, or an issue's term.rkt, whose tools are the
-      # landing (ponteggio/ARCHITECTURE.md §3). Import from derivation: Nix runs the place to know
-      # the packages, once per version of the file.
-      #   devShells.default = bottega.lib.ponteggio { file = ./ponteggio.rkt; };
-      # A tool is a nixpkgs attribute, or one of `tools`, at least at the declared version.
+      # A tool { name, version } as a package: a nixpkgs attribute, or one of `tools`, at least at
+      # the version. A package without a version (a wrapper) passes only a tool declared without one.
       # ponytail: a pre-release (1.0.0-beta.28) is compared by its numbers only, like a Version (§5).
+      package = tools: t:
+        let
+          p = (pkgs // tools).${t.name} or (throw "ponteggio: ${t.name} is neither in nixpkgs nor in tools");
+          release = v: builtins.head (builtins.split "-" v);
+        in if t.version == "" then p
+           else if !(p ? version) then throw "ponteggio: ${t.name} ${t.version} declared, but the package has no version"
+           else if pkgs.lib.versionAtLeast (release p.version) t.version then p
+           else throw "ponteggio: ${t.name} ${t.version} declared, ${p.version} available";
+
+      # A repo's place as a devShell: its ponteggio.rkt, whose tools are its landing (§3). Import from
+      # derivation: Nix runs the place to know the packages, once per version of the file.
+      #   devShells.default = bottega.lib.ponteggio { file = ./ponteggio.rkt; };
       ponteggio = { file, tools ? { }, shellHook ? "" }:
         let
           json = pkgs.runCommand "ponteggio-place.json" { } ''
@@ -115,15 +124,24 @@
             ${projector}/bin/ponteggio-project ${file} > $out
           '';
           place = builtins.fromJSON (builtins.readFile json);
-          release = v: builtins.head (builtins.split "-" v);
-          # A package without a version (a wrapper) passes only a tool declared without one.
-          package = t:
-            let p = (pkgs // tools).${t.name} or (throw "ponteggio: ${t.name} is neither in nixpkgs nor in tools");
-            in if t.version == "" then p
-               else if !(p ? version) then throw "ponteggio: ${t.name} ${t.version} declared, but the package has no version"
-               else if pkgs.lib.versionAtLeast (release p.version) t.version then p
-               else throw "ponteggio: ${t.name} ${t.version} declared, ${p.version} available";
-        in pkgs.mkShell { packages = map package place.tools; inherit shellHook; };
+        in pkgs.mkShell { packages = map (package tools) place.tools; inherit shellHook; };
+
+      # The empty building site: the default instance of an issue (ponteggio/ARCHITECTURE.md §4).
+      # It never sees the term: `env` reads the landing file, "name version" or "name" per line, and
+      # takes the tools that are not in nixpkgs from the repos' packages; `read` reflects nothing,
+      # since a repo of this world says what it needs in its ponteggio.rkt.
+      # ponytail: two repos exporting the same tool: the last one wins, whatever its version.
+      cantiere = {
+        read = _: { };
+        env = { repos, landing }:
+          let
+            tools = builtins.foldl' (acc: r: acc // (r.packages.${system} or { })) { } (builtins.attrValues repos);
+            line = l: let w = pkgs.lib.splitString " " l; in
+              { name = builtins.head w; version = if builtins.length w > 1 then builtins.elemAt w 1 else ""; };
+          in pkgs.mkShell {
+            packages = map (l: package tools (line l)) (builtins.filter (l: l != "") (pkgs.lib.splitString "\n" landing));
+          };
+      };
 
       # An affresco program: compiling it checks its types and proofs; bin/<name> PORT serves it.
       #   bottega.lib.affresco { src = ./.; program = "app.rkt"; name = "app"; }
@@ -144,7 +162,7 @@
         counter = affresco { src = ./cookbook/affresco; program = "counter.rkt"; name = "counter"; };
       };
 
-      lib = { inherit prospettiva affresco ponteggio; };
+      lib = { inherit prospettiva affresco ponteggio cantiere; };
 
       # nix flake check: the example's theorems, and the test suite.
       checks.${system} = {

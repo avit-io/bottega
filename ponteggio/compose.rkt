@@ -7,17 +7,18 @@
 ;;                       della issue, in lettura staccati
 ;;   DIR/term            il termine: la issue, i luoghi dei montaggi letti dal loro ponteggio.rkt, la
 ;;                       composizione, i teoremi d'ingresso, e the-place con l'atterraggio
-;;   DIR/landing         le versioni d'atterraggio, una per strumento
+;;   DIR/landing         le versioni d'atterraggio, una per strumento: «nome versione», o «nome»
 ;;   DIR/check/<nome>    ok | fail, all'ultima composizione
 ;;   DIR/status          composed | failed
-;;   DIR/.ponteggio/     term.rkt e flake.nix: la devShell del luogo, la proiezione (di default
-;;                       bottega.lib.ponteggio) su term.rkt; gli strumenti che non sono in nixpkgs
-;;                       vengono dai flake dei repo, al commit del lock
+;;   DIR/.ponteggio/     term.rkt, landing e flake.nix: la devShell del luogo. L'istanza (di default
+;;                       bottega.lib.cantiere) non vede il termine: legge landing, come chiunque nel
+;;                       luogo, e i flake dei repo al commit del lock (ARCHITECTURE.md §4)
+;; Un montaggio senza ponteggio.rkt ma con flake.nix: i suoi vincoli li riflette l'istanza (read).
 ;; Tutto tranne ponteggio.rkt, lock e mnt/ si rigenera a ogni composizione.
 
 (require racket/list racket/string racket/pretty racket/file racket/port racket/system json
          bottega/core/state (only-in bottega/core/primitives version<=?) "read.rkt")
-(provide compose-issue git)
+(provide compose-issue git current-reflect)
 
 (define (field h k [default #f]) (hash-ref h k default))
 (define (expand p) (simplify-path (path->complete-path (expand-user-path p))))
@@ -87,11 +88,35 @@
                  [else (list "-b" branch d commit)])))
   dest)
 
-;; Il ponteggio.rkt di un montaggio. Un repo che non ne ha uno non dichiara niente: la issue dice per
-;; lui ciò che serve, finché il repo non lo dice da sé.
-(define (declaration dest)
+;; Ciò che dichiara un montaggio: il suo ponteggio.rkt; se non ce l'ha, ciò che l'istanza riflette dal
+;; suo flake (reflected: tool → versione); se nemmeno, niente: la issue dice per lui ciò che serve.
+(define (declaration dest reflected)
   (define file (build-path dest "ponteggio.rkt"))
-  (if (file-exists? file) (read-place file) (hasheq)))
+  (cond [(file-exists? file) (read-place file)]
+        [reflected (hasheq 'tools (for/list ([n (sort (hash-keys reflected) symbol<?)])
+                                    (hasheq 'name (symbol->string n) 'version (hash-ref reflected n))))]
+        [else (hasheq)]))
+
+(define (reflects? dest)
+  (and (not (file-exists? (build-path dest "ponteggio.rkt"))) (file-exists? (build-path dest "flake.nix"))))
+
+;; read dell'istanza sui montaggi così come sono: il lavoro in corso conta, come per ponteggio.rkt.
+;; (gen attr ((nome . percorso) …)) → hash nome → (hasheq tool → versione). L'istanza è quella che
+;; fissa il flake della issue. Un parametro, così i test non chiamano nix.
+(define current-reflect
+  (make-parameter
+   (λ (gen attr repos)
+     (define nix (or (find-executable-path "nix") (oops* "nix non è nel PATH: serve a leggere i repo senza ponteggio.rkt")))
+     (define expr
+       (format "let i = (builtins.getFlake ~s).inputs.projection.~a; in builtins.mapAttrs (_: i.read) { ~a}"
+               (string-append "path:" (path->string gen)) attr
+               (string-append* (for/list ([r repos]) (format "~s = /. + ~s; " (car r) (path->string (cdr r)))))))
+     (define out (open-output-string))
+     (define err (open-output-string))
+     (unless (parameterize ([current-output-port out] [current-error-port err])
+               (system* nix "eval" "--json" "--impure" "--expr" expr))
+       (oops* "l'istanza non legge i repo: ~a" (string-trim (get-output-string err))))
+     (for/hash ([(k v) (string->jsexpr (get-output-string out))]) (values (symbol->string k) v)))))
 
 (define (dotted v) (if (equal? v "") "qualunque" v))
 
@@ -140,9 +165,21 @@
   (define mnt (build-path dir "mnt"))
   (make-directory* mnt)
   (define dests (for/list ([il lock]) (mount! (car il) (cdr il) mnt issue-name)))
+  ;; la devShell dipende solo dal lock e dall'istanza: si scrive prima di unificare, e read usa
+  ;; l'istanza che fissa
+  (define gen (build-path dir ".ponteggio"))
+  (make-directory* gen)
+  (define proj (field here 'projection))
+  (define attr (if proj (field proj 'function) "lib.cantiere"))
+  (put (build-path gen "flake.nix")
+       (flake (if proj (field proj 'flake) bottega) attr
+              (for/list ([il lock] [d dests] #:when (file-exists? (build-path d "flake.nix")))
+                (list (field (car il) 'name) (repo-dir (car il)) (cdr il)))))
+  (define to-reflect (for/list ([i inputs] [d dests] #:when (reflects? d)) (cons (field i 'name) d)))
+  (define reflected (if (null? to-reflect) (hash) ((current-reflect) gen attr to-reflect)))
   (define places
     (for/list ([i inputs] [d dests])
-      (define p (declaration d))
+      (define p (declaration d (hash-ref reflected (field i 'name) #f)))
       (unless (null? (field p 'inputs '()))
         (oops* "~a: solo una issue ha ingressi, e ~a ne ha" (field i 'name) (field i 'name)))
       p))
@@ -164,8 +201,6 @@
        (define converged (converged? ns))
        (claim the-place Place)
        (define the-place (place (list) (land ns) (services ns) (secrets-of ns) nothing auto)))))
-  (define gen (build-path dir ".ponteggio"))
-  (make-directory* gen)
   (define term (build-path gen "term.rkt"))
   (call-with-output-file term #:exists 'truncate
     (λ (out)
@@ -197,33 +232,29 @@
   (define converged? (read-value term 'converged))
   (for ([t '("paths" "ports" "lands")]) (mark! t "ok"))
   (mark! "converged" (if converged? "ok" "fail"))
-  (put (build-path dir "landing")
-       (string-append* (for/list ([t (field landed 'tools)]) (format "~a ~a\n" (field t 'name) (dotted (field t 'version))))))
+  ;; landing: quello che l'istanza legge, nel flake e alla radice (un link, come term)
+  (put (build-path gen "landing")
+       (string-append* (for/list ([t (field landed 'tools)])
+                         (string-append (string-trim (format "~a ~a" (field t 'name) (field t 'version))) "\n"))))
+  (define link (build-path dir "landing"))
+  (when (and (file-exists? link) (not (link-exists? link))) (delete-file link))   ; una issue di prima
+  (unless (link-exists? link) (make-file-or-directory-link ".ponteggio/landing" link))
   (put (build-path dir "status") "composed\n")
-  (put (build-path gen "flake.nix")
-       (flake bottega here (for/list ([il lock] [d dests] #:when (file-exists? (build-path d "flake.nix")))
-                             (cons (repo-dir (car il)) (cdr il)))))
   (values (field landed 'tools) converged?))
 
-;; repos: (dir . commit) dei montaggi che hanno un flake.nix.
-(define (flake bottega here repos)
-  (define inputs (for/list ([r repos] [k (in-naturals 1)])
-                   (format "  inputs.repo-~a.url = ~s;\n" k (format "git+file://~a?rev=~a" (path->string (car r)) (cdr r)))))
-  (define tools (if (null? repos) "{ }"
-                    (string-join (for/list ([k (in-range 1 (add1 (length repos)))])
-                                   (format "(inputs.repo-~a.packages.x86_64-linux or { })" k))
-                                 "\n          // ")))
-  (define p (field here 'projection))
+;; repos: (nome dir commit) dei montaggi che hanno un flake.nix. L'istanza riceve i repo come flake
+;; (nome → flake) e landing come testo: il termine resta qui.
+(define (flake url attr repos)
   (string-append
    "# La devShell della issue, composta da ponteggio/compose.rkt: non si modifica a mano.\n"
    "{\n"
-   (format "  inputs.projection.url = ~s;\n" (if p (field p 'flake) bottega))
-   (string-append* inputs)
+   (format "  inputs.projection.url = ~s;\n" url)
+   (string-append* (for/list ([r repos] [k (in-naturals 1)])
+                     (format "  inputs.repo-~a.url = ~s;\n" k (format "git+file://~a?rev=~a" (path->string (cadr r)) (caddr r)))))
    "\n  outputs = { projection, ... }@inputs: {\n"
-   (format "    devShells.x86_64-linux.default = projection.~a {\n" (if p (field p 'function) "lib.ponteggio"))
-   "      file = ./term.rkt;\n"
-   ;; ponytail: two repos exporting the same tool: the last one wins, whatever its version.
-   (format "      tools = ~a;\n" tools)
+   (format "    devShells.x86_64-linux.default = projection.~a.env {\n" attr)
+   (format "      repos = { ~a};\n" (string-append* (for/list ([r repos] [k (in-naturals 1)]) (format "~s = inputs.repo-~a; " (car r) k))))
+   "      landing = builtins.readFile ./landing;\n"
    "    };\n"
    "  };\n"
    "}\n"))
