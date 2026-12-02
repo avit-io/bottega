@@ -92,7 +92,11 @@ Uno strumento non dichiarato non è un nome, e `(kubectl …)` in una issue che 
 un errore di tipo, non un `command not found` a metà di uno script. È la regola di Plan 9 che
 ponteggio già segue, «ciò che non è montato non esiste», portata dentro il linguaggio.
 
-Fuori da un luogo, `(exec "nome" …)` resta sempre disponibile: la porta di servizio, esplicita.
+Anche la casa è un montaggio, e si dichiara: i pacchetti di `bottega.lib.banco { home = [ … ]; }`
+(git, l'editor, tmux) sono nomi in ogni luogo, perché il luogo è casa. Tutto il resto non esiste.
+
+Fuori da un luogo i nomi sono il `PATH`. Ovunque, `(exec "nome" …)` resta disponibile: la porta
+di servizio, esplicita.
 
 **P6. Il luogo è un valore.** Nella porta di ponteggio, `the-place` è in scope: gli ingressi,
 l'atterraggio, i teoremi d'ingresso sono termini da interrogare con le funzioni di

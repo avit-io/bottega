@@ -90,6 +90,10 @@ soluzioni degli esercizi.
 nix run .#banco                                  # il prompt; la sessione Dagger si apre al primo passo che la chiede
 ```
 
+Dentro un luogo di ponteggio i programmi sono gli strumenti della issue, più quelli della casa,
+che si dichiarano: `bottega.lib.banco { home = [ pkgs.git pkgs.tmux ]; }` è banco con la sua casa.
+Un altro programma non è un nome, e la riga non parte.
+
 Una riga si controlla prima di partire e si calcola in un piano. `,plan` lo mostra senza
 eseguirlo, `,type` ne dà il tipo, e invio lo esegue. Un programma che non è un nome in scope è un
 processo: `(git "status")`, o soltanto `clear`. `(setenv "K" "v")` è un passo come `cd`, e

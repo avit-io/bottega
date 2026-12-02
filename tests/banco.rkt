@@ -1,7 +1,7 @@
 #lang racket/base
 ;; banco: a line is checked before anything runs, a plan runs, and every failure is a value.
 
-(require rackunit racket/port racket/file racket/runtime-path banco/main)
+(require rackunit racket/port racket/file racket/path racket/runtime-path banco/main)
 
 ;; The output of a session made of these lines (colours are off: the output is not a terminal).
 (define (session . lines)
@@ -126,5 +126,10 @@
   (check-true (says? (session "(saluta \"dal luogo\")") "dal luogo"))
   (check-true (says? (session "(ls \"/\")") "ls: not a tool of this place"))
   (check-false (says? (session "(then (echo \"partito\") (ls))") "partito"))
-  (check-true (says? (session "(exec \"ls\" (list \"-d\" \"/\"))") "/")))
+  (check-true (says? (session "(exec \"ls\" (list \"-d\" \"/\"))") "/"))
+  ;; the home declares its own, as a PATH the flake sets: then its programs are names in the place too
+  (putenv "BANCO_HOME_PATH" (path->string (path-only (find-executable-path "ls"))))
+  (check-true (says? (session "(ls \"-d\" \"/\")") "/"))
+  (putenv "BANCO_HOME_PATH" "")
+  (check-true (says? (session "(cat \"/dev/null\")") "cat: not a tool of this place, nor of banco's home")))
 (delete-directory/files tools)

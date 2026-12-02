@@ -22,8 +22,10 @@ Le cose che mancano per usarlo ogni giorno, nell'ordine in cui le farei. Il perc
 
 ## Il luogo
 
-- [ ] **Strumenti dal luogo (P5).** I comandi devono essere gli strumenti dichiarati dalla
-      issue, non tutto il `PATH`. Un comando non dichiarato va rifiutato prima di eseguire.
+- [x] **Strumenti dal luogo (P5).** Dentro un luogo i nomi sono gli strumenti della issue
+      (`PONTEGGIO_PATH`, che la porta esporta) e quelli della casa (`BANCO_HOME_PATH`, dai pacchetti
+      di `bottega.lib.banco { home = [ … ]; }`). Un altro programma è rifiutato prima di eseguire;
+      `(exec "nome" …)` resta la porta di servizio.
 - [ ] **Banco come porta, provato dentro bwrap.** Con `PONTEGGIO_SHELL` pronto: verificare
       il percorso nel luogo, l'ambiente esportato e Ctrl-C.
 

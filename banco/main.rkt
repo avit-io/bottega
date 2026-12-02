@@ -60,16 +60,27 @@
 ;; The binders of λ, claim, define, data and record are left alone. Nothing else: which world
 ;; answers a step is said by its request, in the plan (B6).
 ;; Inside a ponteggio place the programs are its tools (P5): those in PONTEGGIO_PATH, the landing's
-;; PATH, which the door exports. A program of the host that the place does not declare is not a
-;; name: the line is refused before anything runs. (exec "name" …) is the service door, explicit.
+;; PATH, which the door exports; and the home's, BANCO_HOME_PATH, which the flake sets from the
+;; packages the home declares (bottega.lib.banco { home = [ … ]; }). The place is home, and what is
+;; not mounted does not exist: a program neither declares is not a name, and the line is refused
+;; before anything runs. (exec "name" …) is the service door, explicit. Outside a place: PATH.
 (define (place-path) (getenv "PONTEGGIO_PATH"))
+
+(define (in-path p name)                        ; name's executable in the directories of p, or #f
+  (for/first ([d (string-split (or p "") ":")]
+              #:when (let ([f (build-path d name)]) (and (file-exists? f) (memq 'execute (file-or-directory-permissions f)))))
+    (build-path d name)))
+
+(define (bin-names p)                           ; the executables in the directories of p
+  (for*/list ([d (string-split (or p "") ":")]
+              #:when (directory-exists? d)
+              [f (with-handlers ([exn:fail? (λ (_) '())]) (directory-list d))])
+    (string->symbol (path->string f))))
 
 (define (tool-path name)
   (define p (place-path))
   (if p
-      (for/first ([d (string-split p ":")]
-                  #:when (let ([f (build-path d name)]) (and (file-exists? f) (memq 'execute (file-or-directory-permissions f)))))
-        (build-path d name))
+      (or (in-path p name) (in-path (getenv "BANCO_HOME_PATH") name))
       (find-executable-path name)))
 
 (define (locate name) (or (tool-path name) (find-executable-path name)))   ; the place's first, for exec too
@@ -79,7 +90,7 @@
        (let ([name (symbol->string x)])
          (cond [(tool-path name) #t]
                [(find-executable-path name)
-                (raise (exn:fail:bottega (format "~a: not a tool of this place (declare it, or (exec ~s …))" name name)
+                (raise (exn:fail:bottega (format "~a: not a tool of this place, nor of banco's home, or (exec ~s …)" name name)
                                          (current-continuation-marks) #f))]
                [else #f]))))
 
@@ -334,10 +345,9 @@
     (λ ()
       (unless found
         (set! found
-              (for*/list ([d (string-split (or (place-path) (getenv "PATH") "") ":")]
-                          #:when (directory-exists? d)
-                          [f (with-handlers ([exn:fail? (λ (_) '())]) (directory-list d))])
-                (string->symbol (path->string f)))))
+              (if (place-path)
+                  (append (bin-names (place-path)) (bin-names (getenv "BANCO_HOME_PATH")))
+                  (bin-names (getenv "PATH")))))
       found)))
 
 (define (complete prefix)
