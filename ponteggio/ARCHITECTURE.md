@@ -484,6 +484,15 @@ espansi sul posto, e monta quelle. Prima di questo passo ssh nel luogo non funzi
 
 Un luogo che non dichiara una chiave non ne ha: dentro, ssh non firma niente.
 
+Il terzo passo è aws, che ha già il suo protocollo: `credential_process`. **Fatto**: `secret` dice
+anche `{ aws = "<profilo>"; }`, e nel cantiere vuoto `(secrets aws-<profilo>)` vuol dire quel
+profilo di `~/.aws/config`. Dentro, `~/.aws/config` è un file della porta con i soli profili
+dichiarati, la loro regione presa da fuori e, al posto delle chiavi, `credential_process =
+ponteggio aws <profilo>`; `~/.aws/credentials` non c'è. Il factotum, sullo stesso socket di git,
+chiede all'AWS CLI di fuori (`aws configure export-credentials`, che sa le chiavi, l'SSO e i ruoli)
+e dà il JSON al solo processo che l'ha chiesto. Quali profili, e con che nomi, lo dice l'istanza:
+bottega non ne conosce nessuno. kubectl su EKS passa da `aws eks get-token`, quindi da qui.
+
 ## 8. Legame con i flussi
 
 Quando arriveranno i flussi, un flusso nato da una issue avrà questo namespace come `world/`.

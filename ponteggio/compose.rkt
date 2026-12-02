@@ -97,7 +97,8 @@
                                     (hasheq 'name (symbol->string n) 'version (hash-ref reflected n))))]
         [else (hasheq)]))
 
-;; Il significato dei segreti, dall'istanza: secret : nome → { git = host; } | { ssh = chiave; } | null.
+;; Il significato dei segreti, dall'istanza: secret : nome → { git = host; } | { ssh = chiave; } |
+;; { aws = profilo; } | null.
 ;; (gen attr (nome …)) → hash nome → (tipo . valore). Un'istanza senza `secret` non dà significato a
 ;; niente.
 (define current-secret-meaning
@@ -114,7 +115,7 @@
        (oops* "l'istanza non dà un senso ai segreti: ~a" (string-trim (get-output-string err))))
      (for*/hash ([(k v) (string->jsexpr (get-output-string out))]
                  #:when (hash? v)
-                 [kind '(git ssh)]
+                 [kind '(git ssh aws)]
                  #:when (string? (hash-ref v kind #f)))
        (values (symbol->string k) (cons (symbol->string kind) (hash-ref v kind)))))))
 

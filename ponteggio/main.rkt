@@ -8,6 +8,7 @@
 ;;                                    toglie i worktree e lascia i branch con dei commit, per la PR
 ;; ponteggio factotum DIR             il factotum della issue, fuori dal luogo (factotum.rkt, §7)
 ;; ponteggio credential AZIONE        dentro: il credential.helper di git
+;; ponteggio aws PROFILO              dentro: il credential_process di aws
 ;; Il luogo è un namespace bwrap: /nix, /etc e il sistema in lettura, la issue in scrittura, i repo in
 ;; lettura o in scrittura secondo la issue, ai loro percorsi di sempre, una HOME vuota tranne git, ssh senza
 ;; chiavi private (le firma il factotum) e Claude Code. Gli strumenti sono quelli d'atterraggio, dalla devShell della issue (.ponteggio/env).
@@ -15,7 +16,7 @@
 ;; un luogo che non vede altro chiederà di dichiarare anche questi.
 
 (require racket/string racket/system racket/list racket/file racket/port racket/path file/glob "compose.rkt" "read.rkt" "factotum.rkt")
-(provide bwrap-args door-script gitfiles! ssh-config! inline-includes close-issue)
+(provide bwrap-args door-script gitfiles! ssh-config! inline-includes close-issue aws-config aws-region)
 
 (define (oops* fmt . args) (raise-user-error (apply format fmt args)))
 (define (expand p) (simplify-path (path->complete-path (expand-user-path p))))
@@ -66,6 +67,7 @@
   (define (values-of kind) (for/list ([s secrets] #:when (equal? (cadr s) kind)) (caddr s)))
   (define hosts (values-of "git"))
   (define keys (values-of "ssh"))
+  (define profiles (values-of "aws"))
   (append
    '("--ro-bind" "/nix" "/nix" "--ro-bind" "/etc" "/etc"
      "--ro-bind-try" "/run/current-system" "/run/current-system"
@@ -87,6 +89,10 @@
          '()))
    (append* (for/list ([p (cons "known_hosts" (for/list ([k keys]) (string-append k ".pub")))])
               (list "--ro-bind-try" (in-home (string-append ".ssh/" p)) (in-home (string-append ".ssh/" p)))))
+   ;; ~/.aws: solo la config della porta (aws-config!), coi profili dichiarati e il loro
+   ;; credential_process; nessun ~/.aws/credentials
+   (if (null? profiles) '()
+       (list "--ro-bind-try" (path->string (build-path dir ".ponteggio" "aws" "config")) (in-home ".aws/config")))
    (append* (for/list ([p '(".claude" ".claude.json")]) (list "--bind-try" (in-home p) (in-home p))))
    (list "--bind" d d)
    ;; un worktree scrive nel .git del repo: lo si vede con lo stesso accesso del montaggio
@@ -112,10 +118,11 @@
    (if (null? keys) '() (list "--setenv" "SSH_AUTH_SOCK" (string-append (factotum-home dir) "/agent")))
    ;; git chiede al factotum le credenziali degli host dichiarati, e solo a lui: gli helper di sempre
    ;; per quell'host si azzerano (una voce vuota), senza toccare la configurazione di git
+   (if (and (null? hosts) (null? profiles)) '()
+       (list "--setenv" "PONTEGGIO_FACTOTUM" (string-append (factotum-home dir) "/sock")))
    (if (null? hosts) '()
        (append
-        (list "--setenv" "PONTEGGIO_FACTOTUM" (string-append (factotum-home dir) "/sock")
-              "--setenv" "GIT_CONFIG_COUNT" (number->string (* 2 (length hosts))))
+        (list "--setenv" "GIT_CONFIG_COUNT" (number->string (* 2 (length hosts))))
         (append*
          (for/list ([h hosts] [k (in-naturals)])
            (define key (format "credential.https://~a.helper" h))
@@ -181,6 +188,7 @@
                (sh-quote (format "[~a] \\w \\$ " (issue-name dir))))))
   (gitfiles! dir)
   (ssh-config! dir)
+  (aws-config! dir)
   (make-directory* (socket-dir (issue-name dir)))
   (define bwrap (or (find-executable-path "bwrap") (oops* "bwrap non è nel PATH")))
   (define shell (build-path gen "shell"))
@@ -195,6 +203,36 @@
 ;;   ssh_config  /etc/ssh/ssh_config, con gli Include assoluti espansi sul posto
 ;; Non sono segreti; le chiavi restano fuori.
 ;; ponytail: un livello di Include, solo percorsi assoluti (quelli del sistema); uno relativo resta com'è.
+;; .ponteggio/aws/config: il ~/.aws/config del luogo. Un profilo per segreto aws dichiarato, con
+;; la regione di fuori e, al posto delle chiavi, il credential_process che chiede al factotum.
+(define (aws-config! dir)
+  (define profiles (for/list ([s (read-secrets dir)] #:when (equal? (cadr s) "aws")) (caddr s)))
+  (define f (build-path dir ".ponteggio" "aws" "config"))
+  (define outside (build-path (getenv "HOME") ".aws" "config"))
+  (make-parent-directory* f)
+  (call-with-output-file f #:exists 'truncate
+    (λ (out) (write-string (aws-config profiles (if (file-exists? outside) (file->string outside) "") (self)) out))))
+
+;; → il testo della config: per ogni profilo la sezione, la regione di fuori se c'è, il processo
+(define (aws-config profiles outside self)
+  (string-append*
+   (for/list ([p profiles])
+     (define region (aws-region outside p))
+     (string-append (if (equal? p "default") "[default]\n" (format "[profile ~a]\n" p))
+                    (if region (format "region = ~a\n" region) "")
+                    (format "credential_process = ~a aws ~a\n\n" self p)))))
+
+;; La regione di un profilo in un ~/.aws/config: la sezione [profile P] (o [default]), la riga region.
+(define (aws-region text profile)
+  (define header (if (equal? profile "default") "[default]" (format "[profile ~a]" profile)))
+  (let loop ([ls (string-split text "\n")] [in? #f])
+    (cond [(null? ls) #f]
+          [else
+           (define l (string-trim (car ls)))
+           (cond [(string-prefix? l "[") (loop (cdr ls) (equal? l header))]
+                 [(and in? (regexp-match #px"^region\\s*=\\s*(\\S+)" l)) => cadr]
+                 [else (loop (cdr ls) in?)])])))
+
 (define (ssh-config! dir)
   (define gen (build-path dir ".ponteggio" "ssh"))
   (make-directory* gen)
@@ -296,6 +334,8 @@
 
 (module+ main
   (define args (vector->list (current-command-line-arguments)))
+  (when (and (pair? args) (equal? (car args) "aws") (pair? (cdr args)))
+    (aws-credentials (cadr args)))
   (when (and (pair? args) (equal? (car args) "credential"))
     (credential (if (pair? (cdr args)) (cadr args) ""))
     (exit 0))

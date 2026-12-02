@@ -213,16 +213,16 @@
   ;; i segreti: l'istanza dà un senso a GIT_EXAMPLE (git su git.example) e a id_prova (una chiave
   ;; ssh), non a NOPE; il factotum legge .ponteggio/secrets, e la porta monta i suoi socket, dà a git
   ;; il suo helper per quell'host solo, e a ssh il suo agent; di ~/.ssh nessuna chiave privata
-  (issue (string-append (uses "write" "read") "(secrets (GIT_EXAMPLE confirm) id_prova NOPE)\n"))
+  (issue (string-append (uses "write" "read") "(secrets (GIT_EXAMPLE confirm) id_prova aws-p NOPE)\n"))
   (define asked-secrets #f)
   (parameterize ([current-secret-meaning (λ (gen attr names)
                                            (set! asked-secrets names)
-                                           (hash "GIT_EXAMPLE" '("git" . "git.example") "id_prova" '("ssh" . "id_prova")))]
+                                           (hash "GIT_EXAMPLE" '("git" . "git.example") "id_prova" '("ssh" . "id_prova") "aws-p" '("aws" . "p")))]
                  [current-error-port (open-output-nowhere)])
     (compose))
-  (check-equal? asked-secrets '("GIT_EXAMPLE" "id_prova" "NOPE"))
-  (check-equal? (file->string (in-issue ".ponteggio" "secrets")) "GIT_EXAMPLE git git.example confirm\nid_prova ssh id_prova\n")
-  (check-equal? (read-secrets (in-issue)) '(("GIT_EXAMPLE" "git" "git.example" "confirm") ("id_prova" "ssh" "id_prova")))
+  (check-equal? asked-secrets '("GIT_EXAMPLE" "id_prova" "aws-p" "NOPE"))
+  (check-equal? (file->string (in-issue ".ponteggio" "secrets")) "GIT_EXAMPLE git git.example confirm\nid_prova ssh id_prova\naws-p aws p\n")
+  (check-equal? (read-secrets (in-issue)) '(("GIT_EXAMPLE" "git" "git.example" "confirm") ("id_prova" "ssh" "id_prova") ("aws-p" "aws" "p")))
   (let ([args (bwrap-args (in-issue))])
     (define (set? k v) (let loop ([l args]) (and (>= (length l) 3) (or (equal? (take l 3) (list "--setenv" k v)) (loop (cdr l))))))
     (define (in-ssh f) (string-append (getenv "HOME") "/.ssh/" f))
@@ -240,6 +240,8 @@
     (check-false (member (in-ssh "id_prova") args))
     (define (has? . triple) (let loop ([l args]) (and (>= (length l) 3) (or (equal? (take l 3) triple) (loop (cdr l))))))
     (check-true (has? "--ro-bind-try" (path->string (in-issue ".ponteggio" "ssh" "config")) (in-ssh "config")))
+    ;; ~/.aws: solo la config della porta, coi profili dichiarati
+    (check-true (has? "--ro-bind-try" (path->string (in-issue ".ponteggio" "aws" "config")) (string-append (getenv "HOME") "/.aws/config")))
     (check-false (has? "--ro-bind-try" (in-ssh "config") (in-ssh "config")))
     (check-false (has? "--ro-bind-try" (in-ssh "") (in-ssh "")))
     (check-false (has? "--ro-bind-try" (string-append (getenv "HOME") "/.ssh") (string-append (getenv "HOME") "/.ssh"))))
@@ -292,6 +294,26 @@
   (check-equal? (inline-includes (format "Host *\nInclude ~a/*.conf\nInclude relativo.conf\n" (path->string d)))
                 (format "Host *\n# Include ~a/*.conf\nHost *.vsock\n  ProxyCommand x\nInclude relativo.conf\n\n" (path->string d)))
   (delete-directory/files d))
+
+;; --- aws ---
+
+(let ([secrets '(("aws-p" "aws" "p") ("aws-prod" "aws" "prod" "confirm"))]
+      [export (λ (p) (format "{\"Version\": 1, \"AccessKeyId\": \"~a\"}" p))])
+  (define (ask p [ok? (λ _ "")]) (call-with-values (λ () (answer-aws p secrets export #:confirm ok?)) list))
+  (check-equal? (ask "p") '("{\"Version\": 1, \"AccessKeyId\": \"p\"}" "factotum: aws-p per aws p"))
+  (check-equal? (ask "altro") '("" "factotum: aws altro non è dichiarato, niente"))
+  (check-equal? (ask "prod" (λ _ #f)) '("" "factotum: aws-prod per aws prod non confermato, niente"))
+  (check-equal? (cadr (ask "prod" (λ _ "confermato"))) "factotum: aws-prod per aws prod, confermato"))
+
+(let ([outside "[default]\nregion = eu-south-1\n\n[profile p]\noutput = json\nregion=eu-west-1\n[profile q]\n"])
+  (check-equal? (aws-region outside "p") "eu-west-1")
+  (check-equal? (aws-region outside "default") "eu-south-1")
+  (check-false (aws-region outside "q"))
+  (check-false (aws-region outside "manca"))
+  (check-equal? (aws-config '("p" "q" "default") outside "/bin/ponteggio")
+                (string-append "[profile p]\nregion = eu-west-1\ncredential_process = /bin/ponteggio aws p\n\n"
+                               "[profile q]\ncredential_process = /bin/ponteggio aws q\n\n"
+                               "[default]\nregion = eu-south-1\ncredential_process = /bin/ponteggio aws default\n\n")))
 
 ;; --- la chiusura ---
 ;; a in scrittura dichiara go 1.22, b in lettura 1.24: la issue non si chiude finché a non è a 1.24,
@@ -382,14 +404,14 @@
 (let ([dir (make-temporary-directory)]
       [run (make-temporary-directory "/tmp/pf~a")])          ; corto: un socket unix non passa ~108 byte
   (make-directory* (build-path dir ".ponteggio"))
-  (display-to-file "GIT_EXAMPLE git git.example\nid_a ssh id_a\n" (build-path dir ".ponteggio" "secrets"))
+  (display-to-file "GIT_EXAMPLE git git.example\nid_a ssh id_a\naws-p aws p\n" (build-path dir ".ponteggio" "secrets"))
   (putenv "XDG_RUNTIME_DIR" (path->string run))
   (define keys (make-temporary-directory))
   (display-to-file (format "ssh-ed25519 ~a a@x\n" (base64-encode #"key-a" #"")) (build-path keys "id_a.pub"))
   (define server
     (parameterize ([current-key-dir keys])
       (thread (λ () (serve dir "i" #:fill (λ (req) (format "username=~a\npassword=p\n" (cdr (assoc "protocol" req))))
-                           #:upstream fake-agent)))))
+                           #:upstream fake-agent #:export (λ (p) (format "{\"p\": \"~a\"}" p)))))))
   (define sock (build-path (socket-dir "i") "sock"))
   (let wait ([n 100]) (unless (or (file-exists? sock) (zero? n)) (sleep 0.05) (wait (sub1 n))))
   (putenv "PONTEGGIO_FACTOTUM" (path->string sock))
@@ -407,6 +429,15 @@
   (check-false (regexp-match? #rx"password" log))          ; il valore non va nel log
   (putenv "PONTEGGIO_FACTOTUM" "/non/esiste")             ; senza factotum: nessuna risposta, nessun errore
   (check-equal? (helper "get" "protocol=https\nhost=git.example\n\n") "")
+  ;; aws, dallo stesso socket: solo un profilo dichiarato
+  (define (aws-ask p)
+    (let-values ([(in out) (unix-socket-connect sock)])
+      (write-string (format "aws\n~a\n" p) out)
+      (close-output-port out)
+      (port->string in)))
+  (check-equal? (aws-ask "p") "{\"p\": \"p\"}")
+  (check-equal? (aws-ask "altro") "")
+  (check-regexp-match #rx"factotum: aws-p per aws p" (file->string (build-path dir "log")))
   ;; ssh, dal socket agent: si vede solo la chiave dichiarata
   (let-values ([(in out) (unix-socket-connect (build-path (socket-dir "i") "agent"))])
     (write-msg out (bytes 11))

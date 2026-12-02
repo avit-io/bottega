@@ -97,7 +97,7 @@
           mkdir -p $out/share && cp -r . $out/share/bottega
           makeWrapper ${pkgs.racket}/bin/racket $out/bin/ponteggio-project \
             --set PLTCOLLECTS "$out/share/bottega:" --add-flags "$out/share/bottega/ponteggio/project.rkt"
-          makeWrapper ${pkgs.racket}/bin/racket $out/bin/ponteggio --suffix PATH : ${pkgs.lib.makeBinPath [ pkgs.git pkgs.bubblewrap ]} \
+          makeWrapper ${pkgs.racket}/bin/racket $out/bin/ponteggio --suffix PATH : ${pkgs.lib.makeBinPath [ pkgs.git pkgs.bubblewrap pkgs.awscli2 ]} \
             --set PLTCOLLECTS "$out/share/bottega:" --set PONTEGGIO "$out/bin/ponteggio" --add-flags "$out/share/bottega/ponteggio/main.rkt"
         '';
       };
@@ -134,8 +134,13 @@
       cantiere = {
         read = _: { };
         # A secret named like an ssh key (id_ed25519) means that key, ~/.ssh/<name>.pub: the factotum
-        # signs with it, the private key stays outside the place. Nothing else has a meaning here.
-        secret = name: if builtins.substring 0 3 name == "id_" then { ssh = name; } else null;
+        # signs with it, the private key stays outside the place.
+        # A secret named aws-<profile> means that profile of ~/.aws/config: the factotum hands its
+        # credentials to the process that asks, through credential_process. Nothing else has a meaning.
+        secret = name:
+          if builtins.substring 0 3 name == "id_" then { ssh = name; }
+          else if builtins.substring 0 4 name == "aws-" then { aws = builtins.substring 4 (builtins.stringLength name) name; }
+          else null;
         env = { repos, landing }:
           let
             tools = builtins.foldl' (acc: r: acc // (r.packages.${system} or { })) { } (builtins.attrValues repos);

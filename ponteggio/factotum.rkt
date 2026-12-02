@@ -1,22 +1,26 @@
 #lang racket/base
-;; Il factotum della issue (ARCHITECTURE.md §7, «Segreti alla factotum»): git e ssh.
+;; Il factotum della issue (ARCHITECTURE.md §7, «Segreti alla factotum»): git, ssh, aws.
 ;;   ponteggio factotum DIR      fuori dal luogo: due socket nella directory della issue, e una regola
 ;;                               sola, risponde soltanto per i segreti che la issue dichiara
 ;;     sock                      git: per un host dichiarato chiede le credenziali al git di fuori
-;;                               (gli helper di sempre); per gli altri non risponde
+;;                               (gli helper di sempre); per gli altri non risponde. Sullo stesso
+;;                               socket, aws: per un profilo dichiarato le credenziali di fuori
+;;                               (aws configure export-credentials), nel formato di credential_process
 ;;     agent                     ssh: un agent di confine davanti a quello di fuori. Fa vedere e
 ;;                               firmare solo le chiavi dichiarate, rifiuta il resto (aggiungere,
 ;;                               togliere, bloccare); la chiave privata non entra mai nel luogo
 ;;   ponteggio credential AZIONE dentro: il credential.helper di git, che gira la richiesta al socket
+;;   ponteggio aws PROFILO       dentro: il credential_process di aws, scritto nel ~/.aws/config del luogo
 ;; Ogni uso, dato o rifiutato, va in DIR/log; il valore mai. Quali segreti: .ponteggio/secrets, righe
-;; «NOME git HOST» o «NOME ssh CHIAVE» (~/.ssh/CHIAVE.pub), scritte da compose con l'istanza; con
+;; «NOME git HOST», «NOME ssh CHIAVE» (~/.ssh/CHIAVE.pub) o «NOME aws PROFILO», scritte da compose
+;; con l'istanza; con
 ;; «confirm» in fondo, il factotum chiede un sì nella sua finestra, fuori dal luogo, prima di ogni uso
 ;; (o una volta per la sessione). Dal luogo non si può rispondere: il terminale è fuori.
 ;; ponytail: git solo `get`; `store` ed `erase` non si girano fuori (gli helper di fuori, come gh, non
 ;; ne hanno bisogno). Un token scaduto si rinnova fuori.
 
 (require racket/unix-socket racket/string racket/port racket/system racket/file racket/date net/base64)
-(provide socket-dir read-secrets read-request answer serve credential
+(provide socket-dir read-secrets read-request answer answer-aws serve credential aws-credentials
          current-key-dir declared-keys agent-session make-confirm)
 
 ;; Il socket sta fuori, con un percorso corto (un socket unix non passa i ~108 byte), uno per issue.
@@ -102,6 +106,26 @@
                         [current-input-port (open-input-string (string-append (request->string req) "\n"))]
                         [current-environment-variables env])
            (system* git "credential" "fill"))))
+  (if ok (get-output-string out) ""))
+
+;; --- aws: credential_process ---
+
+;; La regola, pura come answer: → (values risposta riga-di-log). export chiede fuori.
+(define (answer-aws profile secrets export #:confirm [ok? (λ _ "")])
+  (define s (for/first ([s (of-kind "aws" secrets)] #:when (equal? (caddr s) profile)) s))
+  (define how (and s (if (confirm? s) (ok? (car s) (format "aws ~a" profile)) "")))
+  (cond [(not s) (values "" (format "factotum: aws ~a non è dichiarato, niente" profile))]
+        [(not how) (values "" (format "factotum: ~a per aws ~a non confermato, niente" (car s) profile))]
+        [else (values (export profile) (format "factotum: ~a per aws ~a~a" (car s) profile
+                                               (if (equal? how "") "" (string-append ", " how))))]))
+
+;; Le credenziali di fuori, per i profili di sempre (chiavi, SSO, ruoli): l'AWS CLI di fuori le sa
+;; risolvere tutte, e le dà già nel formato di credential_process. Se non può, niente.
+(define (outside-export profile)
+  (define aws (find-executable-path "aws"))
+  (define out (open-output-string))
+  (define ok (and aws (parameterize ([current-output-port out] [current-error-port (open-output-nowhere)])
+                        (system* aws "configure" "export-credentials" "--profile" profile "--format" "process"))))
   (if ok (get-output-string out) ""))
 
 ;; --- ssh: l'agent di confine ---
@@ -190,7 +214,7 @@
     (loop)))
 
 ;; Fuori dal luogo: git (una richiesta per connessione, la prima riga è l'azione) e ssh.
-(define (serve dir name #:fill [fill outside-fill] #:upstream [upstream outside-agent]
+(define (serve dir name #:fill [fill outside-fill] #:upstream [upstream outside-agent] #:export [export outside-export]
                #:ask [ask (terminal-ask name)])
   (define ok? (make-confirm ask))
   (define sd (socket-dir name))
@@ -208,9 +232,28 @@
   (accept-loop git-listener
                (λ (in out)
                  (define action (string-trim (or (read-line in) "")))
-                 (define-values (resp log-line) (answer action (read-request in) (read-secrets dir) fill #:confirm ok?))
+                 (define-values (resp log-line)
+                   (if (equal? action "aws")
+                       (answer-aws (string-trim (or (read-line in) "")) (read-secrets dir) export #:confirm ok?)
+                       (answer action (read-request in) (read-secrets dir) fill #:confirm ok?)))
                  (write-string resp out)
                  (when log-line (log! log-line)))))
+
+;; Dentro: aws chiama «ponteggio aws PROFILO» e vuole il JSON su stdout. Senza risposta (non
+;; dichiarato, non confermato, nessun factotum) lo dice ed esce con 1: aws non ha credenziali.
+(define (aws-credentials profile)
+  (define sock (getenv "PONTEGGIO_FACTOTUM"))
+  (define resp
+    (or (and sock
+             (with-handlers ([exn:fail? (λ (_) #f)])
+               (define-values (in out) (unix-socket-connect sock))
+               (write-string (format "aws\n~a\n" profile) out)
+               (close-output-port out)
+               (begin0 (port->string in) (close-input-port in))))
+        ""))
+  (cond [(non-empty-string? resp) (write-string resp) (exit 0)]
+        [else (eprintf "ponteggio: il factotum non dà credenziali per il profilo aws ~a (vedi il log della issue)\n" profile)
+              (exit 1)]))
 
 ;; Dentro: git chiama «ponteggio credential get» con la richiesta su stdin. Senza socket (il factotum
 ;; non gira) non risponde: git va avanti senza credenziali, come con un helper che non sa.
