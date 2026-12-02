@@ -36,3 +36,21 @@
 (check-true (says? (session "(attempt (ls \"/non/esiste\"))") "(failed (exited 2 \"ls /non/esiste\")) : (Outcome Out)"))
 (check-true (says? (session "(succeeds? (ls \"/non/esiste\"))") "false : Bool"))
 (check-true (says? (session "(run (exec \"non-esiste-davvero\" nil))") "non-esiste-davvero: no such program"))
+
+;; the reader: JSON led by the type; extra keys ignored, a missing Maybe is nothing; the errors say where
+(define shapes
+  (list "(data Phase running pending crash-loop-back-off)"
+        "(record Pod (name String) (phase Phase) (restarts Nat) (ready Bool) (node (Maybe String)))"))
+(define (read-pods json) (apply session (append shapes (list (format "(read-as (List Pod) (echo ~s))" json)))))
+
+(check-true (says? (read-pods "[{\"name\":\"a\",\"phase\":\"CrashLoopBackOff\",\"restarts\":14,\"ready\":false,\"extra\":1}]")
+                   "(list (pod \"a\" crash-loop-back-off 14 false nothing)) : (List Pod)"))
+(check-true (says? (read-pods "[{\"name\":\"a\",\"phase\":\"Unknown\",\"restarts\":0,\"ready\":true}]")
+                   "[0].phase: expected one of running, pending, crash-loop-back-off, found \"Unknown\""))
+(check-true (says? (read-pods "[{\"name\":\"a\",\"phase\":\"Running\",\"ready\":true}]") "[0]: the field restarts is missing"))
+(check-true (says? (read-pods "non è json") "the output is not JSON"))
+(check-true (says? (apply session (append shapes (list "(attempt (read-as Pod (echo \"[]\")))")))
+                   "(failed (unreadable \"the output: expected an object, found []\")) : (Outcome Pod)"))
+;; a key in camelCase is a field in kebab-case
+(check-true (says? (session "(record Meta (last-modified Nat))" "(read-as Meta (echo \"{\\\"lastModified\\\": 7}\"))")
+                   "(meta 7) : Meta"))

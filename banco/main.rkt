@@ -11,7 +11,7 @@
 
 (require racket/match racket/list racket/string racket/port racket/pretty
          bottega/check bottega/core/state bottega/core/surface bottega/core/elab
-         bottega/core/eval bottega/core/print bottega/core/term
+         bottega/core/eval bottega/core/print bottega/core/term bottega/core/kernel json
          (only-in affresco/ocra colors))
 (provide call-with-session eval-line)
 
@@ -26,7 +26,21 @@
       (format "\e[~a~a38;2;~a;~a;~am~a\e[0m" (if bold? "1;" "") (if italic? "3;" "") (ch 1) (ch 3) (ch 5) s)
       s))
 
-(define (show-term v) (term->sexp '() (reify 0 v)))
+;; A value as a term; lists as (list a b), which reads back at the prompt like (:: a (:: b nil)).
+(define (show-term v) (listify (term->sexp '() (reify 0 v))))
+
+(define (listify d)
+  (define cons-name (display-name (builtin 'cons)))
+  (define nil-name (display-name (builtin 'nil)))
+  (let walk ([d d])
+    (match d
+      [(list (== cons-name) x rest)
+       (match (walk rest)
+         [(== nil-name) `(list ,(walk x))]
+         [(cons 'list xs) `(list ,(walk x) ,@xs)]
+         [r `(,cons-name ,(walk x) ,r)])]
+      [(? list?) (map walk d)]
+      [_ d])))
 (define (pretty d) (string-trim (with-output-to-string (λ () (pretty-write d))) #:left? #f))
 
 ;; --- the session: one scope, line after line ---
@@ -40,7 +54,7 @@
    (λ ()
      (parameterize ([loaded (make-hash)] [pending (box '())])
        (check-forms #f (list (datum->syntax #f '(require banco/lib/cmd))) (loaded))
-       (parameterize ([names (for/hasheq ([n '(Cmd Proc Out ret run bind then attempt exec into done failed exited missing out)])
+       (parameterize ([names (for/hasheq ([n '(Cmd Proc Out ret run bind then attempt exec into done failed exited missing unreadable read-as out)])
                                (values n (resolve n)))])
          (thunk))))))
 
@@ -54,7 +68,8 @@
 ;; Inside into a program is a Proc, a piece of the pipe; everywhere else it is a Cmd Out.
 (define (rewrite d #:proc [proc? #f])
   (match d
-    [(list* (and h (or 'λ 'lambda 'claim 'define 'data 'record)) binder rest) (list* h binder (map rewrite rest))]
+    [(cons (or 'claim 'data 'record 'require) _) d]   ; shapes and types: there are no commands in them
+    [(list* (and h (or 'λ 'lambda 'define)) binder rest) (list* h binder (map rewrite rest))]
     [(list 'into a b) `(into ,(rewrite a #:proc #t) ,(rewrite b #:proc #t))]
     [(cons (? program? p) args)
      (define e `(exec ,(symbol->string p) (list ,@(map rewrite args))))
@@ -120,6 +135,7 @@
     [(eq? (head f) (N 'exited))
      (format "~a: exit ~a" (vstr-s (force (cadr as))) (vnum-n (force (car as))))]
     [(eq? (head f) (N 'missing)) (format "~a: no such program" (vstr-s (force (car as))))]
+    [(eq? (head f) (N 'unreadable)) (format "unreadable: ~a" (vstr-s (force (car as))))]
     [else (format "~s" (show-term f))]))
 
 ;; --- the executor: the only piece that touches the world ---
@@ -139,6 +155,10 @@
     [(eq? h (N 'then))
      (match (realize (car as) tty?)
        [(cons 'done _) (realize (cadr as) tty?)]
+       [failed failed])]
+    [(eq? h (N 'read-as))
+     (match (realize (cadr as) #f)
+       [(cons 'done o) (read-value (car as) (vstr-s (force (cadr (explicit o)))))]
        [failed failed])]
     [(eq? h (N 'attempt))
      (define A (car (implicit v)))
@@ -191,6 +211,91 @@
   (if (zero? code)
       (cons 'done (mk (N 'out) (vnum 0) (vstr (if tty? "" text))))
       (cons 'failed (mk (N 'exited) (vnum code) (vstr (string-join (map (λ (s) (string-join s " ")) steps) " | "))))))
+
+;; --- the reader: JSON → a value, led by the type ---
+;; The rule of prospettiva/render.rkt, read backwards. It knows no tool, only types:
+;;   String, Nat, Bool    a JSON string, a natural, a boolean
+;;   (List A)             an array
+;;   (Maybe A)            null or a missing key is nothing, anything else (just x)
+;;   an enumeration       a string, the constructor's name: case, - and _ do not count (Running is running)
+;;   a record             an object, by field name: last-modified is the key last-modified, lastModified or last_modified
+;; Extra keys are ignored. The reader writes a term, (the A …): the elaborator checks it and the
+;; kernel checks it again, so a value that comes from the world is never trusted, only proved.
+;; ponytail: data with more than one constructor with fields, and fields that are proofs, are not read.
+
+(struct unreadable (msg))
+
+(define (read-value A text)
+  (with-handlers ([unreadable? (λ (u) (cons 'failed (mk (N 'unreadable) (vstr (unreadable-msg u)))))])
+    (define j (with-handlers ([exn:fail:read? (λ (_) (raise (unreadable "the output is not JSON")))])
+                (string->jsexpr text)))
+    (when (eof-object? j) (raise (unreadable "the output is empty")))
+    (define e `(the ,(show-term A) ,(json->term A j '())))
+    (define-values (t _ty) (infer empty-ctx (parse-expr (datum->syntax #f e))))
+    (define tz (zonked 0 '() t))
+    (kernel-check '() '() 0 tz A)
+    (cons 'done (evaluate '() tz))))
+
+(define (where path)
+  (if (null? path) "the output"
+      (string-append* (for/list ([p (reverse path)] [i (in-naturals)])
+                        (if (number? p) (format "[~a]" p) (format "~a~a" (if (zero? i) "" ".") p))))))
+
+(define (fields k)                              ; a constructor → ((name . type) …), its explicit fields
+  (let loop ([t (force (global-type (lookup k)))] [l 0])
+    (match t
+      [(vpi x vis dom _ _)
+       (define rest (loop (force (pi-codomain t (vvar l))) (+ l 1)))
+       (if (eq? vis 'e) (cons (cons x dom) rest) rest)]
+      [_ '()])))
+
+(define (plain s) (string-downcase (regexp-replace* #rx"[^A-Za-z0-9]" s "")))
+
+(define (camel s)
+  (define parts (string-split s "-"))
+  (if (null? parts) s (string-append* (car parts) (map string-titlecase (cdr parts)))))
+
+(define (key-of obj field)                      ; (box value) of a field in a JSON object, or #f
+  (define s (symbol->string field))
+  (for/first ([k (list s (camel s) (string-replace s "-" "_"))] #:when (hash-has-key? obj (string->symbol k)))
+    (box (hash-ref obj (string->symbol k)))))
+
+(define (maybe-data) (global-info (lookup (builtin 'just))))
+
+(define (json->term A j path)
+  (define a (force A))
+  (define d (head a))
+  (define (bad want) (raise (unreadable (format "~a: expected ~a, found ~a" (where path) want (jsexpr->string j)))))
+  (cond
+    [(eq? d (builtin 'string)) (if (string? j) j (bad "a string"))]
+    [(eq? d (builtin 'nat)) (if (exact-nonnegative-integer? j) j (bad "a natural number"))]
+    [(eq? d (builtin 'bool)) (if (boolean? j) (display-name (builtin (if j 'true 'false))) (bad "true or false"))]
+    [(eq? d (builtin 'list))
+     (if (list? j)
+         `(list ,@(for/list ([x j] [i (in-naturals)]) (json->term (car (explicit a)) x (cons i path))))
+         (bad "an array"))]
+    [(eq? d (maybe-data))
+     (if (eq? j 'null)
+         (display-name (builtin 'nothing))
+         `(,(display-name (builtin 'just)) ,(json->term (car (explicit a)) j path)))]
+    [(and d (global-kind? d 'data))
+     (define ks (global-info (lookup d)))
+     (cond
+       [(andmap (λ (k) (null? (fields k))) ks)        ; an enumeration
+        (define names (map display-name ks))
+        (or (and (string? j) (for/first ([n names] #:when (equal? (plain (symbol->string n)) (plain j))) n))
+            (bad (format "one of ~a" (string-join (map symbol->string names) ", "))))]
+       [(= (length ks) 1)                             ; a record
+        (unless (hash? j) (bad "an object"))
+        `(,(display-name (car ks))
+          ,@(for/list ([f (fields (car ks))])
+              (define v (key-of j (car f)))
+              (cond
+                [v (json->term (cdr f) (unbox v) (cons (car f) path))]
+                [(eq? (head (cdr f)) (maybe-data)) (display-name (builtin 'nothing))]
+                [else (raise (unreadable (format "~a: the field ~a is missing" (where path) (car f))))])))]
+       [else (raise (unreadable (format "~a: cannot read a ~s yet" (where path) (show-term a))))])]
+    [else (raise (unreadable (format "~a: cannot read a ~s" (where path) (show-term a))))]))
 
 ;; --- the prompt ---
 
