@@ -6,6 +6,6 @@
 (pwd)
 (setenv "SALUTO" "ciao")
 (bind (getenv "SALUTO")
-      (λ (v) (the (Cmd Out) (match v
+      (λ (v) (match v
                (nothing (echo "non c'è"))
-               ((just s) (echo "SALUTO =" s))))))
+               ((just s) (echo "SALUTO =" s)))))

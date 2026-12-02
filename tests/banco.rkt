@@ -176,7 +176,9 @@
 (parameterize ([current-environment-variables (environment-variables-copy (current-environment-variables))])
   (putenv "BANCO_TEST" "visto")
   (check-true (says? (session "(getenv \"BANCO_TEST\")") "(just \"visto\") : (Maybe String)"))
-  (check-true (says? (session "(getenv \"BANCO_NON_C_E\")") "nothing : (Maybe String)")))
+  (check-true (says? (session "(getenv \"BANCO_NON_C_E\")") "nothing : (Maybe String)"))
+  ;; a match in the λ of bind: its result is not known yet, a clause's body gives it
+  (check-true (says? (session "(bind (getenv \"BANCO_TEST\") (λ (v) (match v (nothing (echo \"no\")) ((just s) (echo \"si\" s)))))") "si visto")))
 
 ;; The init: the home's own definitions, read before the first line written. A line of it that does
 ;; not check is said and skipped; the saved session opens with the ones that did.
