@@ -13,7 +13,7 @@
 (struct tapp (fn arg vis) #:transparent)
 (struct tlam (name vis body) #:transparent)
 (struct tpi (name vis dom cod) #:transparent)
-(struct ttype (level) #:transparent)
+(struct ttype (level) #:transparent)             ; level: a natural, or a level variable (level.rkt)
 (struct tstr (s) #:transparent)
 (struct tnum (n) #:transparent)                  ; a numeral: zero/add1 in the logic, an integer here
 (struct tann (term type) #:transparent)          ; (the type term): the annotation does not compute

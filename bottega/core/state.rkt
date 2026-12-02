@@ -7,9 +7,11 @@
          (struct-out global) lookup define-global! global-kind? constructor?
          current-scope current-own current-origin resolve scope-ref declare! import-scope! display-name
          builtin-key-kind builtin builtin? builtin-key bind-builtin!
+         coercions add-coercion!
          privileged
          new-meta! meta-solution meta-name meta-type solve-meta!
          record-signature! signature-of
+         current-schemes current-declared
          fresh-number!
          with-fresh-state)
 
@@ -43,7 +45,14 @@
 (define current-globals (make-parameter (make-hasheq)))
 
 (define (lookup name) (and (symbol? name) (hash-ref (current-globals) name #f)))
-(define (define-global! name g) (hash-set! (current-globals) name g))
+(define (define-global! name g)
+  (hash-set! (current-globals) name g)
+  (when (current-declared) (set-box! (current-declared) (cons name (unbox (current-declared))))))
+
+;; The level scheme of a global whose type has level variables (level.rkt): name → (vars
+;; constraints type-term). current-declared: the globals the declaration being checked defines.
+(define current-schemes (make-parameter (make-hasheq)))
+(define current-declared (make-parameter #f))
 (define (global-kind? name kind) (let ([g (lookup name)]) (and g (eq? (global-kind g) kind))))
 (define (constructor? name) (global-kind? name 'con))
 
@@ -119,6 +128,12 @@
   (hash-set! (current-builtins) key name)
   (hash-set! (current-builtin-of) name key))
 
+;; The declared coercions, (coercion run): functions the elaborator inserts where their domain is
+;; found and their codomain expected (elab.rkt), as Lean's Coe. Newest first.
+(define current-coercions (make-parameter (box '())))
+(define (coercions) (unbox (current-coercions)))
+(define (add-coercion! f) (set-box! (current-coercions) (cons f (coercions))))
+
 ;; extern and builtin are reserved to the standard library.
 (define privileged (make-parameter #f))
 
@@ -159,8 +174,10 @@
   (parameterize ([current-globals (make-hasheq)]
                  [current-builtins (make-hasheq)]
                  [current-builtin-of (make-hasheq)]
+                 [current-coercions (box '())]
                  [current-metas (make-hasheqv)]
                  [current-signatures (make-hasheq)]
+                 [current-schemes (make-hasheq)]
                  [current-counter (box 0)]
                  [current-scope (make-hasheq)]
                  [current-own (make-hasheq)]

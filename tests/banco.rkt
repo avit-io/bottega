@@ -20,28 +20,44 @@
 (check-true (says? (session "(+ 2 2)") "4 : Nat"))
 (check-true (says? (session "(claim double (→ Nat Nat))" "(define (double n) (+ n n))" "(double 21)") "42 : Nat"))
 
-;; a program at the prompt runs; into is a pipe
-(check-true (says? (session "(echo \"ciao\")") "ciao"))
-(check-true (says? (session "(into (echo \"uno\") (grep \"uno\"))") "uno"))
+;; a program is a description, run is the step; into is a pipe. A line is read as written: a
+;; program's name is not a name of the language, wherever it is written.
+(check-true (says? (session "(run (exec \"echo\" (list \"ciao\")))") "ciao"))
+(check-true (says? (session "(run (into (exec \"echo\" (list \"uno\")) (exec \"grep\" (list \"uno\"))))") "uno"))
+(check-true (says? (session "(echo \"ciao\")") "echo"))
+(check-false (says? (session "(echo \"ciao\")") "ciao\n"))
+(check-true (says? (session "(exec \"echo\" (list \"x\"))") "x\n"))       ; a line is a step: run, the coercion
+
+;; a program as a function of as many arguments as it is given (Fn): declared, never guessed
+(define echo "(claim echo Program)\n(define echo (program \"echo\"))")
+(check-true (says? (session echo "(echo \"uno\" \"due\" \"tre\")") "uno due tre"))
+(check-true (says? (session echo "(begin (echo \"a\") (echo))") "a\n"))
+(check-true (says? (session echo "(echo 3)") "expected String"))
+(check-true (says? (session "((program \"echo\") \"subito\")") "subito"))
+;; a program is a description: it composes into pipes and files, and is a step where one is expected
+(define grep "(claim grep Program)\n(define grep (program \"grep\"))")
+(check-true (says? (session echo grep "(into (echo \"uno\") (grep \"u\"))") "uno"))
+(check-false (says? (session echo grep "(into (echo \"uno\") (grep \"z\"))") "uno\n"))
+(check-true (says? (session echo grep "(when (succeeds? (into (echo \"si\") (grep \"-q\" \"s\"))) (echo \"trovato\"))") "trovato"))
 
 ;; a line that does not check runs nothing
-(define bad (session "(then (echo \"partito\") (+ 1 \"x\"))"))
+(define bad (session "(then (run (exec \"echo\" (list \"partito\"))) (+ 1 \"x\"))"))
 (check-false (says? bad "partito"))
 (check-true (says? bad "✗"))
 
 ;; bind reads the value; then stops at the first failure; attempt makes the failure a value
-(check-true (says? (session "(stdout (echo \"preso\"))") "\"preso\\n\" : String"))
-(check-false (says? (session "(then (ls \"/non/esiste\") (echo \"dopo\"))") "dopo"))
-(check-true (says? (session "(then (ls \"/non/esiste\") (echo \"dopo\"))") "ls /non/esiste: exit 2"))
-(check-true (says? (session "(attempt (ls \"/non/esiste\"))") "(failed (exited 2 \"ls /non/esiste\")) : (Outcome Out)"))
-(check-true (says? (session "(succeeds? (ls \"/non/esiste\"))") "false : Bool"))
+(check-true (says? (session "(stdout (run (exec \"echo\" (list \"preso\"))))") "\"preso\\n\" : String"))
+(check-false (says? (session "(then (run (exec \"ls\" (list \"/non/esiste\"))) (run (exec \"echo\" (list \"dopo\"))))") "dopo"))
+(check-true (says? (session "(then (run (exec \"ls\" (list \"/non/esiste\"))) (run (exec \"echo\" (list \"dopo\"))))") "ls /non/esiste: exit 2"))
+(check-true (says? (session "(attempt (run (exec \"ls\" (list \"/non/esiste\"))))") "(failed (exited 2 \"ls /non/esiste\")) : (Outcome Out)"))
+(check-true (says? (session "(succeeds? (run (exec \"ls\" (list \"/non/esiste\"))))") "false : Bool"))
 (check-true (says? (session "(run (exec \"non-esiste-davvero\" nil))") "non-esiste-davvero: no such program"))
 
 ;; the reader: JSON led by the type; extra keys ignored, a missing Maybe is nothing; the errors say where
 (define shapes
   (list "(data Phase running pending crash-loop-back-off)"
         "(record Pod (name String) (phase Phase) (restarts Nat) (ready Bool) (node (Maybe String)))"))
-(define (read-pods json) (apply session (append shapes (list (format "(read-as (List Pod) (stdout (echo ~s)))" json)))))
+(define (read-pods json) (apply session (append shapes (list (format "(read-as (List Pod) (stdout (run (exec \"echo\" (list ~s)))))" json)))))
 
 (check-true (says? (read-pods "[{\"name\":\"a\",\"phase\":\"CrashLoopBackOff\",\"restarts\":14,\"ready\":false,\"extra\":1}]")
                    "(list (pod \"a\" crash-loop-back-off 14 false nothing)) : (List Pod)"))
@@ -49,10 +65,10 @@
                    "[0].phase: expected one of running, pending, crash-loop-back-off, found \"Unknown\""))
 (check-true (says? (read-pods "[{\"name\":\"a\",\"phase\":\"Running\",\"ready\":true}]") "[0]: the field restarts is missing"))
 (check-true (says? (read-pods "non è json") "the output is not JSON"))
-(check-true (says? (apply session (append shapes (list "(attempt (read-as Pod (stdout (echo \"[]\"))))")))
+(check-true (says? (apply session (append shapes (list "(attempt (read-as Pod (stdout (run (exec \"echo\" (list \"[]\"))))))")))
                    "(failed (unreadable \"the output: expected an object, found []\")) : (Outcome Pod)"))
 ;; a key in camelCase is a field in kebab-case
-(check-true (says? (session "(record Meta (last-modified Nat))" "(read-as Meta (stdout (echo \"{\\\"lastModified\\\": 7}\")))")
+(check-true (says? (session "(record Meta (last-modified Nat))" "(read-as Meta (stdout (run (exec \"echo\" (list \"{\\\"lastModified\\\": 7}\")))))")
                    "(meta 7) : Meta"))
 
 ;; a session as a module: a line that does not check stops everything before anything runs;
@@ -64,15 +80,15 @@
 (define rejected-out
   (with-output-to-string
     (λ () (check-exn #rx"expected Nat, found String"
-                     (λ () (replay (forms "(echo \"non devo partire\")" "(+ 1 \"x\")")))))))
+                     (λ () (replay (forms "(run (exec \"echo\" (list \"non devo partire\")))" "(+ 1 \"x\")")))))))
 (check-false (says? rejected-out "non devo partire"))
-(check-true (parameterize ([current-output-port (open-output-nowhere)]) (replay (forms "(echo \"uno\")" "(+ 1 1)"))))
+(check-true (parameterize ([current-output-port (open-output-nowhere)]) (replay (forms "(run (exec \"echo\" (list \"uno\")))" "(+ 1 1)"))))
 (check-false (parameterize ([current-output-port (open-output-nowhere)] [current-error-port (open-output-nowhere)])
-               (replay (forms "(ls \"/non/esiste\")" "(echo \"due\")"))))
+               (replay (forms "(run (exec \"ls\" (list \"/non/esiste\")))" "(run (exec \"echo\" (list \"due\")))"))))
 
 ;; cd is a step of the plan: the steps after it run there; a directory that is not there is a failure
 (parameterize ([current-directory (current-directory)])
-  (check-true (says? (session "(then (cd \"/\") (pwd))") "/\n"))
+  (check-true (says? (session "(then (cd \"/\") (run (exec \"pwd\" nil)))") "/\n"))
   (check-true (says? (session "(cd \"/non/esiste\")") "cd /non/esiste: no such directory")))
 
 ;; ask: a request is a line of the table of primitives (Req), and its type says what the world
@@ -84,10 +100,12 @@
 ;; process in the same plan; ,plan shows which line of the table each step asks.
 (define (shown cmd line)
   (with-output-to-string (λ () (call-with-session (λ () (show-line cmd (read-syntax 'test (open-input-string line))))))))
-(define plan-out (regexp-replace* #px"\\s+" (shown 'plan "(begin (overlay \"out\" (with-file empty /x \"y\")) (cat \"out/x\"))") " "))
+(define plan-out (regexp-replace* #px"\\s+" (shown 'plan "(begin (overlay \"out\" (with-file empty /x \"y\")) (run (exec \"cat\" (list \"out/x\"))))") " "))
 (check-true (says? plan-out "(ask (effect (overlay! \"out\""))
 (check-true (says? plan-out "(ask (process (exec \"cat\" (list \"out/x\"))))"))
 (check-true (says? (shown 'type "(passes? (pipe container (from \"alpine\")))") "(Cmd Bool)"))
+(check-true (says? (shown 'type "(exec \"echo\" (list \"x\"))") "Proc"))      ; ,type: the term as written
+(check-true (says? (shown 'plan "((program \"echo\") \"-n\" \"x\")") "(exec \"echo\" (list \"-n\" \"x\"))"))   ; the arity, seen
 (check-true (says? (session "(enter \"/\")") "enter /: not an issue"))
 
 ;; disegno is a world: its pipelines are checked at the prompt, and the type says who runs them.
@@ -103,33 +121,68 @@
 (check-true (says? (with-01 "(succeeds? (main (host \"cookbook/hello\")))") "false : Bool"))
 (check-true (says? (with-01 "(%host-dir \"/etc\")") "%host-dir is reserved to the core"))
 
-;; Everyday: setenv is a step, and the processes after it see the variable; glob is a request,
-;; and among a program's arguments its paths are spliced in; a line that is only a program runs it.
+;; Everyday: setenv is a step, and the processes after it see the variable; glob is a request.
+;; Its paths go among a program's arguments as any list does, through bind.
 (define-runtime-path globs "../cookbook/hello")
 (parameterize ([current-directory globs])
   (check-true (says? (session "(glob \"*.go\")") "(list \"main.go\") : (List String)"))
   (check-true (says? (session "(glob \"*.nope\")") ": (List String)"))
-  (check-true (says? (session "(echo \"x\" (glob \"*.go\") \"y\")") "x main.go y"))
-  (check-true (says? (regexp-replace* #px"\\s+" (shown 'plan "(echo (glob \"*.go\"))") " ")
-                     "(bind (ask (matches \"*.go\")) (λ (%g1) (ask (process (exec \"echo\" %g1)))))")))
-(check-true (says? (session "(then (setenv \"BANCO_TEST\" \"visto\") (sh \"-c\" \"echo $BANCO_TEST\"))") "visto"))
+  (check-true (says? (session "(bind (glob \"*.go\") (λ (fs) (run (exec \"echo\" (++ (list \"x\") fs)))))") "x main.go"))
+  (check-true (says? (session "(run (exec \"echo\" (list (glob \"*.go\"))))") "expected String")))
+(check-true (says? (session "(then (setenv \"BANCO_TEST\" \"visto\") (run (exec \"sh\" (list \"-c\" \"echo $BANCO_TEST\"))))") "visto"))
 (check-true (says? (session "(setenv \"A=B\" \"x\")") "not a variable name"))
-(check-true (says? (session "pwd") (regexp-replace #rx"/$" (path->string (current-directory)) "")))
 
-;; Inside a place the programs are its tools (P5): PONTEGGIO_PATH, the landing's PATH. A program
-;; of the host the place does not declare is refused before anything runs; exec is the service door.
+;; Inside a place a program is looked for among its tools first (PONTEGGIO_PATH, the landing's PATH),
+;; then the home's (BANCO_HOME_PATH): the world answers when the step runs. The line means the same
+;; with any PATH.
 (define tools (make-temporary-directory))
-(with-output-to-file (build-path tools "saluta") (λ () (printf "#!/bin/sh\necho \"$@\"\n")))
+(with-output-to-file (build-path tools "saluta") (λ () (printf "#!/bin/sh\necho \"dal luogo\"\n")))
 (file-or-directory-permissions (build-path tools "saluta") #o755)
 (parameterize ([current-environment-variables (environment-variables-copy (current-environment-variables))])
   (putenv "PONTEGGIO_PATH" (path->string tools))
-  (check-true (says? (session "(saluta \"dal luogo\")") "dal luogo"))
-  (check-true (says? (session "(ls \"/\")") "ls: not a tool of this place"))
-  (check-false (says? (session "(then (echo \"partito\") (ls))") "partito"))
-  (check-true (says? (session "(exec \"ls\" (list \"-d\" \"/\"))") "/"))
-  ;; the home declares its own, as a PATH the flake sets: then its programs are names in the place too
-  (putenv "BANCO_HOME_PATH" (path->string (path-only (find-executable-path "ls"))))
-  (check-true (says? (session "(ls \"-d\" \"/\")") "/"))
-  (putenv "BANCO_HOME_PATH" "")
-  (check-true (says? (session "(cat \"/dev/null\")") "cat: not a tool of this place, nor of banco's home")))
+  (check-true (says? (session "(run (exec \"saluta\" nil))") "dal luogo"))
+  (putenv "PATH" "")
+  (check-true (says? (session "(run (exec \"nessuno\" nil))") "nessuno: no such program")))
 (delete-directory/files tools)
+
+;; Completing banco, in the language: files are a part of the pipe's description; a step for each
+;; element of a list; a variable read from the world; text cut in lines. "~" is a character like the others.
+(define scratch (make-temporary-directory))
+(parameterize ([current-directory scratch])
+  (check-true (says? (session "(then (run (write-to \"o.txt\" (into (exec \"echo\" (list \"uno\")) (exec \"cat\" nil)))) (run (exec \"cat\" (list \"o.txt\"))))") "uno"))
+  (check-true (says? (session "(then (run (append-to \"o.txt\" (exec \"echo\" (list \"due\")))) (run (read-from \"o.txt\" (exec \"wc\" (list \"-l\")))))") "2"))
+  (check-true (says? (regexp-replace* #px"\\s+" (shown 'plan "(run (write-to \"o.txt\" (exec \"ls\" nil)))") " ")
+                     "(ask (process (write-to \"o.txt\" (exec \"ls\" nil))))"))
+  (define nowhere (session "(run (write-to \"no/dir/x\" (exec \"echo\" (list \"partito\"))))"))
+  (check-true (says? nowhere "echo partito > no/dir/x: No such file or directory"))
+  (check-false (file-exists? "no/dir/x"))
+  (check-true (says? (session "(each (λ (s) (stdout (run (exec \"echo\" (list s))))) (list \"a\" \"b\"))") "(list \"a\\n\" \"b\\n\") : (List String)"))
+  (check-true (says? (session "(for-each (λ (s) (run (exec \"echo\" (list \"file\" s)))) (list \"a\" \"b\"))") "file a\nfile b"))
+  (check-false (says? (session "(then (for-each (λ (d) (run (exec \"ls\" (list \"-d\" d)))) (list \"/non\" \"/\")) (run (exec \"echo\" (list \"dopo\"))))") "dopo"))
+  (check-true (says? (session "(lines \"a\\nb\\n\")") "(list \"a\" \"b\") : (List String)"))
+  (check-true (says? (session "(trim \" x\\n\")") "\"x\" : String"))
+  (check-true (says? (session "(cd \"~\")") "cd ~: no such directory")))
+(delete-directory/files scratch)
+(parameterize ([current-environment-variables (environment-variables-copy (current-environment-variables))])
+  (putenv "BANCO_TEST" "visto")
+  (check-true (says? (session "(getenv \"BANCO_TEST\")") "(just \"visto\") : (Maybe String)"))
+  (check-true (says? (session "(getenv \"BANCO_NON_C_E\")") "nothing : (Maybe String)")))
+
+;; The init: the home's own definitions, read before the first line written. A line of it that does
+;; not check is said and skipped; the saved session opens with the ones that did.
+(define init (make-temporary-file "init-~a.rkt"))
+(with-output-to-file init #:exists 'truncate
+  (λ () (printf "#lang banco\n(claim saluto (Cmd Out))\n(define saluto (run (exec \"echo\" (list \"dall'avvio\"))))\n(claim bad Nat)\n(define bad \"x\")\n")))
+(define state (make-temporary-directory))
+(parameterize ([current-environment-variables (environment-variables-copy (current-environment-variables))]
+               [current-input-port (open-input-string "saluto\n")])
+  (putenv "BANCO_INIT" (path->string init))
+  (putenv "XDG_STATE_HOME" (path->string state))
+  (define out (with-output-to-string prompt))
+  (check-true (says? out "dall'avvio"))
+  (check-true (says? out "bad: \"x\": expected Nat, found String"))
+  (define saved (file->string (car (directory-list (build-path state "banco") #:build? #t))))
+  (check-true (says? saved "(define saluto (run (exec \"echo\" (list \"dall'avvio\"))))"))
+  (check-false (says? saved "bad")))
+(delete-file init)
+(delete-directory/files state)

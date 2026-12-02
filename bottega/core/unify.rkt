@@ -2,8 +2,8 @@
 ;; Unification of values at level l. Without metavariables it is the kernel's conversion check.
 ;; Metavariables are solved by Miller pattern unification: ?m x1 … xn = rhs, xi distinct variables.
 
-(require racket/match "state.rkt" "term.rkt" "eval.rkt")
-(provide unify)
+(require racket/match "state.rkt" "term.rkt" "eval.rkt" "level.rkt")
+(provide unify subtype)
 
 (define (unify l a b)
   (match* ((force a) (force b))
@@ -13,7 +13,7 @@
     [((and p (vpi _ i a1 _ _)) (and q (vpi _ i a2 _ _)))
      (unify l a1 a2)
      (unify (+ l 1) (pi-codomain p (vvar l)) (pi-codomain q (vvar l)))]
-    [((vtype n) (vtype n)) (void)]
+    [((vtype n) (vtype m)) (unless (level=! n m) (fail-unify 'mismatch))]
     [((vstr s) (vstr t)) (unless (string=? s t) (fail-unify 'conflict))]
     [((vrigid x s1) (vrigid x s2)) (unify-spines l s1 s2)]
     [((vglob n s1) (vglob m s2))
@@ -29,6 +29,16 @@
     [((vnum n) v) (unify-numeral l n v)]
     [(v (vnum n)) (unify-numeral l n v)]
     [(_ _) (fail-unify 'mismatch)]))
+
+;; a is a b: as unify, but a universe is in every higher one (cumulativity), also as the
+;; codomain of a function type.
+(define (subtype l a b)
+  (match* ((force a) (force b))
+    [((vtype n) (vtype m)) (unless (level≤! n m) (fail-unify 'mismatch))]
+    [((and p (vpi _ i a1 _ _)) (and q (vpi _ i a2 _ _)))
+     (unify l a1 a2)
+     (subtype (+ l 1) (pi-codomain p (vvar l)) (pi-codomain q (vvar l)))]
+    [(a b) (unify l a b)]))
 
 ;; A number against (add1 x), zero, another constructor or anything else.
 (define (unify-numeral l n v)

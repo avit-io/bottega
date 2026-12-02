@@ -3,9 +3,9 @@
 ;; A define reduces when it has all its arguments and one of its clauses matches; otherwise it
 ;; stays stuck as a vglob. Numerals are native integers, as in Lean.
 
-(require racket/match racket/list "state.rkt" "term.rkt" "primitives.rkt")
+(require racket/match racket/list "state.rkt" "term.rkt" "primitives.rkt" "level.rkt")
 (provide evaluate apply-value apply-spine force reify
-         pi-codomain meta-value
+         pi-codomain meta-value instance-type
          accelerate fast-operations
          (struct-out unify-failure) fail-unify)
 
@@ -31,6 +31,14 @@
     [(timeta m) (for/fold ([f (meta-value m)]) ([v (reverse env)]) (apply-value f v 'e))]))
 
 (define (meta-value m) (or (meta-solution m) (vflex m '())))
+
+;; The type of a global at this use: its level variables renamed afresh, with its scheme's
+;; constraints (level.rkt). A global without level variables has one type.
+(define (instance-type n)
+  (define s (hash-ref (current-schemes) n #f))
+  (if s
+      (evaluate '() (rename-levels (caddr s) (instantiate-scheme (car s) (cadr s))))
+      (global-type (lookup n))))
 
 (define (pi-codomain v u)                    ; the codomain of a vpi, at the argument u
   (match-define (vpi _ _ _ env cod) v)
@@ -107,6 +115,10 @@
 (define (literal-value r)
   (cond [(string? r) (vstr r)]
         [(number? r) (vnum r)]
+        [(list? r)                                   ; a list of strings: (:: s … nil)
+         (define S (cons (vglob (builtin 'string) '()) 'i))
+         (for/foldr ([acc (vglob (builtin 'nil) (list S))]) ([s r])
+           (vglob (builtin 'cons) (list S (cons (vstr s) 'e) (cons acc 'e))))]
         [r (vglob (builtin 'true) '())]
         [else (vglob (builtin 'false) '())]))
 

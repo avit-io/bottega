@@ -13,8 +13,7 @@
         [(tglob n) (display-name n)]
         [(tstr s) s]
         [(tnum n) n]
-        [(ttype 0) 'Type]
-        [(ttype n) `(Type ,n)]
+        [(ttype n) (if (and (exact-integer? n) (> n 0)) `(Type ,n) 'Type)]   ; a level variable prints as Type
         [(tann e ty) `(the ,(term->sexp names ty) ,(term->sexp names e))]
         [(or (tmeta m) (timeta m)) (string->symbol (format "?~a" m))]
         [(tlam x _ body) `(λ (,x) ,(term->sexp (cons x names) body))]

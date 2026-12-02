@@ -69,13 +69,15 @@
 
       # banco, with its home: the packages whose programs are names inside a ponteggio place too,
       # beside the place's own tools (banco/ARCHITECTURE.md, P5). Declared, so it is reproduced.
-      #   bottega.lib.banco { home = [ pkgs.git pkgs.tmux my-neovim ]; }
+      #   bottega.lib.banco { home = [ pkgs.git pkgs.tmux my-neovim ]; init = ./banco.rkt; }
+      # init: a #lang banco file of the user's own definitions, read before the first line (main.rkt).
       # dagger and bottega's engine are there for the session banco opens at the first step of Dagger.
-      banco = { home ? [ ] }:
+      banco = { home ? [ ], init ? null }:
         pkgs.runCommand "banco" { nativeBuildInputs = [ pkgs.makeWrapper ]; meta.mainProgram = "banco"; } ''
           makeWrapper ${pkgs.racket}/bin/racket $out/bin/banco --set PLTCOLLECTS "${bottega}/share/bottega:" \
             --suffix PATH : ${dagger}/bin --set-default BOTTEGA_ENGINE ${engine} \
             --set BANCO_HOME_PATH "${pkgs.lib.makeBinPath home}" \
+            ${pkgs.lib.optionalString (init != null) "--set BANCO_INIT ${init}"} \
             --add-flags "${bottega}/share/bottega/banco/main.rkt"
         '';
 

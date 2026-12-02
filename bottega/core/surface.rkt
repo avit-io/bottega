@@ -15,7 +15,7 @@
 
 (define (rebuild like datum) (datum->syntax like datum like))   ; new syntax, at like's position
 
-(define declaration-keywords '(claim define data record extern builtin))
+(define declaration-keywords '(claim define data record extern builtin coercion))
 
 ;; The plan's sugar, as in Scheme, the same for every world (PRINCIPLES.md L5): rewritten, syntax
 ;; to syntax, into the common plan (bottega/lib/plan.rkt) before parsing. No world adds its own.
@@ -48,7 +48,7 @@
     #:datum-literals (TODO auto Type Π ∀ → λ lambda let let* list the pipe match match* cond else string-append)
     [TODO (s-hole loc)]
     [auto (s-auto loc)]
-    [Type (s-type loc 0)]
+    [Type (s-type loc #f)]                       ; a bare Type: its level is a variable (level.rkt)
     [x:id (s-name loc (syntax-e #'x))]
     [s:str (s-lit loc (syntax-e #'s))]
     [n:exact-nonnegative-integer (s-lit loc (syntax-e #'n))]
@@ -76,7 +76,7 @@
     [(kw:id . _) #:when (memq (syntax-e #'kw) declaration-keywords)
      (at loc (oops "~a: it is a declaration, not an expression" (syntax-e #'kw)))]
     [(f arg ...+) (s-app loc (parse-expr #'f) (map parse-expr (syntax->list #'(arg ...))))]
-    [(f) (parse-expr #'f)]                       ; (container): a name with no arguments is the name
+    [(f) (s-app loc (parse-expr #'f) '())]       ; as in Scheme, a call with no arguments: (ls) picks no argument; (container) is the name
     [_ (at loc (oops "invalid expression: ~s" (syntax->datum stx)))]))
 
 (define (binders vis xs as)
@@ -164,7 +164,7 @@
 (define (parse-declaration stx claims)
   (define loc (syntax-loc stx))
   (syntax-parse stx
-    #:datum-literals (claim define data record extern builtin import :)
+    #:datum-literals (claim define data record extern builtin coercion import :)
     [(claim name:id type)
      (define n (syntax-e #'name))
      (when (hash-ref claims n #f) (at loc (oops "~a: already claimed, the define is missing" n)))
@@ -180,13 +180,14 @@
      (list (d-data loc (syntax-e #'name) (parse-expr #'type)
                    (map (λ (k t) (cons k (parse-expr t))) (syntax->datum #'(k ...)) (syntax->list #'(kt ...)))))]
     [(data name:id k ...)
-     (cons (d-data loc (syntax-e #'name) (s-type #f 0)
+     (cons (d-data loc (syntax-e #'name) (s-type #f #f)
                    (map (λ (k) (short-constructor #'name k)) (syntax->list #'(k ...))))
            (append* (map (λ (d) (parse-declaration d claims)) (name-declarations stx))))]
     [(record head field ...) (append* (map (λ (d) (parse-declaration d claims)) (record->declarations stx)))]
     [(extern name:id : type spec)
      (list (d-extern loc (syntax-e #'name) (parse-expr #'type) (syntax->datum #'spec)))]
     [(builtin key:id name:id) (list (d-builtin loc (syntax-e #'key) (syntax-e #'name)))]
+    [(coercion name:id) (list (d-coercion loc (syntax-e #'name)))]
     [(import m ...+) (at loc (oops "import is gone: (require bottega/lib/~a)" (car (syntax->datum #'(m ...)))))]
     [_ (at loc (oops "unknown declaration: ~s" (syntax->datum stx)))]))
 

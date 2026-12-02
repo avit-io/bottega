@@ -4,9 +4,10 @@
 ;; computation. Every term it produces is rechecked by the kernel (define.rkt does that).
 
 (require racket/match racket/list racket/string
-         "ast.rkt" "state.rkt" "term.rkt" "eval.rkt" "unify.rkt" "kernel.rkt" "print.rkt" "primitives.rkt")
+         "ast.rkt" "state.rkt" "term.rkt" "eval.rkt" "unify.rkt" "kernel.rkt" "print.rkt" "primitives.rkt"
+         "level.rkt")
 (provide (struct-out ctx) empty-ctx bind-var define-local show
-         infer check check-type elaborate-signature zonked has-meta?
+         infer check check-type coerce-into elaborate-signature zonked has-meta?
          explicit-args spine-of
          todos (struct-out todo-pending) flush-todos!
          defining install-definer!)
@@ -29,8 +30,18 @@
 
 (define (show c v) (term->sexp (ctx-names c) (reify (ctx-level c) v)))
 
-(define (unifies? c a b)
-  (with-handlers ([unify-failure? (λ (_) #f)]) (unify (ctx-level c) a b) #t))
+;; A failed attempt leaves no level constraints behind.
+(define (unifies? c a b) (attempt (λ () (unify (ctx-level c) a b))))
+(define (subtypes? c a b) (attempt (λ () (subtype (ctx-level c) a b))))
+(define (attempt thunk)
+  (define s (levels-snapshot))
+  (with-handlers ([unify-failure? (λ (_) (levels-restore! s) #f)]) (thunk) #t))
+
+;; A bare Type is a level variable where it is the type of what a signature quantifies, as in
+;; (∀ ((A Type)) …) or (→ (→ A Type) …): inside the domain of one of its binders. The result of
+;; a signature, and a Type anywhere else, is Type 0. A data's result level is set by check-data.
+(define in-signature (make-parameter #f))
+(define in-domain (make-parameter #f))
 
 ;; Elaborating a match on a computed value, or a refutation for auto, defines an auxiliary
 ;; global from clauses. define.rkt installs the procedure that checks a definition.
@@ -77,7 +88,9 @@
 
 (define (infer* c e)
   (match e
-    [(s-type _ n) (values (ttype n) (vtype (+ n 1)))]
+    [(s-type _ n)
+     (define l (or n (if (in-domain) (fresh-level) 0)))
+     (values (ttype l) (vtype (level-succ l)))]
     [(s-lit _ (? string? s)) (values (tstr s) (string-type))]
     [(s-lit _ n) (values (tnum n) (nat-type))]
     [(s-name _ x) (infer-name c x)]
@@ -96,15 +109,19 @@
     [(s-list loc items) (infer c (list->conses loc items))]
     [(s-app _ (s-name _ f) args) #:when (short-name? c f) (infer-short-name c e f args)]
     [(s-app _ head args)
-     (define-values (t ty) (infer c head))
+     (define-values (t ty) (parameterize ([applied #t]) (infer c head)))   ; more arguments follow
      (apply-args c e t ty args #f)]))
+
+;; Whether the application being inferred is the head of another, ((program "ls") "-la"): then
+;; its arguments are not the last, and a case is not picked yet (pick-case).
+(define applied (make-parameter #f))
 
 (define (infer-name c x)
   (cond [(eq? x '_) (oops "_ is not a term")]
         [(index-of (ctx-names c) x) => (λ (i) (values (tvar i) (list-ref (ctx-types c) i)))]
         [(assq x (ctx-defs c)) => (λ (d) (values (reify (ctx-level c) (cadr d)) (caddr d)))]
         [(and (not (privileged)) (core-reserved? x)) (oops "~a is reserved to the core" x)]
-        [(resolve x) => (λ (n) (values (tglob n) (global-type (lookup n))))]
+        [(resolve x) => (λ (n) (values (tglob n) (instance-type n)))]
         [(path-literal? x) (values (path-term c x) (vglob (builtin 'abs) '()))]
         [else (unknown-name x)]))
 
@@ -113,23 +130,73 @@
   (define-values (t1 ty1) (let-values ([(t ty) (infer c (car args))]) (insert c t ty)))
   (define self (reify (ctx-level c) ty1))
   (define n (findf (λ (n) (equal? (self-type n) self)) (qualified f)))
-  (cond [n (apply-args c e (tglob n) (global-type (lookup n)) args (cons t1 ty1))]
+  (cond [n (apply-args c e (tglob n) (instance-type n) args (cons t1 ty1))]
         [else (oops "~a does not exist for ~s" f (show c ty1))]))
 
 ;; Applies t : ty to the arguments. pre: the first argument already elaborated, (term . type), or #f.
-(define (apply-args c e t ty args pre)
+(define (apply-args c e t ty args pre [last? (not (applied))])
   (if (null? args)
-      (values t ty)
+      (let-values ([(t2 ty2) (if last? (insert c t ty) (values t ty))])
+        (define picked (and last? (pick-case c ty2 #f)))
+        (if picked (values t2 picked) (values t ty)))
       (let-values ([(t ty) (insert c t ty)])
         (match ty
           [(vpi _ 'e dom _ _)
            (define u (if pre
-                         (begin (unless (unifies? c (cdr pre) dom)
+                         (begin (unless (subtypes? c (cdr pre) dom)
                                   (oops "~s: expected ~s, found ~s" (unparse (car args)) (show c dom) (show c (cdr pre))))
                                 (car pre))
-                         (check c (car args) dom)))
-           (apply-args c e (tapp t u 'e) (pi-codomain ty (evaluate (ctx-env c) u)) (cdr args) #f)]
-          [_ (oops "too many arguments in ~s" (unparse e))]))))
+                         (parameterize ([applied #f]) (check c (car args) dom))))
+           (apply-args c e (tapp t u 'e) (pi-codomain ty (evaluate (ctx-env c) u)) (cdr args) #f last?)]
+          [_ (define more (pick-case c ty #t))
+             (if more
+                 (apply-args c e t more args pre last?)
+                 (oops "too many arguments in ~s" (unparse e)))]))))
+
+;; --- a type computed by cases on an implicit argument ---
+
+;; (Fn n String R) is String → … → R, n times (prelude). Applied to a function whose type is
+;; stuck on an implicit argument still unknown, the arguments pick the case: while some are left,
+;; the one constructor that makes the type a function; when none is, the one that does not. If
+;; there is not exactly one, nothing is picked. → the type, once the implicit argument is solved; or #f
+(define (pick-case c ty more?)
+  (match (force ty)
+    [(vglob g sp) #:when (and (global-kind? g 'def) (global-info (lookup g)))
+     (define clauses (cdr (global-info (lookup g))))
+     (for/or ([a sp] [i (in-naturals)])
+       (match (force (car a))
+         [(vflex _ _)
+          (define cands
+            (for*/list ([k (case-constructors clauses i)]
+                        [cv (in-value (constructor-value c k))]
+                        #:when (let ([r (force (apply-spine (vglob g '()) (list-set sp i (cons cv (cdr a)))))])
+                                 (if more? (vpi? r) (not (or (vpi? r) (stuck-on-meta? r))))))
+              cv))
+          (and (= (length cands) 1)
+               (unifies? c (car a) (car cands))
+               (force ty))]
+         [_ #f]))]
+    [_ #f]))
+
+;; The constructors a define's clauses take apart at position i: all those of that data.
+(define (case-constructors clauses i)
+  (or (for/or ([cl clauses])
+        (define p (and (< i (length (rt-clause-patterns cl))) (list-ref (rt-clause-patterns cl) i)))
+        (and (pcon? p) (global-info (lookup (global-info (lookup (pcon-name p)))))))
+      '()))
+
+;; k applied to new metavariables, as a value in c.
+(define (constructor-value c k)
+  (let loop ([t (tglob k)] [kt (force (instance-type k))])
+    (match kt
+      [(and p (vpi _ vis _ _ _))
+       (define m (timeta (new-meta! #f #f)))
+       (loop (tapp t m vis) (force (pi-codomain p (evaluate (ctx-env c) m))))]
+      [_ (evaluate (ctx-env c) t)])))
+
+(define (stuck-on-meta? v)
+  (match v [(vglob _ sp) (for/or ([a sp]) (vflex? (force (car a))))] [_ #f]))
+
 
 ;; Applies the leading implicit arguments, as metavariables. → (values term forced-type)
 (define (insert c t ty)
@@ -164,16 +231,16 @@
   (at (node-loc e)
     (match (force ty)
       [(vtype n) (values t n)]
-      [(and m (vflex _ _)) (unify (ctx-level c) m (vtype 0)) (values t 0)]   ; ponytail: unknown ⇒ Type₀
+      [(and m (vflex _ _)) (define l (fresh-level)) (unify (ctx-level c) m (vtype l)) (values t l)]
       [_ (oops "~s is not a type" (unparse e))])))
 
 (define (elaborate-arrow c bs result)          ; → (values term level)
   (if (null? bs)
       (check-type c result)
       (match-let ([(binder x vis a) (car bs)])
-        (define-values (ta na) (check-type c a))
+        (define-values (ta na) (parameterize ([in-domain (in-signature)]) (check-type c a)))
         (define-values (tb nb) (elaborate-arrow (bind-var c x (evaluate (ctx-env c) ta)) (cdr bs) result))
-        (values (tpi x vis ta tb) (max na nb)))))
+        (values (tpi x vis ta tb) (level-max na nb)))))
 
 ;; --- checking: → term ---
 
@@ -198,7 +265,9 @@
 
 (define (check-inferred c e ty)
   (define-values (t ty2) (let-values ([(t ty) (infer c e)]) (insert c t ty)))
-  (or (and (unifies? c ty2 ty) t)
+  (or (and (subtypes? c ty2 ty) t)
+      (let ([picked (pick-case c ty2 #f)]) (and picked (subtypes? c picked ty) t))   ; a name alone: (words)
+      (coerce-into c t (or (pick-case c ty2 #f) ty2) ty)
       (coerce c e t ty2 ty)
       (oops "~s: expected ~s, found ~s" (unparse e) (show c ty) (show c ty2))))
 
@@ -212,7 +281,7 @@
   (match-define (s-app _ (s-name _ f) args) e)
   (when (and (not (privileged)) (core-reserved? f)) (oops "~a is reserved to the core" f))
   (define g (resolve f))
-  (let loop ([kt (global-type (lookup g))] [args args] [spine '()])
+  (let loop ([kt (instance-type g)] [args args] [spine '()])
     (match (force kt)
       [(and p (vpi _ vis dom _ _)) #:when (or (eq? vis 'i) (pair? args))
        (define m (timeta (new-meta! #f #f)))
@@ -222,7 +291,7 @@
            (loop (pi-codomain p mv) (cdr args) (cons (pending 'e m mv (car args) dom) spine)))]
       [_ #:when (pair? args) #f]
       [result
-       (and (unifies? c result want)
+       (and (subtypes? c result want)
             (for/fold ([t (tglob g)]) ([s (reverse spine)])
               (if (eq? (pending-vis s) 'i)
                   (tapp t (pending-meta s) 'i)
@@ -279,7 +348,7 @@
     [_ #f]))
 
 (define (coerce-with c e t ty2 k tname)
-  (match (force (global-type (lookup k)))
+  (match (force (instance-type k))
     [(and kt (vpi _ 'e dom _ _))
      (and (unifies? c ty2 dom)
           (let loop ([tm (tapp (tglob k) t 'e)] [kt (force (pi-codomain kt (evaluate (ctx-env c) t)))])
@@ -293,6 +362,18 @@
                            (loop (tapp tm proof 'e) (force (pi-codomain kt (evaluate (ctx-env c) proof))))])]
               [_ tm])))]
     [_ #f]))
+
+;; A declared coercion f : A → B (coercion, define.rkt), where an A is found and a B expected:
+;; (f t). The first that fits, newest first. → term, or #f
+(define (coerce-into c t found want)
+  (for/or ([f (coercions)])
+    (define-values (ft fty) (insert c (tglob f) (instance-type f)))
+    (match fty
+      [(and p (vpi _ 'e dom _ _))
+       (and (subtypes? c found dom)
+            (subtypes? c (pi-codomain p (evaluate (ctx-env c) t)) want)
+            (tapp ft t 'e))]
+      [_ #f])))
 
 ;; The explicit argument positions (levels) of a constructor, last first.
 (define (explicit-args k)
@@ -343,7 +424,7 @@
     [_ #f]))
 
 (define (refute-constructor k goal depth)
-  (let loop ([kt (force (global-type (lookup k)))] [fields '()])
+  (let loop ([kt (force (instance-type k))] [fields '()])
     (match kt
       [(vpi _ vis dom _ _)
        (define m (meta-value (new-meta! #f #f)))
@@ -379,7 +460,7 @@
 
 (define (try-constructor c k goal depth conj)
   (define sigma-pair? (builtin? (global-info (lookup k)) 'sigma))
-  (let loop ([t (tglob k)] [kt (global-type (lookup k))] [holes '()])
+  (let loop ([t (tglob k)] [kt (instance-type k)] [holes '()])
     (match (force kt)
       [(and p (vpi _ vis dom _ _))
        (define m (timeta (new-meta! #f #f)))
@@ -473,6 +554,8 @@
 ;; A signature becomes a closed term: its free variables are implicit arguments. If the type of
 ;; one stays unknown it is generalized: (≡ x x) becomes (∀ ((x:type Type) (x x:type)) (≡ x x)).
 (define (elaborate-signature e)
+  (parameterize ([in-signature #t]) (elaborate-signature* e)))
+(define (elaborate-signature* e)
   (let retry ([generalized '()])                 ; (x . x:type), for the variables to generalize
     (define opened '())                          ; (x . meta) for the types still unknown
     (define t
@@ -480,7 +563,7 @@
         (if (null? vs)
             (let-values ([(t _) (check-type c e)]) t)
             (let* ([x (car vs)]
-                   [a (cond [(memq x (map cdr generalized)) (ttype 0)]
+                   [a (cond [(memq x (map cdr generalized)) (ttype (fresh-level))]
                             [(assq x generalized) => (λ (p) (let-values ([(t _) (check-type c (s-name #f (cdr p)))]) t))]
                             [else (define m (new-meta! x #f))
                                   (set! opened (cons (cons x m) opened))

@@ -54,6 +54,29 @@
 (rejects "(data U : Type (u : (→ Type U)))" "level")
 (rejects "(claim type-in-type Type)\n(define type-in-type Type)" "expected")
 
+;; --- an arity computed by a type: the arguments pick the case of Fn ---
+
+(define words "(require bottega/lib/text)\n(claim words (∀ ((n Nat)) (Fn n String (List String))))\n(define words (collect n (λ (xs) xs)))\n")
+(accepts (string-append words "(claim three (≡ (words \"a\" \"b\" \"c\") (list \"a\" \"b\" \"c\")))\n(define three refl)"))
+(accepts (string-append words "(claim none (≡ (the (List String) (words)) nil))\n(define none refl)"))
+(accepts (string-append words "(claim later (≡ ((words \"a\") \"b\") (list \"a\" \"b\")))\n(define later refl)"))
+(rejects (string-append words "(claim wrong (List String))\n(define wrong (words \"a\" 1))") "expected")
+(accepts (string-append words "(claim passed (∀ ((n Nat)) (Fn n String (List String))))\n(define passed words)"))  ; expected: not picked
+
+;; --- universe polymorphism: a bare Type that a signature quantifies is at every level ---
+
+(define plan "(require bottega/lib/plan)\n")
+(accepts (string-append plan "(claim steps (List (Cmd ⊤)))\n(define steps (list skip skip))"))  ; a list of plans
+(accepts (string-append plan "(claim both (List (Cmd ⊤)))\n(define both (++ (list skip) (map (the (→ (Cmd ⊤) (Cmd ⊤)) (λ (s) (then s s))) (list skip))))"))
+(accepts (string-append plan "(claim plans (Type 1))\n(define plans (List (Cmd ⊤)))"))   ; it lives where its parameter does
+(rejects (string-append plan "(claim plans Type)\n(define plans (List (Cmd ⊤)))") "expected")
+(accepts "(claim n (Type 1))\n(define n Nat)")                                          ; cumulative
+(rejects "(data Box : (→ Type Type) (box : (→ A (Box A))))\n(claim b Type)\n(define b (Box Type))" "expected")
+(define W "(data W : (→ Type Type) (w : (→ (→ Type A) (W A))))\n")              ; a constructor has no levels of its own:
+(accepts (string-append W "(claim x (W Nat))\n(define x (w (λ (T) 0)))"))                ; its Type is Type 0
+(rejects (string-append W "(claim y (W Nat))\n(define y (w (the (→ (Type 1) Nat) (λ (T) 0))))") "expected")
+(rejects "(claim T (→ Type Type))\n(define (T A) (List Type))" "expected")              ; a result is Type 0
+
 ;; --- types ---
 
 (rejects "(claim wrong (≡ 1 2))\n(define wrong refl)" "expected")

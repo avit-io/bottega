@@ -5,7 +5,7 @@
 (require racket/string racket/list "state.rkt")
 (provide primitives literal-readers segment? nat->ip version<=?)
 
-;; --- primitives: name → (arity procedure); a procedure returns a string, a number or a boolean ---
+;; --- primitives: name → (arity procedure); a procedure returns a string, a number, a boolean or a list of strings ---
 
 (define primitives
   (hasheq '%concat    (list 2 string-append)
@@ -16,7 +16,9 @@
           '%re?       (list 2 (λ (pattern s) (re? pattern s)))
           '%image-ref? (list 1 (λ (s) (image-ref? s)))
           '%version<=? (list 2 (λ (a b) (version<=? a b)))
-          '%segment?  (list 1 (λ (s) (segment? s)))))
+          '%segment?  (list 1 (λ (s) (segment? s)))
+          '%lines     (list 1 (λ (s) (string-split s "\n")))   ; the empty ends do not count: "a\nb\n" is two
+          '%trim      (list 1 string-trim)))
 
 ;; A regular expression matched against the whole string. A malformed pattern is a type error.
 (define (re? pattern s)

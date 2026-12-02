@@ -6,15 +6,28 @@
 
 (require racket/match racket/list
          "ast.rkt" "state.rkt" "term.rkt" "eval.rkt" "unify.rkt" "kernel.rkt" "print.rkt" "primitives.rkt"
-         "elab.rkt")
+         "elab.rkt" "level.rkt")
 (provide check-declaration)
 
+;; Every declaration has its own level constraints; at the end each global it defines gets its
+;; scheme (level.rkt).
 (define (check-declaration d)
-  (match d
-    [(d-data loc _ _ _) (at loc (check-data d))]
-    [(d-define _ _ _ _ _) (check-define d)]
-    [(d-extern loc _ _ _) (at loc (check-extern d))]
-    [(d-builtin loc key name) (at loc (check-builtin key name))]))
+  (define declared (box '()))
+  (parameterize ([current-levels (new-level-store)] [current-declared declared])
+    (match d
+      [(d-data loc _ _ _) (at loc (check-data d))]
+      [(d-define _ _ _ _ _) (check-define d)]
+      [(d-extern loc _ _ _) (at loc (check-extern d))]
+      [(d-builtin loc key name) (at loc (check-builtin key name))]
+      [(d-coercion loc name) (at loc (check-coercion name))])
+    (for ([n (unbox declared)]) (generalize! n))))
+
+(define (generalize! n)
+  (define t (reify 0 (global-type (lookup n))))
+  (define vs (term-levels t))
+  (unless (null? vs) (hash-set! (current-schemes) n (list vs (project vs) t))))
+
+(define (show-level l) (if (lvar? l) (format "a variable~a" (if (zero? (lvar-k l)) "" (format " + ~a" (lvar-k l)))) l))
 
 (define reserved-words '(→ Type _ TODO pipe auto let λ the))
 
@@ -34,17 +47,42 @@
 (define (check-data d)
   (match-define (d-data _ name* sig constructors*) d)
   (define name (fresh-name! name*))
-  (define t (elaborate-signature sig))
+  (define written (elaborate-signature sig))
+  (define v (fresh-level))
+  (define t (if (eqv? (data-level (evaluate '() written)) 0) (result-level written v) written))
   (kernel-type-level t)
-  (define level (data-level (evaluate '() t)))
+  (define dv (evaluate '() t))
+  (define level (data-level dv))
   (define-global! name (global 'data (evaluate '() t) '()))
   (define constructors (for/list ([k constructors*]) (cons (fresh-name! (car k)) (cdr k))))
   (define types (for/list ([k constructors]) (elaborate-signature (cdr k))))
   (define teles (for/list ([k constructors] [ct types]) (constructor-telescope name (car k) ct)))
   (define params (parameter-positions teles))
-  (for ([k constructors] [tl teles]) (check-constructor name level params (car k) tl))
+  (when (null? params) (level=! v 0))             ; without parameters a data is where it is written
+  (for ([k constructors] [ct types] [tl teles])
+    (same-parameters! name dv params (car k) tl)
+    (own-levels! (car k) params ct tl)
+    (check-constructor name level params (car k) tl))
   (for ([k constructors] [ct types]) (define-global! (car k) (global 'con (evaluate '() ct) name)))
   (set-global-info! (lookup name) (map car constructors)))
+
+;; A bare Type as a data's result is the level of what its parameters hold: a variable, above
+;; the fields that hold them (check-constructor).
+(define (result-level t v)
+  (match t
+    [(tpi x i a b) (tpi x i a (result-level b v))]
+    [(ttype 0) (ttype v)]
+    [_ t]))
+
+;; A constructor has no levels of its own: only its parameters' are variables, the rest are 0.
+;; Otherwise a field's level would be renamed apart from the data's at every use.
+(define (own-levels! k params ct tl)
+  (define allowed
+    (append* (for/list ([p params])
+               (term-levels (field-type (list-ref (telescope-fields tl)
+                                                  (vrigid-level (force (car (list-ref (telescope-indices tl) p))))))))))
+  (for ([id (term-levels ct)] #:unless (memv id allowed))
+    (unless (level≤! (lvar id 0) 0) (oops "~a: a Type that is not a parameter's must be Type 0" k))))
 
 (define (data-level v)
   (let loop ([v (force v)] [l 0])
@@ -65,6 +103,22 @@
            [(vglob (== d) sp) (telescope (reverse fields) sp)]
            [_ (oops "constructor ~a must return ~a" k d)])])))
 
+;; A parameter is the data's own: the binder that holds it in a constructor has the type of the
+;; data's argument there, levels included. So the data's level bounds what its parameters hold.
+(define (same-parameters! d dv params k tl)
+  (define n (length (telescope-fields tl)))
+  (let loop ([v (force dv)] [ixs (telescope-indices tl)] [p 0])
+    (match* (v ixs)
+      [((and q (vpi _ _ dom _ _)) (cons ix rest))
+       (when (memv p params)
+         (define x (vrigid-level (force (car ix))))
+         (define fv (evaluate (for/list ([j (in-range (- x 1) -1 -1)]) (vvar j))
+                              (field-type (list-ref (telescope-fields tl) x))))
+         (with-handlers ([unify-failure? (λ (_) (oops "~a: its parameter has another type than in ~a" k d))])
+           (unify n fv dom)))
+       (loop (force (pi-codomain q (car ix))) rest (+ p 1))]
+      [(_ _) (void)])))
+
 ;; A parameter: an index position held in every constructor by a bare implicit variable (A in Vec A n).
 (define (parameter-positions teles)
   (if (null? teles)
@@ -80,8 +134,11 @@
   (define exempt                                 ; parameters may live in a higher universe
     (for/list ([p params]) (vrigid-level (force (car (list-ref (telescope-indices tl) p))))))
   (for ([f (telescope-fields tl)] [l (in-naturals)])
-    (unless (or (memv l exempt) (<= (field-level f) level))
-      (oops "~a: a field of level ~a does not fit in ~a, of level ~a" k (field-level f) d level))
+    (unless (or (memv l exempt)
+                (if (exact-integer? (field-level f))   ; a constant level fits what is written
+                    (<= (field-level f) (if (lvar? level) 0 level))
+                    (level≤! (field-level f) level)))
+      (oops "~a: a field of level ~a does not fit in ~a, of level ~a" k (show-level (field-level f)) d (show-level level)))
     (unless (strictly-positive? d (field-type f))
       (oops "~a: ~a does not occur strictly positively" k d)))
   (for ([a (telescope-indices tl)])
@@ -187,8 +244,8 @@
 (define (check-patterns ty pats)
   (define used (flatten pats))
   (let loop ([ty ty] [pats pats] [trees '()] [explicit '()])
-    (if (null? pats)
-        (values (reverse trees) ty (reverse explicit))
+    (if (and (null? pats) (not (match (force ty) [(vpi _ 'i _ _ _) (null? explicit)] [_ #f])))
+        (values (reverse trees) ty (reverse explicit))   ; the leading implicits are opened even without patterns
         (match (force ty)
           [(and p (vpi x 'i dom _ _))
            (define m (new-pattern-var! (if (memq x used) '_ x) dom))
@@ -222,7 +279,7 @@
 
 (define (check-constructor-pattern p ty)
   (define k (car p))
-  (let loop ([kt (global-type (lookup k))] [ps (cdr p)] [trees '()] [spine '()])
+  (let loop ([kt (instance-type k)] [ps (cdr p)] [trees '()] [spine '()])
     (match (force kt)
       [(and q (vpi _ 'i dom _ _))
        (define m (new-pattern-var! '_ dom))
@@ -466,6 +523,17 @@
   (when (builtin key) (oops "builtin: ~a is already bound to ~a" key (builtin key)))
   (unless (or (not kind) (global-kind? name kind)) (oops "builtin ~a: ~a is not a ~a" key name kind))
   (bind-builtin! key name))
+
+;; (coercion run): run : (→ Proc (Cmd Out)) is inserted where a Proc is found and a plan expected.
+;; Trusted like builtin: only a curated library declares one. It is a function of one explicit
+;; argument, a define, so the inserted term is an ordinary application the kernel rechecks.
+(define (check-coercion name*)
+  (unless (privileged) (oops "coercion is reserved to the standard library"))
+  (define name (resolve name*))
+  (unless (global-kind? name 'def) (oops "coercion: ~a is not a function" name*))
+  (match (force (instance-type name))
+    [(vpi _ 'e _ _ _) (add-coercion! name)]
+    [_ (oops "coercion: ~a must take one explicit argument" name*)]))
 
 ;; A name in a pattern: its internal name, or #f if it is not a global (then it is a variable).
 (define (scope-ref* x) (let ([n (scope-ref x)]) (and (symbol? n) n)))

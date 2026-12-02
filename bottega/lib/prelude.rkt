@@ -209,6 +209,22 @@
     (nil       (list))
     ((:: x xs) (:: (f x) (map f xs)))))
 
+; --- an arity computed by a type: (Fn 2 String R) is (→ String String R) ---
+; A function of type (∀ ((n Nat)) (Fn n A R)) takes as many A as it is given: the arguments
+; pick n (the elaborator, by the cases of Fn). collect gathers them into a list, in order.
+
+(claim Fn (→ Nat Type (Type 1) (Type 1)))
+(define (Fn n A R)
+  (match n
+    (zero     R)
+    ((add1 k) (→ A (Fn k A R)))))
+
+(claim collect (Π ((n Nat)) (→ (→ (List A) R) (Fn n A R))))
+(define (collect n f)
+  (match n
+    (zero     (f nil))
+    ((add1 k) (λ (x) (collect k (λ (xs) (f (:: x xs))))))))
+
 (claim filter (→ (→ A Bool) (List A) (List A)))
 (define (filter p n)
   (match n

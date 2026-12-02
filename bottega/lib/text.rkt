@@ -7,6 +7,8 @@
 (extern concat    : (→ String String String) %concat)
 (extern show      : (→ Nat String) %show)
 (extern distinct? : (→ String String Bool) %distinct?)
+(extern lines     : (→ String (List String)) %lines)   ; the lines of a text, without their newline
+(extern trim      : (→ String String) %trim)           ; without blanks at the ends
 
 (claim same? (→ String String Bool))          ; two equal texts: (same? kind "rollback")
 (define (same? a b) (not (distinct? a b)))
