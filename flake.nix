@@ -133,7 +133,9 @@
       # ponytail: two repos exporting the same tool: the last one wins, whatever its version.
       cantiere = {
         read = _: { };
-        secret = _: null;
+        # A secret named like an ssh key (id_ed25519) means that key, ~/.ssh/<name>.pub: the factotum
+        # signs with it, the private key stays outside the place. Nothing else has a meaning here.
+        secret = name: if builtins.substring 0 3 name == "id_" then { ssh = name; } else null;
         env = { repos, landing }:
           let
             tools = builtins.foldl' (acc: r: acc // (r.packages.${system} or { })) { } (builtins.attrValues repos);

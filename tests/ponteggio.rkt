@@ -4,6 +4,7 @@
 ;; con i suoi messaggi d'errore.
 
 (require rackunit racket/file racket/string racket/list racket/runtime-path racket/port racket/system
+         racket/unix-socket net/base64
          bottega/check (only-in prospettiva/dialect languages)
          ponteggio/read ponteggio/compose ponteggio/main ponteggio/factotum)
 
@@ -206,29 +207,44 @@
   (check-equal? (names unread) '(("go" "1.24")))
   (check-true (string-contains? (file->string (in-issue ".ponteggio" "flake.nix")) "repos = { };"))
   (delete-file (in-issue "mnt" "b" "flake.nix"))
-  ;; i segreti: l'istanza dà un senso a GIT_EXAMPLE (git su git.example), non a NOPE; il factotum legge
-  ;; .ponteggio/secrets, e la porta monta il suo socket e dà a git il suo helper per quell'host solo
-  (issue (string-append (uses "write" "read") "(secrets GIT_EXAMPLE NOPE)\n"))
+  ;; i segreti: l'istanza dà un senso a GIT_EXAMPLE (git su git.example) e a id_prova (una chiave
+  ;; ssh), non a NOPE; il factotum legge .ponteggio/secrets, e la porta monta i suoi socket, dà a git
+  ;; il suo helper per quell'host solo, e a ssh il suo agent; di ~/.ssh nessuna chiave privata
+  (issue (string-append (uses "write" "read") "(secrets GIT_EXAMPLE id_prova NOPE)\n"))
   (define asked-secrets #f)
-  (parameterize ([current-secret-meaning (λ (gen attr names) (set! asked-secrets names) (hash "GIT_EXAMPLE" "git.example"))]
+  (parameterize ([current-secret-meaning (λ (gen attr names)
+                                           (set! asked-secrets names)
+                                           (hash "GIT_EXAMPLE" '("git" . "git.example") "id_prova" '("ssh" . "id_prova")))]
                  [current-error-port (open-output-nowhere)])
     (compose))
-  (check-equal? asked-secrets '("GIT_EXAMPLE" "NOPE"))
-  (check-equal? (file->string (in-issue ".ponteggio" "secrets")) "GIT_EXAMPLE git.example\n")
-  (check-equal? (read-secrets (in-issue)) '(("GIT_EXAMPLE" . "git.example")))
+  (check-equal? asked-secrets '("GIT_EXAMPLE" "id_prova" "NOPE"))
+  (check-equal? (file->string (in-issue ".ponteggio" "secrets")) "GIT_EXAMPLE git git.example\nid_prova ssh id_prova\n")
+  (check-equal? (read-secrets (in-issue)) '(("GIT_EXAMPLE" "git" "git.example") ("id_prova" "ssh" "id_prova")))
   (let ([args (bwrap-args (in-issue))])
     (define (set? k v) (let loop ([l args]) (and (>= (length l) 3) (or (equal? (take l 3) (list "--setenv" k v)) (loop (cdr l))))))
+    (define (in-ssh f) (string-append (getenv "HOME") "/.ssh/" f))
     (check-true (set? "PONTEGGIO_FACTOTUM" "/n/issue/factotum/sock"))
     (check-true (set? "GIT_CONFIG_COUNT" "2"))
     (check-true (set? "GIT_CONFIG_KEY_0" "credential.https://git.example.helper"))
     (check-true (set? "GIT_CONFIG_VALUE_0" ""))
+    (check-true (set? "SSH_AUTH_SOCK" "/n/issue/factotum/agent"))
     (check-true (and (member "/n/issue/factotum" args) #t))
     ;; bwrap applica le opzioni in ordine: una variabile prima di --clearenv sparirebbe
-    (check-true (and (member "PONTEGGIO_FACTOTUM" (member "--clearenv" args)) #t)))
+    (check-true (and (member "PONTEGGIO_FACTOTUM" (member "--clearenv" args)) #t))
+    (check-true (and (member "SSH_AUTH_SOCK" (member "--clearenv" args)) #t))
+    ;; ~/.ssh: un tmpfs, e dentro solo config, known_hosts e il .pub dichiarato
+    (check-true (and (member (in-ssh "id_prova.pub") args) #t))
+    (check-false (member (in-ssh "id_prova") args))
+    (define (has? . triple) (let loop ([l args]) (and (>= (length l) 3) (or (equal? (take l 3) triple) (loop (cdr l))))))
+    (check-true (has? "--ro-bind-try" (path->string (in-issue ".ponteggio" "ssh" "config")) (in-ssh "config")))
+    (check-false (has? "--ro-bind-try" (in-ssh "config") (in-ssh "config")))
+    (check-false (has? "--ro-bind-try" (in-ssh "") (in-ssh "")))
+    (check-false (has? "--ro-bind-try" (string-append (getenv "HOME") "/.ssh") (string-append (getenv "HOME") "/.ssh"))))
   (issue (uses "write" "read"))
   (compose)
   (check-equal? (file->string (in-issue ".ponteggio" "secrets")) "")
   (check-false (member "PONTEGGIO_FACTOTUM" (bwrap-args (in-issue))))
+  (check-false (member "SSH_AUTH_SOCK" (bwrap-args (in-issue))))
   ;; un ref che non c'è, una directory che non è un repo, una issue senza ingressi, una senza issue
   (make-directory* (build-path dir "c"))
   (issue (format "(uses (c ~s main read))\n" (path->string (build-path dir "c"))))
@@ -241,10 +257,43 @@
   (check-regexp-match #rx"non ha ponteggio.rkt: la issue" (error-of (λ () (compose-issue (build-path dir "vuota")))))
   (delete-directory/files dir))
 
+;; --- l'agent di confine, su pipe: un agent finto fuori con due chiavi, di cui una sola dichiarata ---
+
+(define (u32 n) (integer->integer-bytes n 4 #f #t))
+(define (str b) (bytes-append (u32 (bytes-length b)) b))
+(define (write-msg out b) (write-bytes (str b) out) (flush-output out))
+(define (read-msg in)
+  (define h (read-bytes 4 in))
+  (and (bytes? h) (read-bytes (integer-bytes->integer h #f #t) in)))
+(define (identities-of ids) (apply bytes-append (bytes 12) (u32 (length ids)) (for/list ([i ids]) (bytes-append (str (car i)) (str (cdr i))))))
+
+;; fuori: risponde a 11 con key-a e key-b, firma tutto, accetta session-bind, rifiuta il resto
+(define (fake-agent)
+  (define-values (from-us to-agent) (make-pipe))
+  (define-values (from-agent to-us) (make-pipe))
+  (thread (λ ()
+            (let loop ()
+              (define m (read-msg from-us))
+              (when (bytes? m)
+                (write-msg to-us (case (bytes-ref m 0)
+                                   [(11) (identities-of '((#"key-a" . #"a") (#"key-b" . #"b")))]
+                                   [(13) (bytes-append (bytes 14) (str #"firma"))]
+                                   [(27) (bytes 6)]
+                                   [else (bytes 5)]))
+                (loop)))))
+  (values from-agent to-agent))
+
+;; la configurazione di sistema di ssh, con gli Include espansi: nel luogo un file di root non vale
+(let ([d (make-temporary-directory)])
+  (display-to-file "Host *.vsock\n  ProxyCommand x" (build-path d "20-a.conf"))
+  (check-equal? (inline-includes (format "Host *\nInclude ~a/*.conf\nInclude relativo.conf\n" (path->string d)))
+                (format "Host *\n# Include ~a/*.conf\nHost *.vsock\n  ProxyCommand x\nInclude relativo.conf\n\n" (path->string d)))
+  (delete-directory/files d))
+
 ;; --- il factotum ---
 
 ;; la regola: solo get, solo per un host dichiarato, e ogni richiesta si dice
-(let ([secrets '(("GIT_EXAMPLE" . "git.example"))]
+(let ([secrets '(("GIT_EXAMPLE" "git" "git.example") ("id_prova" "ssh" "id_prova"))]
       [fill (λ (req) "username=u\npassword=p\n")])
   (define (ask action host) (call-with-values (λ () (answer action (list (cons "protocol" "https") (cons "host" host)) secrets fill)) list))
   (check-equal? (ask "get" "git.example") '("username=u\npassword=p\n" "factotum: GIT_EXAMPLE per git git.example"))
@@ -257,9 +306,14 @@
 (let ([dir (make-temporary-directory)]
       [run (make-temporary-directory "/tmp/pf~a")])          ; corto: un socket unix non passa ~108 byte
   (make-directory* (build-path dir ".ponteggio"))
-  (display-to-file "GIT_EXAMPLE git.example\n" (build-path dir ".ponteggio" "secrets"))
+  (display-to-file "GIT_EXAMPLE git git.example\nid_a ssh id_a\n" (build-path dir ".ponteggio" "secrets"))
   (putenv "XDG_RUNTIME_DIR" (path->string run))
-  (define server (thread (λ () (serve dir "i" #:fill (λ (req) (format "username=~a\npassword=p\n" (cdr (assoc "protocol" req))))))))
+  (define keys (make-temporary-directory))
+  (display-to-file (format "ssh-ed25519 ~a a@x\n" (base64-encode #"key-a" #"")) (build-path keys "id_a.pub"))
+  (define server
+    (parameterize ([current-key-dir keys])
+      (thread (λ () (serve dir "i" #:fill (λ (req) (format "username=~a\npassword=p\n" (cdr (assoc "protocol" req))))
+                           #:upstream fake-agent)))))
   (define sock (build-path (socket-dir "i") "sock"))
   (let wait ([n 100]) (unless (or (file-exists? sock) (zero? n)) (sleep 0.05) (wait (sub1 n))))
   (putenv "PONTEGGIO_FACTOTUM" (path->string sock))
@@ -277,6 +331,45 @@
   (check-false (regexp-match? #rx"password" log))          ; il valore non va nel log
   (putenv "PONTEGGIO_FACTOTUM" "/non/esiste")             ; senza factotum: nessuna risposta, nessun errore
   (check-equal? (helper "get" "protocol=https\nhost=git.example\n\n") "")
+  ;; ssh, dal socket agent: si vede solo la chiave dichiarata
+  (let-values ([(in out) (unix-socket-connect (build-path (socket-dir "i") "agent"))])
+    (write-msg out (bytes 11))
+    (check-equal? (read-msg in) (identities-of '((#"key-a" . #"a"))))
+    (close-output-port out))
+  (sleep 0.1)
   (kill-thread server)
+  (delete-directory/files keys)
   (delete-directory/files dir)
   (delete-directory/files run))
+
+(let ([keys (make-temporary-directory)])
+  (display-to-file (format "ssh-ed25519 ~a a@x\n" (base64-encode #"key-a" #"")) (build-path keys "id_a.pub"))
+  (define declared
+    (parameterize ([current-key-dir keys])
+      (declared-keys '(("id_a" "ssh" "id_a") ("id_manca" "ssh" "id_manca") ("G" "git" "git.example")))))
+  (check-equal? declared '(("id_a" . #"key-a")))        ; una chiave senza .pub non esiste
+  (define logged '())
+  (define-values (from-place to-factotum) (make-pipe))
+  (define-values (from-factotum to-place) (make-pipe))
+  (define session (thread (λ () (agent-session from-place to-place declared fake-agent (λ (l) (set! logged (cons l logged)))))))
+  (define (ask b) (write-msg to-factotum b) (read-msg from-factotum))
+  (define (sign key) (bytes-append (bytes 13) (str key) (str #"dati") (u32 0)))
+  (check-equal? (ask (bytes 11)) (identities-of '((#"key-a" . #"a"))))
+  (check-equal? (ask (sign #"key-a")) (bytes-append (bytes 14) (str #"firma")))
+  (check-equal? (ask (sign #"key-b")) (bytes 5))           ; c'è fuori, ma non è dichiarata
+  (check-equal? (ask (bytes-append (bytes 27) (str #"session-bind@openssh.com") #"hostkey")) (bytes 6))
+  (check-equal? (ask (bytes-append (bytes 27) (str #"altro@openssh.com"))) (bytes 5))
+  (check-equal? (ask (bytes-append (bytes 17) (str #"chiave"))) (bytes 5))   ; aggiungere una chiave: no
+  (check-equal? (ask (bytes 22)) (bytes 5))                  ; bloccare l'agent: no
+  (check-equal? (reverse logged)
+                '("factotum: id_a firma per ssh" "factotum: ssh, una chiave non dichiarata, niente"
+                  "factotum: ssh, richiesta 17 rifiutata" "factotum: ssh, richiesta 22 rifiutata"))
+  ;; senza un agent fuori: niente chiavi, nessuna firma
+  (define-values (p2 t2) (make-pipe))
+  (define-values (f2 o2) (make-pipe))
+  (thread (λ () (agent-session p2 o2 declared (λ () (values #f #f)) void)))
+  (write-msg t2 (bytes 11))
+  (check-equal? (read-msg f2) (bytes 5))
+  (close-output-port to-factotum)
+  (close-output-port t2)
+  (delete-directory/files keys))

@@ -191,7 +191,7 @@ Un'istanza è un flake che esporta queste funzioni, nel suo vocabolario:
 |---|---|---|
 | `read` | sorgente di un repo → `{ <strumento> = "<versione>"; }` | riflette i vincoli di un repo che non ha `ponteggio.rkt` |
 | `env` | `{ repos, landing }` → devShell | l'ambiente dei repo (nome → flake, al commit del lock), con le versioni di `landing` |
-| `secret` | nome → `{ git = "<host>"; }` o `null` | che cosa vuol dire un segreto dichiarato, per il factotum (§7); facoltativa |
+| `secret` | nome → `{ git = "<host>"; }`, `{ ssh = "<chiave>"; }` o `null` | che cosa vuol dire un segreto dichiarato, per il factotum (§7); facoltativa |
 
 Ponteggio sa solo ordinare versioni. I nomi che entrano da `read` sono gli stessi che `env` ritrova
 in `landing`: **l'istanza parla a se stessa attraverso ponteggio**, e nessuno traduce. Il resto del
@@ -456,8 +456,22 @@ azzera gli helper di git per quegli host e mette `ponteggio credential`. Il fact
 di fuori, cioè agli helper di sempre, e risponde solo a `get` per un host dichiarato. Provato su un
 host privato con il login dell'helper di fuori assente dal luogo.
 
-Non basta ancora a togliere `~/.ssh` dalla porta: un remote `git@…` usa ssh, non l'helper. È il
-passo dopo, `SSH_AUTH_SOCK` col factotum che firma.
+Il secondo passo è ssh, che non usa l'helper (un remote `git@…`, la firma dei commit). **Fatto**:
+`secret` dice anche `{ ssh = "<chiave>"; }`, cioè `~/.ssh/<chiave>.pub`, e nel cantiere vuoto un
+segreto che si chiama come una chiave (`(secrets id_ed25519)`) vuol dire quella chiave. Il factotum
+apre un secondo socket, `agent`: un agent di confine davanti a quello di fuori, che fa vedere e
+firmare solo le chiavi dichiarate (riconosciute dal blob del loro `.pub`), lascia passare
+`session-bind` e rifiuta il resto (aggiungere, togliere, bloccare). Dentro, `SSH_AUTH_SOCK` porta
+lì, e `~/.ssh` è un tmpfs con la configurazione, gli host noti e i `.pub` dichiarati: **nessuna
+chiave privata entra nel luogo**. ssh, quando trova il `.pub` e non la privata, firma con l'agent,
+quindi funzionano anche `-i ~/.ssh/<chiave>` e la firma dei commit con `user.signingkey` a un `.pub`.
+
+Per strada: ssh controlla che i suoi file, e quelli che includono, siano dell'utente o di root, e
+nel namespace utente di bwrap root diventa nobody. La porta scrive quindi una copia di
+`~/.ssh/config` (spesso un link nello store) e di `/etc/ssh/ssh_config`, con gli `Include` assoluti
+espansi sul posto, e monta quelle. Prima di questo passo ssh nel luogo non funzionava affatto.
+
+Un luogo che non dichiara una chiave non ne ha: dentro, ssh non firma niente.
 
 ## 8. Legame con i flussi
 

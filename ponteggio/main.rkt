@@ -6,13 +6,13 @@
 ;; ponteggio factotum DIR             il factotum della issue, fuori dal luogo (factotum.rkt, §7)
 ;; ponteggio credential AZIONE        dentro: il credential.helper di git
 ;; Il luogo è un namespace bwrap: /nix, /etc e il sistema in lettura, la issue in scrittura, i repo in
-;; lettura o in scrittura secondo la issue, ai loro percorsi di sempre, una HOME vuota tranne git, ssh
-;; e Claude Code. Gli strumenti sono quelli d'atterraggio, dalla devShell della issue (.ponteggio/env).
+;; lettura o in scrittura secondo la issue, ai loro percorsi di sempre, una HOME vuota tranne git, ssh senza
+;; chiavi private (le firma il factotum) e Claude Code. Gli strumenti sono quelli d'atterraggio, dalla devShell della issue (.ponteggio/env).
 ;; ponytail: il PATH del profilo utente resta dopo l'atterraggio (claude, tmux, git vengono da lì);
 ;; un luogo che non vede altro chiederà di dichiarare anche questi.
 
-(require racket/string racket/system racket/list racket/file racket/port racket/path "compose.rkt" "read.rkt" "factotum.rkt")
-(provide bwrap-args door-script gitfiles!)
+(require racket/string racket/system racket/list racket/file racket/port racket/path file/glob "compose.rkt" "read.rkt" "factotum.rkt")
+(provide bwrap-args door-script gitfiles! ssh-config! inline-includes)
 
 (define (oops* fmt . args) (raise-user-error (apply format fmt args)))
 (define (expand p) (simplify-path (path->complete-path (expand-user-path p))))
@@ -59,13 +59,31 @@
   (define d (path->string dir))
   (define home (getenv "HOME"))
   (define (in-home p) (string-append home "/" p))
-  (define hosts (map cdr (read-secrets dir)))
+  (define secrets (read-secrets dir))
+  (define (values-of kind) (for/list ([s secrets] #:when (equal? (cadr s) kind)) (caddr s)))
+  (define hosts (values-of "git"))
+  (define keys (values-of "ssh"))
   (append
    '("--ro-bind" "/nix" "/nix" "--ro-bind" "/etc" "/etc"
      "--ro-bind-try" "/run/current-system" "/run/current-system"
      "--dev" "/dev" "--proc" "/proc" "--tmpfs" "/tmp" "--unshare-pid" "--unshare-ipc")
    (list "--tmpfs" home)
-   (append* (for/list ([p '(".gitconfig" ".config/git" ".ssh")]) (list "--ro-bind-try" (in-home p) (in-home p))))
+   (append* (for/list ([p '(".gitconfig" ".config/git")]) (list "--ro-bind-try" (in-home p) (in-home p))))
+   ;; ~/.ssh senza chiavi private: la configurazione, gli host noti e il .pub delle chiavi dichiarate.
+   ;; ssh, quando la privata manca e c'è il .pub, firma con l'agent: quello del factotum (§7).
+   ;; Il resto di ~/.ssh si può scrivere (un ControlPath) ma non esce dal luogo.
+   ;; config è la copia della porta (ssh-config!): ssh vuole il file suo, e un link nello store è di
+   ;; root, che nel namespace utente di bwrap diventa nobody («Bad owner or permissions»).
+   ;; Così anche /etc/ssh/ssh_config, montato sul suo bersaglio: bwrap non monta sopra un link.
+   (list "--tmpfs" (in-home ".ssh")
+         "--ro-bind-try" (path->string (build-path dir ".ponteggio" "ssh" "config")) (in-home ".ssh/config"))
+   (let ([sys "/etc/ssh/ssh_config"])
+     (if (file-exists? sys)
+         (list "--ro-bind-try" (path->string (build-path dir ".ponteggio" "ssh" "ssh_config"))
+               (path->string (normalize-path sys)))
+         '()))
+   (append* (for/list ([p (cons "known_hosts" (for/list ([k keys]) (string-append k ".pub")))])
+              (list "--ro-bind-try" (in-home (string-append ".ssh/" p)) (in-home (string-append ".ssh/" p)))))
    (append* (for/list ([p '(".claude" ".claude.json")]) (list "--bind-try" (in-home p) (in-home p))))
    (list "--bind" d d)
    ;; un worktree scrive nel .git del repo: lo si vede con lo stesso accesso del montaggio
@@ -79,7 +97,7 @@
                      "--ro-bind" (mount-gitfile m) (string-append (mount-mnt m) "/.git")))))
    (resolver-args)
    ;; il factotum (§7): la directory del suo socket
-   (if (null? hosts) '() (list "--bind-try" (path->string (socket-dir (issue-name dir))) (factotum-home dir)))
+   (if (null? secrets) '() (list "--bind-try" (path->string (socket-dir (issue-name dir))) (factotum-home dir)))
    ;; l'ambiente: bwrap applica le opzioni in ordine, quindi ogni --setenv va dopo --clearenv
    (list "--clearenv"
          "--setenv" "HOME" home
@@ -87,6 +105,8 @@
          "--setenv" "TERM" (or (getenv "TERM") "xterm-256color")
          "--setenv" "LANG" (or (getenv "LANG") "C.UTF-8")
          "--setenv" "PATH" (format "/etc/profiles/per-user/~a/bin:/run/current-system/sw/bin" (or (getenv "USER") "")))
+   ;; ssh e la firma dei commit chiedono all'agent di confine del factotum, che vede solo le chiavi dichiarate
+   (if (null? keys) '() (list "--setenv" "SSH_AUTH_SOCK" (string-append (factotum-home dir) "/agent")))
    ;; git chiede al factotum le credenziali degli host dichiarati, e solo a lui: gli helper di sempre
    ;; per quell'host si azzerano (una voce vuota), senza toccare la configurazione di git
    (if (null? hosts) '()
@@ -157,6 +177,7 @@
       (fprintf out "\nexport TMPDIR=/tmp TMP=/tmp TEMP=/tmp TEMPDIR=/tmp\nPS1=~a\n"
                (sh-quote (format "[~a] \\w \\$ " (issue-name dir))))))
   (gitfiles! dir)
+  (ssh-config! dir)
   (make-directory* (socket-dir (issue-name dir)))
   (define bwrap (or (find-executable-path "bwrap") (oops* "bwrap non è nel PATH")))
   (define shell (build-path gen "shell"))
@@ -164,6 +185,33 @@
     (λ (out) (write-string (door-script dir (path->string bwrap) (path->string env)) out)))
   (file-or-directory-permissions shell #o755)
   (path->string shell))
+
+;; .ponteggio/ssh/: copie della configurazione di ssh, di chi entra (vedi bwrap-args). ssh controlla
+;; che i suoi file, e quelli che includono, siano dell'utente o di root; nel luogo root è nobody.
+;;   config      ~/.ssh/config
+;;   ssh_config  /etc/ssh/ssh_config, con gli Include assoluti espansi sul posto
+;; Non sono segreti; le chiavi restano fuori.
+;; ponytail: un livello di Include, solo percorsi assoluti (quelli del sistema); uno relativo resta com'è.
+(define (ssh-config! dir)
+  (define gen (build-path dir ".ponteggio" "ssh"))
+  (make-directory* gen)
+  (define (copy! src name [transform values])
+    (define dst (build-path gen name))
+    (cond [(file-exists? src)
+           (call-with-output-file dst #:exists 'truncate (λ (out) (write-string (transform (file->string src)) out)))
+           (file-or-directory-permissions dst #o600)]
+          [(file-exists? dst) (delete-file dst)]))
+  (copy! (build-path (getenv "HOME") ".ssh" "config") "config")
+  (copy! "/etc/ssh/ssh_config" "ssh_config" inline-includes))
+
+(define (inline-includes text)
+  (string-append*
+   (for/list ([l (string-split text "\n" #:trim? #f)])
+     (define m (regexp-match #px"^\\s*Include\\s+(/\\S+)\\s*$" l))
+     (define included (if m (glob (cadr m)) '()))
+     (if (pair? included)
+         (string-append* (format "# ~a\n" l) (for/list ([f included]) (string-append (file->string f) "\n")))
+         (string-append l "\n")))))
 
 (define (gitfiles! dir)
   (for ([m (mounts dir)])
