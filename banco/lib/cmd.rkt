@@ -3,11 +3,22 @@
 
 (require bottega/lib/text bottega/lib/plan banco/lib/proc disegno/lib/engine)
 
-; A program at the prompt is a Cmd Out: (git "status") is (run (exec "git" (list "status"))).
-; Only inside into it stays a Proc, a piece of a pipe.
+; A program is a description, a Proc; run makes it a step: (run (exec "git" (list "status"))).
+; Declared as a coercion, run is inserted where a Proc is found and a plan expected, and a line
+; of banco is a step: (begin (git "add" ".") (git "commit")) and (git "status") run.
 
 (claim run (→ Proc (Cmd Out)))
 (define (run p) (ask (process p)))
+(coercion run)
+
+; A program as a function of its arguments, as many as it is given (Fn, in the prelude), that
+; makes a description: (define git (program "git")), then (git "status") is (exec "git"
+; (list "status")), and it composes: (into (git "log") (grep "fix")), (write-to "f" (ls)).
+(claim Program (Type 1))
+(define Program (∀ ((n Nat)) (Fn n String Proc)))
+
+(claim program (∀ ((n Nat)) (→ String (Fn n String Proc))))
+(define (program name) (collect n (λ (args) (exec name args))))
 
 (claim cd (→ String (Cmd ⊤)))              ; the directory of the steps that follow
 (define (cd d) (ask (chdir d)))
@@ -15,15 +26,34 @@
 (claim setenv (→ String String (Cmd ⊤)))   ; (setenv "GOOS" "linux"): the processes that follow see it
 (define (setenv k v) (ask (environment k v)))
 
+(claim getenv (→ String (Cmd (Maybe String))))   ; (getenv "HOME"): nothing if it is not set
+(define (getenv k) (ask (variable k)))
+
 ; The paths that match a pattern, sorted, from the directory the steps run in; none is the empty list.
-; At the prompt a glob among a program's arguments is spliced in: (ls "-l" (glob "*.go")).
+; Among a program's arguments: (bind (glob "*.go") (λ (fs) (run (exec "ls" (++ (list "-l") fs))))).
 (claim glob (→ String (Cmd (List String))))
 (define (glob p) (ask (matches p)))
+
+; A step for each element, one after the other, as Lisp's map and for-each: each reads every answer
+; and gives them back in a list; for-each talks to the terminal and gives back nothing. Both stop at
+; the first failure: (for-each (λ (f) (run (exec "wc" (list "-l" f)))) files). A list of plans cannot be written (List
+; wants a Type, a Cmd is one universe up): the function makes the steps, the list holds the data.
+(claim each (∀ ((A Type) (B Type)) (→ (→ A (Cmd B)) (List A) (Cmd (List B)))))
+(define (each f xs)
+  (match xs
+    (nil       (ret (list)))
+    ((:: x xs) (bind (f x) (λ (y) (bind (each f xs) (λ (ys) (ret (:: y ys)))))))))
+
+(claim for-each (∀ ((A Type) (B Type)) (→ (→ A (Cmd B)) (List A) (Cmd ⊤))))
+(define (for-each f xs)
+  (match xs
+    (nil       skip)
+    ((:: x xs) (then (f x) (for-each f xs)))))
 
 (claim stdout (→ (Cmd Out) (Cmd String)))
 (define (stdout c) (bind c (λ (o) (ret (Out.stdout o)))))
 
-; A directory of the host, for Dagger: (host "src"). At the prompt a relative path is from where
-; the line is written (banco makes it absolute, and ,plan shows it).
+; A directory of the host, for Dagger: (host "src"). A relative path is from the directory the step
+; runs in (cd), when it runs.
 (claim host (→ String Directory))
 (define (host p) (%host-dir p))

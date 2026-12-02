@@ -49,8 +49,10 @@ disegno e la prospettiva, e insieme fanno il logo, a puntini (`racket tools/logo
 
 - **Scheme con i tipi**, nella forma di Pie (*The Little Typer*): `(claim nome tipo)`, poi
   `(define (nome x …) corpo)`. Solo tonde.
-- **Totale**: ricorsione strutturale, copertura dei casi, positività stretta, universi stratificati.
-  Un kernel ricontrolla ogni termine.
+- **Totale**: ricorsione strutturale, copertura dei casi, positività stretta, universi stratificati,
+  cumulativi e polimorfi: `(∀ ((A Type)) …)` vale a ogni livello, e `List (Cmd A)` è una lista di passi.
+  Un kernel ricontrolla ogni termine; i controlli dei `data` e dei `define` (livelli, positività,
+  copertura, terminazione) gli stanno intorno e sono fidati quanto lui.
 - **Si controlla compilando**: un errore ferma `raco make` alla sua riga, e DrRacket o
   racket-langserver lo mostrano nell'editor, con il tipo di ogni dichiarazione al passaggio del mouse.
 - **`TODO`**, come in Pie: un buco nel corpo; il checker stampa il contesto e l'obiettivo.
@@ -90,22 +92,36 @@ soluzioni degli esercizi.
 nix run .#banco                                  # il prompt; la sessione Dagger si apre al primo passo che la chiede
 ```
 
-Una riga si controlla prima di partire e si calcola in un piano. `,plan` lo mostra senza
-eseguirlo, `,type` ne dà il tipo, e invio lo esegue. Un programma che non è un nome in scope è un
-processo: `(git "status")`, o soltanto `clear`. `(setenv "K" "v")` è un passo come `cd`, e
-`(glob "*.go")` chiede al mondo i percorsi: tra gli argomenti di un programma si stendono,
-`(ls "-l" (glob "*.go"))`. Tab completa i nomi in scope e i programmi. Si esce con `exit` o
+Una riga è un termine di bottega, letto così com'è scritto: il prompt non lo riscrive. Si controlla
+prima di partire e si calcola in un piano; `,plan` lo mostra senza eseguirlo, `,type` ne dà il
+tipo, e invio lo esegue. Un programma è una descrizione, `(exec "git" (list "status"))`, e un
+passo lo esegue: `(run (exec "git" (list "status")))`. Un programma si dichiara una volta, nell'init,
+come funzione di quanti argomenti gli si danno: `(claim git Program)` e `(define git (program
+"git"))`; al volo, `(program "git" "status")`. L'arità la calcola un tipo della prelude, `(Fn n
+String R)`, e gli argomenti scelgono `n`. `(git "status")` è una descrizione, quindi si compone:
+`(into (git "log") (grep "fix"))` è una pipe, `(write-to "f" (ls))` un file. `run` è una coercione
+dichiarata: dove si aspetta un passo e c'è una descrizione, l'elaboratore lo inserisce, e una riga
+di banco è un passo. `,plan` mostra il `run` inserito, `,type` il tipo del termine scritto. `(setenv "K" "v")` e `(cd "dir")` sono
+passi; `(getenv "K")` e `(glob "*.go")` chiedono al mondo, e la risposta arriva con `bind`:
+`(bind (glob "*.go") (λ (fs) (run (exec "wc" (++ (list "-l") fs)))))`. `for-each` fa un passo per
+elemento di una lista, `each` ne raccoglie le risposte; `lines` e `trim` tagliano il testo.
+
+Quale eseguibile è un nome lo dice il mondo quando il passo parte: dentro un luogo di ponteggio
+prima gli strumenti della issue, poi quelli della casa (`bottega.lib.banco { home = [ pkgs.git ]; }`),
+poi il `PATH`. Anche un percorso relativo, come `(host "src")`, è dalla directory in cui il passo
+gira. Il vocabolario personale si dichiara: `init = ./banco.rkt` è un file `#lang banco` di
+definizioni, letto prima della prima riga. Tab completa i nomi in scope; si esce con `,quit` o
 Ctrl-D. I vocabolari degli altri mondi sono già lì, senza `require`:
 
 ```racket
-banco> (begin (overlay "out" (with-file (host "src") /LEGGIMI "ciao\n"))   ; un export, su Dagger
-              (cat "out/LEGGIMI"))                                         ; un processo, che lo legge
+banco> (begin (overlay "out" (with-file (host "src") /LEGGIMI "ciao\n"))         ; un export, su Dagger
+              (run (exec "cat" (list "out/LEGGIMI"))))                           ; un processo, che lo legge
 ✓ exported /home/…/out  0.0s
 ciao
-banco> (when (exists? (host "src") /go.mod) (echo "è un modulo Go"))         ; Dagger decide, un processo esegue
+banco> (when (exists? (host "src") /go.mod) (run (exec "echo" (list "Go"))))      ; Dagger decide, un processo esegue
 banco> (succeeds? (overlay "out" (host "/non/esiste")))
 false : Bool
-banco> (enter "~/issues/42")                                                ; il luogo di una issue (ponteggio)
+banco> (enter "issues/42")                                                       ; il luogo di una issue (ponteggio)
 ```
 
 La sessione si salva come modulo `#lang banco`, che si ricontrolla e si riesegue.

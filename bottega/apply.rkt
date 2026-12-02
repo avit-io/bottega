@@ -17,7 +17,7 @@
          bottega/core/state bottega/core/surface bottega/core/elab bottega/core/eval
          bottega/core/print bottega/core/term bottega/core/kernel)
 (provide with-plan P register-request! apply-plan dry dry? trace! failure
-         head explicit implicit strings mk show-term pretty compute)
+         head explicit implicit strings mk show-term pretty compute compute-step)
 
 ;; --- reading values: one API for every world (B5) ---
 
@@ -53,6 +53,18 @@
   (define-values (t ty) (infer empty-ctx (parse-expr form)))
   (values (evaluate '() (zonked 0 '() t)) (force ty)))
 
+;; A line of banco is a step (banco/IDEA.md): a value that is not a plan, but that a declared
+;; coercion makes one ((ls "-la"), a Proc, by run), is that plan. Otherwise it is the value.
+(define (compute-step form)
+  (define-values (t ty) (infer empty-ctx (parse-expr form)))
+  (define cmd (resolve 'Cmd))
+  (define step
+    (and cmd (not (eq? (head ty) cmd))
+         (coerce-into empty-ctx t ty (vglob cmd (list (cons (meta-value (new-meta! #f #f)) 'e))))))
+  (if step
+      (let ([tz (zonked 0 '() step)]) (values (evaluate '() tz) (force (kernel-infer '() '() 0 tz))))
+      (values (evaluate '() (zonked 0 '() t)) (force ty))))
+
 ;; --- the plan's names ---
 
 (define current-plan (make-parameter #f))
@@ -62,7 +74,7 @@
 (define (with-plan thunk)
   (parameterize ([current-plan (for/hasheq ([n '(Cmd Req ret bind then branch otherwise fail attempt ask read-as
                                                    done failed exited missing unreadable refused
-                                                   process chdir environment matches effect observation place)])
+                                                   process chdir environment variable matches effect observation place)])
                                  (values n (resolve n)))])
     (thunk)))
 

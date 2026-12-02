@@ -3,14 +3,37 @@
 Le cose che mancano per usarlo ogni giorno, nell'ordine in cui le farei. Il perché sta in
 `ARCHITECTURE.md`.
 
+## Ridotto ai principi
+
+- [x] **La riga è il termine scritto.** Niente riscrittura del prompt: un programma è
+      `(run (exec "git" (list "status")))`. Tolti i nomi presi dal `PATH`, `Proc` diverso dentro e
+      fuori `into`, `glob` steso tra gli argomenti, il programma nudo, `(cd)` come casa, `host`
+      reso assoluto alla scrittura, il `Proc` che parte da solo, `exit`. Erano impalcatura: il
+      significato della riga dipendeva dal mondo, e la sessione salvata non era lo stesso programma.
+- [x] **Un programma come funzione dei suoi argomenti.** `(define git (program "git"))`, poi
+      `(git "status")`: l'arità la calcola il tipo `Fn` della prelude, gli argomenti scelgono `n`.
+- [x] **Un programma è una descrizione.** Si compone in pipe e file, `(into (git "log") (grep
+      "fix"))`; `run` è una coercione dichiarata, e una riga di banco è un passo.
+- [ ] **Gli strumenti del luogo come nomi (P5).** Il design li vuole nomi in scope, «argomenti →
+      `Cmd`»: ora si scrivono (`program`), ma il luogo non è un termine della sessione e non li
+      dichiara. Da progettare, non da riempire.
+- [ ] **`require` relativo.** Al prompt si risolve dalla directory corrente, nella sessione salvata
+      da un'altra. Da progettare.
+
 ## Uso quotidiano
 
-- [x] **Variabili d'ambiente.** `(setenv "K" "v")`, un passo del piano come `cd` (riga
-      `environment`). Leggerne una dal piano non c'è ancora: i processi la vedono.
+- [x] **Variabili d'ambiente.** `(setenv "K" "v")` è un passo, come `cd` (riga `environment`);
+      `(getenv "K")` una richiesta (riga `variable`, `Maybe String`).
 - [x] **Glob.** `(glob "*.go")` è una richiesta (riga `matches`), `Cmd (List String)`, ordinata;
-      nessun risultato è la lista vuota. Tra gli argomenti di un programma il prompt la chiede prima
-      e ne stende i percorsi, e `,plan` mostra il `bind`.
-- [x] **Completamento con Tab, per nome.** I nomi in scope e i programmi del `PATH`.
+      i percorsi vanno tra gli argomenti con `bind` e `++`.
+- [x] **Completamento con Tab, per nome.** I nomi in scope.
+- [x] **Il vocabolario della casa.** `bottega.lib.banco { init = ./banco.rkt; }`: un file
+      `#lang banco` di definizioni, letto prima della prima riga e scritto in testa alla sessione.
+- [x] **File.** `write-to`, `append-to`, `read-from`: costruttori di `Proc`, come `into`. I file
+      si aprono prima che parta un processo.
+- [x] **Liste.** `for-each` (un passo per elemento) ed `each` (ne raccoglie le risposte). Una
+      lista di piani non si scrive: `List` vuole un `Type`, `Cmd` è un universo su.
+- [x] **Testo.** `lines`, `trim`.
 - [ ] **Completamento con Tab, per tipo.** Si mette un `TODO` dove sta il cursore e si chiede al
       checker l'obiettivo; le proposte sono i nomi che hanno il tipo giusto (R2). L'editor di riga
       (expeditor) passa al completatore solo il prefisso, non la riga: serve un tasto Tab nostro.
@@ -22,8 +45,9 @@ Le cose che mancano per usarlo ogni giorno, nell'ordine in cui le farei. Il perc
 
 ## Il luogo
 
-- [ ] **Strumenti dal luogo (P5).** I comandi devono essere gli strumenti dichiarati dalla
-      issue, non tutto il `PATH`. Un comando non dichiarato va rifiutato prima di eseguire.
+- [x] **Dove si cerca un programma.** Quando il passo parte: gli strumenti della issue
+      (`PONTEGGIO_PATH`, che la porta esporta), poi quelli della casa (`BANCO_HOME_PATH`, dai
+      pacchetti di `bottega.lib.banco { home = [ … ]; }`), poi il `PATH`.
 - [ ] **Banco come porta, provato dentro bwrap.** Con `PONTEGGIO_SHELL` pronto: verificare
       il percorso nel luogo, l'ambiente esportato e Ctrl-C.
 
@@ -31,7 +55,7 @@ Le cose che mancano per usarlo ogni giorno, nell'ordine in cui le farei. Il perc
 
 - [x] **Disegno dentro banco.** Si scrive al prompt senza `require`, e si compone con i processi
       nello stesso piano (`PRINCIPLES.md`, L5).
-- [x] **Entrare in un luogo.** `(enter "~/issues/42")` chiama `ponteggio enter`.
+- [x] **Entrare in un luogo.** `(enter "issues/42")` chiama `ponteggio enter`.
 - [x] **La sessione di Dagger, quando serve.** Si apre al primo passo che la chiede (`dagger
       session`, come gli SDK) e si chiude con banco; il motore è quello di bottega, se serve.
 - [ ] **Affresco dentro banco.** `open` come riga della tabella: il programma si apre come pagina,

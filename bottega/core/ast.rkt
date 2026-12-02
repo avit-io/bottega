@@ -9,7 +9,7 @@
 (struct node (loc) #:transparent)
 (struct s-name node (sym) #:transparent)             ; x, Nat, /out (a path literal)
 (struct s-lit node (value) #:transparent)            ; "text" or a natural number
-(struct s-type node (level) #:transparent)           ; Type, (Type 1)
+(struct s-type node (level) #:transparent)           ; Type (level #f: a variable), (Type 1)
 (struct s-app node (head args) #:transparent)        ; (f a b)
 (struct s-arrow node (binders result) #:transparent) ; (→ A B), (Π ((x A)) B), (∀ ((A Type)) B)
 (struct s-lam node (names body) #:transparent)       ; (λ (x y) body)
@@ -34,7 +34,7 @@
   (cond
     [(s-name? e) (s-name-sym e)]
     [(s-lit? e) (s-lit-value e)]
-    [(s-type? e) (if (zero? (s-type-level e)) 'Type `(Type ,(s-type-level e)))]
+    [(s-type? e) (if (s-type-level e) `(Type ,(s-type-level e)) 'Type)]
     [(s-app? e) (map unparse (cons (s-app-head e) (s-app-args e)))]
     [(s-arrow? e) `(→ ,@(map (λ (b) (unparse (binder-type b))) (s-arrow-binders e)) ,(unparse (s-arrow-result e)))]
     [(s-lam? e) `(λ ,(s-lam-names e) ,(unparse (s-lam-body e)))]
@@ -67,3 +67,4 @@
 (struct d-define node (name type clauses doc) #:transparent)   ; type: the claim's; doc: string or #f
 (struct d-extern node (name type spec) #:transparent)          ; spec: the primitive or engine field
 (struct d-builtin node (key name) #:transparent)
+(struct d-coercion node (name) #:transparent)       ; (coercion run)

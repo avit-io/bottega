@@ -14,7 +14,7 @@
 (register-request! 'place
   (λ (r _tty?)
     (define dir (vstr-s (force (car (explicit r)))))
-    (define d (simplify-path (path->complete-path (expand-user-path dir))))
+    (define d (simplify-path (path->complete-path dir)))
     (cond
       [(not (file-exists? (build-path d "ponteggio.rkt")))
        (cons 'failed (failure 'refused (format "enter ~a: not an issue (no ponteggio.rkt)" dir)))]

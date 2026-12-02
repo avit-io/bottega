@@ -53,7 +53,8 @@
     (define receiver (chain (car args) resolve))
     (append receiver (list (apply field f (cdr names) (cdr args) fixed))))
   (case c
-    [(%host-dir) (list '(host) (field 'directory names args))]
+    [(%host-dir)                                    ; a relative path is from where the step runs, as for export
+     (list '(host) (list 'directory (list 'path (path->string (path->complete-path (gql-arg (car args) resolve) (or (program-dir) (current-directory)))))))]
     [(%host-secret) (list `(secret (uri ,(string-append "env://" (gql-arg (car args) resolve)))))]   ; the name, never the value
     [(try-exec) (method 'withExec '(expect ANY))]
     [(cache-volume) (list (field 'cacheVolume names args))]

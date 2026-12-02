@@ -24,9 +24,6 @@ dimostra con funzioni ordinarie, non con strumenti a parte. Due esempi:
 Un formato esterno (YAML, JSON, HTML, GraphQL, argv) è sempre una *proiezione* di un termine,
 fatta con la regola comune (B4). Non è mai il posto in cui una cosa vive.
 
-Anche lo zucchero di un mondo è una funzione da termine a termine, e si vede. In banco
-`(git "status")` diventa `(run (exec "git" (list "status")))`, e `,plan` lo mostra.
-
 **L2. Componibilità: ciò che ha un nome si compone con tutto ciò che ha un tipo compatibile,
 anche attraverso i mondi.** Non esiste una composizione propria di un mondo: la composizione è
 una sola (B2). Ne seguono alcuni requisiti, non opzioni:
@@ -38,8 +35,23 @@ una sola (B2). Ne seguono alcuni requisiti, non opzioni:
 
 Se due mondi non si compongono, a sbagliare è uno dei due mondi, non la richiesta di comporli.
 
-**L3. Un nucleo piccolo, il resto è libreria.** Un mondo aggiunge librerie e un esecutore, mai
-forme al nucleo:
+**L3. Un nucleo piccolo e sicuro; il resto si monta sopra, senza trucchi.** Bottega è il
+nucleo sicuro, e non rompe ciò che fa bello Scheme: l'omoiconicità (L1), eval e apply (L4). Tre
+livelli, che non si mescolano:
+- **il nucleo**: il kernel e i controlli fidati che lo circondano (livelli e positività dei
+  `data`, copertura dei casi, terminazione, la riduzione per clausole). Nessun mondo lo
+  riconfigura;
+- **la semantica**: un `eval`, un `apply`, il piano comune (L4, B2);
+- **l'elaborazione**: dal termine scritto al termine del nucleo, guidata dai tipi (gli argomenti
+  impliciti, i letterali letti per tipo, `auto`, le coercioni che una libreria curata dichiara,
+  come `(coercion run)`, e il caso di un tipo calcolato che gli argomenti scelgono). Il suo
+  risultato si stampa e si rilegge (L1).
+  Un mondo porta tipi, non sintassi né semantica.
+
+Un limite del nucleo si guarda e si risolve nel nucleo, mai aggirandolo sopra. Un limite che resta, come quelli degli universi che ha anche Lean, si scrive. Un trucco in un
+mondo è il segno di un limite del nucleo che non si è voluto guardare.
+
+Un mondo aggiunge librerie e un esecutore, mai forme al nucleo:
 - `extern` e `builtin` stanno solo nelle librerie curate;
 - un mondo che ha bisogno del nucleo ne usa l'API (`check-forms`, `parse-expr`) e non lo
   modifica.
@@ -188,7 +200,15 @@ Al prompt di banco sono la riga, `,plan` e invio.
 | | che cosa | principio | lo spostamento |
 |---|---|---|---|
 | tutti | ogni `dialect.rkt` riconfigurava il nucleo: `register-builtin-keys!`, `register-root-namespace!`, `register-sugar!`, `current-languages`. Un termine aveva senso solo dentro il suo `#lang` | L1, L3, L5 | *Fatto*: i `dialect.rkt` di disegno, prospettiva e ponteggio non ci sono più. Una libreria lega da sé le sue chiavi `builtin`; `begin`/`when`/`unless` sono zucchero del piano comune (`bottega/core/surface.rkt`); le librerie curate sono le cartelle `lib` dei mondi; la superficie di ponteggio si trova per convenzione (`X/surface.rkt`). Resta `affresco/dialect.rkt`, che mette `Html` in scope senza `require` |
-| banco | `banco/main.rkt` indovinava a quale mondo va una riga: `gives-export?` (banco conosceva disegno), `privileged` e `%host-dir`, la riga valutata due volte | L5, B6 | *Fatto*: il vocabolario di ogni mondo è in scope al prompt, e ogni passo dice da sé a quale riga della tabella va. Resta lo zucchero visibile: un programma è `(run (exec …))`, e `(host "p")` diventa un percorso assoluto |
+| banco | `banco/main.rkt` indovinava a quale mondo va una riga: `gives-export?` (banco conosceva disegno), `privileged` e `%host-dir`, la riga valutata due volte | L5, B6 | *Fatto*: il vocabolario di ogni mondo è in scope al prompt, e ogni passo dice da sé a quale riga della tabella va |
+| banco | il prompt riscriveva la riga prima del checker, interrogando il mondo: un nome era un programma se stava nel `PATH` o nel luogo, `(host "p")` prendeva la directory corrente, `(cd)` la casa, `glob` si stendeva tra gli argomenti, un `Proc` partiva da solo. La sessione, salvata come testo, cambiava significato dove la si ricontrollava | L1, L5, B1 | *Fatto*: la riga è il termine scritto, `(run (exec "git" (list "status")))`; il mondo risponde solo quando il passo parte (quale eseguibile, da quale directory) |
+| banco | P5 vuole gli strumenti del luogo come nomi in scope, «argomenti → `Cmd`», e gli esempi del design li scrivono variadici, `(git "status")`: bottega non aveva funzioni variadiche, e il luogo non è un termine della sessione | L1, L5 | *Fatta l'arità*: `(Fn n A R)` nella prelude è un tipo che la calcola, e l'elaboratore sceglie `n` dagli argomenti (l'unico caso che resta una funzione finché ce ne sono, l'unico che non lo è alla fine); `(define git (program "git"))` rende `(git "status")` lecito. Da progettare: il luogo come termine, perché i suoi strumenti siano nomi dichiarati da lui |
+| banco | un `require` relativo al prompt si risolve dalla directory corrente quando si controlla; la sessione salvata lo risolve da un'altra | L1 | da progettare |
+| disegno | gli ingressi del `main` (`Host`, `Host-env`, `Host-secret`, `Host-choice`) si leggono dal mondo mentre si costruisce il piano, guardandone il tipo: un canale accanto ad `ask` | B1, B6 | richieste del piano comune (`variable` c'è già) |
+| ponteggio | `ponteggio/main.rkt` e `compose.rkt` sono un programma che decide da sé (file, nix, git, la shell); solo `enter` è una richiesta. I percorsi di `uses` espandono `~` | L4, B5 | richieste e gestori |
+| bottega | un `data` ha un livello fisso nella sua firma e gli universi non sono cumulativi: `List (Cmd A)` non si scrive, perché `Cmd` sta in `Type 1`. Un passo è un valore ma non un dato da collezionare, e `for-each` lo aggira prendendo una funzione e una lista di dati | L1, L2, L3 | *Fatto* (`bottega/core/level.rkt`): un `Type` quantificato in una firma vale a ogni livello, gli universi sono cumulativi, e `List (Cmd A)`, `++` e `map` su una lista di passi tipano. I limiti sono quelli di Lean e Agda: il risultato di una firma è `Type 0` se non è scritto; un `data` sta al livello dei suoi parametri; un costruttore non ha livelli propri, quindi il tipo che `bind` nasconde è di `Type 0`, e `ret` non restituisce un piano |
+| bottega | il README dice che il kernel ricontrolla ogni termine, ma copertura, terminazione e livelli dei `data` sono in `define.rkt`, e la riduzione per clausole in `eval.rkt`: sono fidati quanto il kernel | L3 | *Fatto*: sono il nucleo (L3), e il README lo dice |
+| bottega | `begin`, `when`, `unless` e il `list` variadico sono riscritture sintattiche nel parser (`surface.rkt`), non elaborazione per tipo | L3 | da progettare: l'arità calcolata da un tipo c'è (`Fn`), resta da decidere se `list`, `begin`, `when` e `unless` debbano passare da lì |
 | bottega | `ask : ∀ D. D → Cmd A` lasciava libero il tipo della risposta | B1, B2 | *Fatto*: `Req : Type → Type` è la tabella delle primitive, e `ask : Req A → Cmd A`. `(ask 3)` è un errore di tipo, non un fallimento a runtime |
 | disegno | `then`/`branch`/`otherwise` esistevano solo dentro la famiglia `Obj`, eseguiti da un interprete proprio (`realize`) | L2, L4, B2 | *Fatto*: sono quelli comuni; `Effect` e `Observation` sono descrizioni, e `(effect e)` e `(observation o)` sono le foglie. Il gestore di disegno (`disegno/run.rkt`) le traduce in GraphQL e non decide niente; `plan` è l'`apply` comune con i gestori a secco, e i golden GraphQL sono identici. Le storie, `Before` e `Precedes` sono sul piano comune, e `auto` li prova ancora. Il cookbook cambia in due punti: un predicato su un effetto usa il nome della descrizione (`apply!`, ricetta 08), e una proprietà di ciò che un piano chiede usa `Described` (ricetta 06) |
 | disegno | un errore del motore era un'eccezione (`exn:engine`) | B3 | *Fatto*: il gestore lo rende un `failed` con l'exit code; il `main` di un programma esce con 1 dopo averlo stampato |
@@ -198,7 +218,7 @@ Al prompt di banco sono la riga, `,plan` e invio.
 | ponteggio | il JSON si legge a mano (`field h k` in `compose.rkt`) | B4 | la regola comune |
 | affresco | niente piano: «niente Cmd, aggiungerlo al primo effetto» (`affresco/run.rkt`) | L2, B2 | `update` può restituire un piano comune |
 | affresco | un programma si lancia solo da fuori (`racket app.rkt serve PORT`) e non restituisce niente | L2, B2 | `open` è una richiesta del piano comune; il programma dichiara il suo risultato |
-| tutti | ogni mondo ha un runner che è un programma a parte (`affresco/run.rkt`, `prospettiva/render.rkt`) | L4, B5 | un `apply` solo; i runner diventano i gestori delle richieste del loro mondo. *Fatto* per disegno, banco e ponteggio: `racket prog.rkt run` è `apply` del `main` |
+| tutti | ogni mondo ha un runner che è un programma a parte (`affresco/run.rkt`, `prospettiva/render.rkt`) | L4, B5 | un `apply` solo; i runner diventano i gestori delle richieste del loro mondo. *Fatto* per disegno e banco: `racket prog.rkt run` è `apply` del `main`. Ponteggio no, vedi sopra |
 | tutti | quattro copie di «leggi un valore» (`disegno/plan.rkt`, `prospettiva/render.rkt`, `affresco/run.rkt`, `banco/main.rkt`) | B5 | un'API sola nel substrato |
 | tutti | `check\|plan\|run`, `render\|show\|check`, `show\|serve\|check` | B7 | gli stessi tre nomi |
 

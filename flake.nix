@@ -64,12 +64,22 @@
           cp -r info.rkt bottega prospettiva disegno affresco ponteggio banco $out/share/bottega/
           makeWrapper ${pkgs.racket}/bin/racket $out/bin/racket --set PLTCOLLECTS "$out/share/bottega:"
           makeWrapper ${pkgs.racket}/bin/raco $out/bin/raco --set PLTCOLLECTS "$out/share/bottega:"
-          # dagger and bottega's engine, for the session banco opens at the first step of Dagger
-          makeWrapper ${pkgs.racket}/bin/racket $out/bin/banco --set PLTCOLLECTS "$out/share/bottega:" \
-            --suffix PATH : ${dagger}/bin --set-default BOTTEGA_ENGINE ${engine} \
-            --add-flags "$out/share/bottega/banco/main.rkt"
         '';
       };
+
+      # banco, with its home: the packages whose programs are names inside a ponteggio place too,
+      # beside the place's own tools (banco/ARCHITECTURE.md, P5). Declared, so it is reproduced.
+      #   bottega.lib.banco { home = [ pkgs.git pkgs.tmux my-neovim ]; init = ./banco.rkt; }
+      # init: a #lang banco file of the user's own definitions, read before the first line (main.rkt).
+      # dagger and bottega's engine are there for the session banco opens at the first step of Dagger.
+      banco = { home ? [ ], init ? null }:
+        pkgs.runCommand "banco" { nativeBuildInputs = [ pkgs.makeWrapper ]; meta.mainProgram = "banco"; } ''
+          makeWrapper ${pkgs.racket}/bin/racket $out/bin/banco --set PLTCOLLECTS "${bottega}/share/bottega:" \
+            --suffix PATH : ${dagger}/bin --set-default BOTTEGA_ENGINE ${engine} \
+            --set BANCO_HOME_PATH "${pkgs.lib.makeBinPath home}" \
+            ${pkgs.lib.optionalString (init != null) "--set BANCO_INIT ${init}"} \
+            --add-flags "${bottega}/share/bottega/banco/main.rkt"
+        '';
 
       # A prospettiva model, built: its types and theorems are checked, and every environment
       # becomes <env>/values.yaml in the output. No IFD: Nix builds the files, it does not read them.
@@ -173,13 +183,13 @@
       packages.${system} = {
         inherit dagger bottega;
         ponteggio = projector;                         # nix run .#ponteggio -- [enter] DIR: compose an issue, enter it
-        banco = pkgs.runCommand "banco" { meta.mainProgram = "banco"; } "mkdir -p $out/bin; ln -s ${bottega}/bin/banco $out/bin/";  # nix run .#banco: the prompt
+        banco = banco { };                             # nix run .#banco: the prompt, with an empty home
         default = bottega;
         example = prospettiva { src = ./cookbook/prospettiva; model = "service.rkt"; name = "service"; };
         counter = affresco { src = ./cookbook/affresco; program = "counter.rkt"; name = "counter"; };
       };
 
-      lib = { inherit prospettiva affresco ponteggio cantiere; };
+      lib = { inherit prospettiva affresco ponteggio cantiere banco; };
 
       # nix flake check: the example's theorems, and the test suite.
       checks.${system} = {

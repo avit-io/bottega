@@ -223,6 +223,11 @@
 (define (env-tail shell)
   (if (regexp-match? #rx"(^|/)bash$" shell) "" (format "exec ~a\n" (sh-quote shell))))
 
+;; Il PATH della devShell, senza quello di fuori che print-dev-env gli accoda: gli strumenti del
+;; luogo. Banco ne fa i suoi nomi (banco/ARCHITECTURE.md, P5).
+(define (landing-path dev)
+  (cond [(regexp-match #rx"\nPATH='([^']*)'\n" dev) => cadr] [else ""]))
+
 (define (door! dir)
   (define gen (build-path dir ".ponteggio"))
   (define env (build-path gen "env"))
@@ -232,8 +237,8 @@
   (call-with-output-file env #:exists 'truncate
     (λ (out)
       (write-string dev out)
-      (fprintf out "\nexport TMPDIR=/tmp TMP=/tmp TEMP=/tmp TEMPDIR=/tmp PONTEGGIO_ISSUE=~a\nPS1=~a\n~a"
-               (sh-quote (issue-name dir)) (sh-quote (format "[~a] \\w \\$ " (issue-name dir))) (env-tail (user-shell)))))
+      (fprintf out "\nexport TMPDIR=/tmp TMP=/tmp TEMP=/tmp TEMPDIR=/tmp PONTEGGIO_ISSUE=~a PONTEGGIO_PATH=~a\nPS1=~a\n~a"
+               (sh-quote (issue-name dir)) (sh-quote (landing-path dev)) (sh-quote (format "[~a] \\w \\$ " (issue-name dir))) (env-tail (user-shell)))))
   (gitfiles! dir)
   (ssh-config! dir)
   (aws-config! dir)
