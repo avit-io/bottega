@@ -12,7 +12,7 @@
 ;; ponteggio aws PROFILO              dentro: il credential_process di aws
 ;; ponteggio kube NOME                dentro: il plugin exec di kubectl
 ;; Il luogo è un namespace bwrap: /nix, /etc e il sistema in lettura, la issue in scrittura, i repo in
-;; lettura o in scrittura secondo la issue, ai loro percorsi di sempre, una HOME vuota tranne git, ssh senza
+;; lettura o in scrittura secondo la issue, ai loro percorsi di sempre, la HOME di chi entra in lettura (lo stato in scrittura), ssh senza
 ;; chiavi private (le firma il factotum) e Claude Code. Gli strumenti sono quelli d'atterraggio, dalla devShell della issue (.ponteggio/env).
 ;; ponytail: il PATH del profilo utente resta dopo l'atterraggio (claude, tmux, git vengono da lì);
 ;; un luogo che non vede altro chiederà di dichiarare anche questi.

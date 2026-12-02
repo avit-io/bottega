@@ -214,6 +214,8 @@
   ;; ssh), non a NOPE; il factotum legge .ponteggio/secrets, e la porta monta i suoi socket, dà a git
   ;; il suo helper per quell'host solo, e a ssh il suo agent; di ~/.ssh nessuna chiave privata
   (issue (string-append (uses "write" "read") "(secrets (GIT_EXAMPLE confirm) id_prova aws-p kube-k NOPE)\n"))
+  ;; la porta copre ~/.ssh solo se c'è: nel sandbox di nix flake check HOME è una directory vuota
+  (make-directory* (build-path (getenv "HOME") ".ssh"))
   (define asked-secrets #f)
   (parameterize ([current-secret-meaning (λ (gen attr names)
                                            (set! asked-secrets names)
