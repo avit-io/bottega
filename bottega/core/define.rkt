@@ -212,6 +212,27 @@
 
 (install-definer! check-definition)
 
+;; For a match whose result is not known yet (elab.rkt): a clause's body is checked against it,
+;; and gives it. #t when the result is now known and depends on nothing of the clause.
+;; ponytail: a wrong solution is not undone; the real check and the kernel refuse it after.
+(define (clause-result ty pats body want)
+  (with-handlers ([(λ (e) (or (exn:fail? e) (todo-pending? e) (unify-failure? e))) (λ (_) #f)])
+    (parameterize ([current-clause (fresh-clause)])
+      (check-patterns (evaluate '() ty) (map normalize-pattern pats))
+      (check (clause-context) body want)
+      (define r (reify 0 want))
+      (and (not (has-meta? r)) (closed? r 0)))))
+(install-clause-result! clause-result)
+
+(define (closed? t depth)
+  (match t
+    [(tvar i) (< i depth)]
+    [(tapp f u _) (and (closed? f depth) (closed? u depth))]
+    [(tlam _ _ b) (closed? b (+ depth 1))]
+    [(tpi _ _ a b) (and (closed? a depth) (closed? b (+ depth 1)))]
+    [(tann e ty) (and (closed? e depth) (closed? ty depth))]
+    [_ #t]))
+
 (define (normalize-pattern p)
   (cond [(null? p) '()]                                    ; the absurd pattern
         [(exact-nonnegative-integer? p) (if (zero? p) 'zero `(add1 ,(normalize-pattern (- p 1))))]
@@ -343,17 +364,23 @@
   (define named (filter (λ (x) (not (eq? x '_)))
                         (map meta-name (filter (λ (m) (not (memv m implicits))) (pmetas)))))
   (when (check-duplicates named) (oops "~a: repeated variable in ~s" f (cons f pats)))
+  (define-values (c free) (clause-context*))
+  (define t (zonked (ctx-level c) (ctx-env c) (check c body rest)))
+  (kernel-check (ctx-env c) (ctx-types c) (ctx-level c) t rest)
+  (rt-clause (map (λ (tr) (runtime-pattern tr free)) trees) (ctx-level c) t))
+
+;; → (values context free-pattern-variables)
+(define (clause-context*)
   (define free (dependency-order (filter (λ (m) (not (meta-solution m))) (reverse (pmetas)))))
   (define c0 (for/fold ([c empty-ctx]) ([m free])
                (define c2 (bind-var c (meta-name m) (meta-type m)))
                (solve-meta! m (vvar (ctx-level c)))
                c2))
-  (define c (for/fold ([c c0]) ([m (reverse (pmetas))]
-                                #:unless (or (memv m free) (eq? (meta-name m) '_)))
-              (define-local c (meta-name m) (meta-value m) (meta-type m))))
-  (define t (zonked (ctx-level c) (ctx-env c) (check c body rest)))
-  (kernel-check (ctx-env c) (ctx-types c) (ctx-level c) t rest)
-  (rt-clause (map (λ (tr) (runtime-pattern tr free)) trees) (ctx-level c) t))
+  (values (for/fold ([c c0]) ([m (reverse (pmetas))]
+                              #:unless (or (memv m free) (eq? (meta-name m) '_)))
+            (define-local c (meta-name m) (meta-value m) (meta-type m)))
+          free))
+(define (clause-context) (let-values ([(c _) (clause-context*)]) c))
 
 (define (dependency-order ms)
   (define (deps m)

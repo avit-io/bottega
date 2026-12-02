@@ -129,7 +129,8 @@
          "missing case")
 (rejects (string-append mx-neg "(claim mx-spin (→ Nat Nat))\n(define (mx-spin n) (match (mx-neg true) (true (mx-spin n)) (false 0)))")
          "cannot call mx-spin")
-(rejects "(claim mx-free Type)\n(define mx-free (≡ (match true (true false) (false true)) false))" "annotate it with the")
+(accepts "(claim mx-free Type)\n(define mx-free (≡ (match true (true false) (false true)) false))") ; a clause gives the result
+(rejects "(claim mx-nil Type)\n(define mx-nil (≡ (match true (true nil) (false nil)) nil))" "annotate it with the")
 
 ;; --- absurd patterns: only where no constructor is possible ---
 

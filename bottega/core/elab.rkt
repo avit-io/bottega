@@ -10,7 +10,7 @@
          infer check check-type coerce-into elaborate-signature zonked has-meta?
          explicit-args spine-of
          todos (struct-out todo-pending) flush-todos!
-         defining install-definer!)
+         defining install-definer! install-clause-result!)
 
 ;; --- the context ---
 
@@ -47,6 +47,8 @@
 ;; global from clauses. define.rkt installs the procedure that checks a definition.
 (define definer #f)
 (define (install-definer! f) (set! definer f))
+(define clause-result #f)                       ; a clause gives a result not known yet (define.rkt)
+(define (install-clause-result! f) (set! clause-result f))
 
 ;; --- names ---
 
@@ -502,16 +504,24 @@
   (define binders (append (for/list ([x names] [a (reverse (ctx-types c))] [j (in-naturals)]) (list x (reify j a)))
                           (for/list ([d defs]) (list (car d) (reify l (caddr d))))))
   (define k (length binders))
-  (define result (reify (+ k (length scrs)) want))
-  (define with-scrutinees
-    (for/foldr ([acc result]) ([s scrs] [j (range (length scrs))]) (tpi '_ 'e (reify (+ k j) (cdr s)) acc)))
-  (define ty (for/foldr ([acc with-scrutinees]) ([b binders]) (tpi (car b) 'e (cadr b) acc)))
+  (define (type-with result)
+    (define with-scrutinees
+      (for/foldr ([acc result]) ([s scrs] [j (range (length scrs))]) (tpi '_ 'e (reify (+ k j) (cdr s)) acc)))
+    (for/foldr ([acc with-scrutinees]) ([b binders]) (tpi (car b) 'e (cadr b) acc)))
+  (define (result) (reify (+ k (length scrs)) want))
   (define pattern-names                         ; a name shadowed further on becomes _
     (let loop ([ns (map car binders)])
       (cond [(null? ns) '()]
             [(memq (car ns) (cdr ns)) (cons '_ (loop (cdr ns)))]
             [else (cons (car ns) (loop (cdr ns)))])))
   (define aux (string->symbol (format "~a/match~a" (if (pair? (defining)) (car (defining)) 'match) (fresh-number!))))
+  ;; The result type not known yet (a λ given to bind): as in Lean, a clause's body gives it.
+  ;; ponytail: only a type that does not depend on the context, from the first clause that gives one.
+  (define probe (type-with (tglob (builtin 'unit))))
+  (when (and (has-meta? (result)) (not (has-meta? probe)))
+    (for/or ([cl clauses] #:when (clause-body cl))
+      (clause-result probe (append pattern-names (clause-patterns cl)) (clause-body cl) want)))
+  (define ty (type-with (result)))
   (when (has-meta? ty) (oops "match: the type of the scrutinee or of the result is not known yet; annotate it with the"))
   (definer aux ty (for/list ([cl clauses])
                     (clause (clause-loc cl) (append pattern-names (clause-patterns cl)) (clause-body cl))))
