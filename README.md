@@ -7,25 +7,24 @@ Racket. Un programma calcola un **piano**, che è un dato. Il type checker ne pr
 un `apply` solo lo esegue, chiedendo ogni passo al mondo a cui appartiene. I principi stanno in
 [`PRINCIPLES.md`](PRINCIPLES.md).
 
-Un mondo non è un linguaggio a parte, è un vocabolario. Porta le sue **descrizioni** (un
+Il linguaggio è uno, `#lang bottega`; un mondo è una libreria. Porta le sue **descrizioni** (un
 container, un processo, un luogo), le sue righe nella tabella delle primitive (`Req`, in
 `bottega/lib/plan.rkt`) e un gestore che le soddisfa. Il controllo (`then`, `branch`, `bind`,
-`or-else`, `attempt`) è uno solo, quello del piano comune. Quindi i mondi si compongono in uno
+`or-else`, `attempt`) è quello del piano comune, per tutti. Così i mondi si compongono in uno
 stesso piano, e una teoria su un piano, come «il test viene prima del deploy», guarda dentro
-tutti i mondi.
+tutti i mondi. Chi esegue un programma lo dice il tipo di `main` (`bottega/run.rkt`): un piano
+(`Cmd`) va all'`apply` comune, un `Program` ad affresco, un valore a prospettiva.
 
 | mondo | che cosa descrive | che cosa chiede al mondo | chi risponde | stato |
 |---|---|---|---|---|
 | `bottega` | la logica: Π, Σ, ≡, `data`, `record`, match dipendente, `auto`; il piano comune | — | — | fatto |
 | `disegno` | la pipeline, come `Container` e `Directory` | `effect` (export, publish, un comando), `observation` (un sì o un no) | Dagger (1.0 beta.28) | piano e run, AWS, git, ArgoCD |
 | `banco` | i processi: `exec`, `into` | `process`, `chdir`, `environment`, `matches` | il sistema operativo | la shell, al prompt o come script |
-| `ponteggio` | il luogo di una issue | `place` | bwrap e tmux | `(enter "issue")` dal prompt |
+| `ponteggio` | il luogo di una issue, un valore `Place` | `place` | bwrap e tmux | `(enter "issue")` dal prompt |
 | `prospettiva` | un modello, molti ambienti come proiezioni; i teoremi sono le invarianti | — (puro) | Nix (flake, derivazioni) | values.yaml per ambiente |
 | `affresco` | l'architettura di Elm, totale, lato server; le prove sono i test | — (per ora) | un runtime Racket (HTTP) | vista, diff, eventi e timer |
 
-I mondi sono librerie: un file è `#lang bottega` e richiede le sue. Chi esegue `main` lo dice il
-suo tipo (`bottega/run.rkt`): un piano (`Cmd`) va all'apply comune, un `Program` ad affresco, un
-valore a prospettiva. Un modulo può richiedere qualunque altro modulo, e al prompt di banco tutti i
+Un modulo richiede le librerie che usa; al prompt di banco, e negli script di banco, tutti i
 vocabolari sono già in scope.
 
 Il nome viene dalla bottega rinascimentale: il luogo dove il disegno diventa opera. L'apprendista
@@ -81,6 +80,9 @@ nix build .#example                                                   # tutte, c
 racket cookbook/affresco/counter.rkt run 8080                         # un programma, su localhost:8080
 racket cookbook/affresco/timer.rkt run 8080                           # un programma iscritto al tempo
 nix run .#counter -- 8080                                             # lo stesso, costruito da Nix
+
+nix run .#banco                                                       # il prompt
+nix run .#banco -- cookbook/banco/02-pipe.banco                      # uno script: tutto controllato, poi eseguito
 nix flake check                                                       # i teoremi e i test
 ```
 
@@ -134,17 +136,18 @@ i `require`.
 bottega/core/   il nucleo: superficie, elaborazione, kernel, definizioni
 bottega/lib/    la libreria standard: prelude, text, affine, paths, time, net, aws; plan, il piano comune
 bottega/apply   l'apply comune: il controllo del piano, e un gestore per ogni riga della tabella
+bottega/run     chi esegue main, dal suo tipo
 disegno/        il mondo di Dagger: GraphQL, gestore, sessione, generatore; disegno/lib: dagger, files, delivery, git, argocd, aws
-banco/          la shell e il mondo dei processi; banco/lib: proc, cmd
-ponteggio/      i luoghi delle issue; ponteggio/world il gestore di (place dir)
+banco/          la shell e il mondo dei processi; banco/lib: proc, cmd, posix
+ponteggio/      i luoghi delle issue (ponteggio.rkt, un Place); ponteggio/world il gestore di (place dir)
 prospettiva/    il mondo dei modelli: proiezioni e YAML
 affresco/       il mondo dei programmi: runtime, diff, server; affresco/lib Html, Sub e Program
-book/           il libro          cookbook/  le ricette; prospettiva/ e affresco/ gli esempi e i template
+book/           il libro          cookbook/  le ricette; banco/ gli script, prospettiva/ e affresco/ gli esempi e i template
 tests/          i test e i golden  tools/     il logo
 ```
 
 Bottega nasce da [Disegno](https://github.com/avit-io/disegno), un linguaggio per la CI scritto in
-Chez Scheme: il nucleo è lo stesso, ora comune a tutti i mondi, e anche il piano.
+Chez Scheme, da cui vengono il nucleo e il piano.
 
 ### Dietro un proxy TLS
 
