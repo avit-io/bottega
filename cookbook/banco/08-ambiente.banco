@@ -1,4 +1,4 @@
-#lang banco
+#!/usr/bin/env banco
 ; 08 — cd e setenv sono passi: valgono per i passi che seguono. getenv risponde Maybe String:
 ; una variabile che manca è nothing, non una stringa vuota.
 

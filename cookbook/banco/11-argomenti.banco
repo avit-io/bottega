@@ -1,6 +1,6 @@
-#lang banco
+#!/usr/bin/env banco
 ; 11 — Gli argomenti dello script: args è una richiesta, una lista di stringhe, vuota al prompt.
 ;
-;   banco 11-argomenti.rkt uno due
+;   banco 11-argomenti.banco uno due
 
 (bind args (λ (as) (for-each (λ (a) (echo "argomento:" a)) as)))

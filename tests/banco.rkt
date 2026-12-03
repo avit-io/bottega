@@ -200,9 +200,9 @@
 
 ;; The init: the home's own definitions, read before the first line written. A line of it that does
 ;; not check is said and skipped; the saved session opens with the ones that did.
-(define init (make-temporary-file "init-~a.rkt"))
+(define init (make-temporary-file "init-~a.banco"))
 (with-output-to-file init #:exists 'truncate
-  (λ () (printf "#lang banco\n(claim saluto (Cmd Out))\n(define saluto (run (exec \"echo\" (list \"dall'avvio\"))))\n(claim bad Nat)\n(define bad \"x\")\n")))
+  (λ () (printf "#!/usr/bin/env banco\n(claim saluto (Cmd Out))\n(define saluto (run (exec \"echo\" (list \"dall'avvio\"))))\n(claim bad Nat)\n(define bad \"x\")\n")))
 (define state (make-temporary-directory))
 (parameterize ([current-environment-variables (environment-variables-copy (current-environment-variables))]
                [current-input-port (open-input-string "saluto\n")])
@@ -218,12 +218,13 @@
 (delete-directory/files state)
 
 ;; the cookbook: every recipe checks and runs, from its own directory (cookbook/banco). The one
-;; with disegno is only checked (requiring the module): the sandbox has no Dagger engine.
+;; with disegno is only checked: the sandbox has no Dagger engine.
 (define-runtime-path recipes "../cookbook/banco")
-(for ([f (directory-list recipes)] #:when (regexp-match? #rx"^[0-9].*\\.rkt$" (path->string f)))
+(define-runtime-path banco-main "../banco/main.rkt")
+(for ([f (directory-list recipes)] #:when (regexp-match? #rx"^[0-9].*\\.banco$" (path->string f)))
   (parameterize ([current-directory recipes])
     (if (regexp-match? #rx"disegno" (path->string f))
-        (check-not-exn (λ () (dynamic-require (build-path recipes f) #f)) (path->string f))
+        (check-not-exn (λ () (check-session (read-forms f))) (path->string f))
         (check-true (parameterize ([current-output-port (open-output-nowhere)] [current-error-port (open-output-nowhere)])
-                      (system* (find-system-path 'exec-file) (path->string f)))
+                      (system* (find-system-path 'exec-file) (path->string banco-main) (path->string f)))
                     (path->string f)))))

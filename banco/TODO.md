@@ -34,8 +34,8 @@ Le cose che mancano per usarlo ogni giorno, nell'ordine in cui le farei. Il perc
       regola dei nomi corti sceglie col tipo del primo argomento, e per `Query.*` quello non è un
       `self` ma un argomento (`url`). Ora `T.f` si scrive `f` solo se `T` è un tipo in scope e il
       primo argomento ha quel tipo (`elab.rkt`, `qualified`): `Query` non è un tipo.
-- [x] **Il vocabolario della casa.** `bottega.lib.banco { init = ./banco.rkt; }`: un file
-      `#lang banco` di definizioni, letto prima della prima riga e scritto in testa alla sessione.
+- [x] **Il vocabolario della casa.** `bottega.lib.banco { init = ./init.banco; }`: un file
+      di banco di definizioni, letto prima della prima riga e scritto in testa alla sessione.
 - [x] **File.** `write-to`, `append-to`, `read-from`: costruttori di `Proc`, come `into`. I file
       si aprono prima che parta un processo.
 - [x] **Liste.** `for-each` (un passo per elemento) ed `each` (ne raccoglie le risposte). Una
@@ -45,7 +45,7 @@ Le cose che mancano per usarlo ogni giorno, nell'ordine in cui le farei. Il perc
       risposta; `a` parla al terminale. Ha preso il posto di `otherwise` (pulisci e rilancia),
       che nessuno usava: si scrive `(or-else a (then pulizia (fail "…")))`.
 - [x] **stderr.** `(errors-to "f" p)` per ogni programma di `p`; `(quiet p)` lo butta.
-- [x] **Argomenti.** `args : Cmd (List String)`, una richiesta (riga `arguments`): `banco script.rkt a b`.
+- [x] **Argomenti.** `args : Cmd (List String)`, una richiesta (riga `arguments`): `banco script.banco a b`.
 - [x] **Prompt semplice.** Con expeditor il prompt è senza colori: expeditor riempie le righe
       dopo la prima con la lunghezza grezza del prompt, escape compresi, e la riga si rompeva.
 - [ ] **Completamento con Tab, per tipo.** Si mette un `TODO` dove sta il cursore e si chiede al
