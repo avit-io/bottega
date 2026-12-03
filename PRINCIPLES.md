@@ -195,6 +195,35 @@ servire al browser o disegnare nel terminale. Quale gestore usare lo sceglie il 
 
 Al prompt di banco sono la riga, `,plan` e invio.
 
+**B8. Dentro, solo termini; i byte stanno ai bordi.** Fuori, ogni strumento ha il suo formato:
+le colonne di `ls -l`, la tabella di `kubectl get`, il `K=V` di un `.env`. Chi li usa scrive ogni
+volta un parser con `awk` o `cut`, che si rompe quando cambia una colonna. In bottega la
+rappresentazione è una sola: il termine, con il tipo che ne dice il significato (L1). Un dato si
+muove in tre modi, e solo tre:
+- **byte → byte**: due processi, o un processo e un file, si parlano e nessuno guarda dentro.
+  `(into (git "log") (grep "fix"))` e `(write-to "f" (ls))` non convertono niente;
+- **byte → termine**: si decodifica una volta, al bordo, con un tipo dichiarato. Se la forma
+  non torna è un `failed (unreadable …)` che dice dove e perché, lì e non tre passi dopo. I
+  decodificatori di bottega sono la regola di B4 (il JSON) e le righe (`lines`); una forma che
+  uno strumento dà solo come testo libero la decodifica, una volta, chi la usa;
+- **termine → byte**: la stampa, che si rilegge (L1), o la proiezione per uno strumento (B4).
+
+Dove il mondo può rispondere con un termine, risponde con un termine: `(getenv "HOME")` è
+`Maybe String`, `(glob "*.md")` è `List String`, un esito è un `Outcome`. Ciò che si salva di un
+valore è la sua stampa, e si rilegge con il suo tipo, come una sessione.
+
+Ciò che si guadagna: filtrare, ordinare e confrontare sono funzioni ordinarie, su qualunque dato
+di qualunque mondo; il tipo si controlla una volta, dove il dato entra; un dato salvato ha lo
+stesso significato quando lo si rilegge. I limiti: un flusso che non finisce (`tail -f`) e i dati
+binari restano byte → byte, perché non sono un valore intero.
+
+Le quattro cose che escono da una riga di banco non vanno confuse:
+- la **risposta**, cioè un termine, che il prompt stampa;
+- ciò che un processo **dice al terminale**, cioè byte del mondo. Sono la risposta solo per chi la
+  legge: sotto `bind` il passo cattura l'uscita, al terminale la lascia passare;
+- l'**esito**, `done` o `failed`;
+- ciò che **banco dice di sé**: la sessione salvata, le dichiarazioni dell'init.
+
 ## Dove i mondi tradiscono i principi oggi
 
 | | che cosa | principio | lo spostamento |
@@ -222,6 +251,9 @@ Al prompt di banco sono la riga, `,plan` e invio.
 | affresco | un programma si lancia solo da fuori (`racket app.rkt serve PORT`) e non restituisce niente | L2, B2 | *Fatto*: `(open p)` è `(ask (page (page-of p)))`, una riga della tabella; il programma dichiara il suo risultato (`result : Model → Maybe R`) e la risposta è quel valore. `Page` è opaca perché la tabella non dipenda da `Program`, che dipende dal piano. Resta: una pagina chiusa prima di finire non si nota, e il passo aspetta |
 | tutti | ogni mondo ha un runner che è un programma a parte (`affresco/run.rkt`, `prospettiva/render.rkt`) | L4, B5 | un `apply` solo; i runner diventano i gestori delle richieste del loro mondo. *Fatto* per disegno e banco: `racket prog.rkt run` è `apply` del `main`. Un runner comune, `bottega/runner.rkt`, e nessun `#lang` di mondo: `bottega/run.rkt` sceglie dal tipo di `main`, un mondo dà solo che cosa fanno `plan` e `run`. Resta che `run` di affresco serve una pagina invece di essere una richiesta (`open`), e ponteggio, vedi sopra |
 | tutti | quattro copie di «leggi un valore» (`disegno/plan.rkt`, `prospettiva/render.rkt`, `affresco/run.rkt`, `banco/main.rkt`) | B5 | un'API sola nel substrato |
+| banco | un valore non si salva: `write-to` prende solo un processo, cioè byte → byte | B8 | `save` e `load`: la stampa di un valore in un file, riletta con il suo tipo |
+| bottega | un record si stampa per posizione, `(pod "a" 1)`: si rilegge, ma non dice che cosa sia `1` | L1, B8 | da progettare: una stampa con i nomi dei campi, che il lettore accetti |
+| banco | la riga `✗` è testo libero (`✗ ls /x: exit 2`), mentre `(attempt …)` stampa lo stesso esito come termine, `(failed (exited 2 "ls /x"))` | B3, B8 | la riga `✗` è la stampa del `Failure` |
 | tutti | `check\|plan\|run`, `render\|show\|check`, `show\|serve\|check` | B7 | *Fatto*: `check`, `plan`, `run` in ogni mondo. Prospettiva: `plan [ENV]` il YAML, `run DIR` i file; affresco: `plan` l'HTML iniziale, `run PORT` il programma |
 
 Il nucleo (superficie, elaborazione, kernel, valutazione, stampa) non compare nella tabella: regge
