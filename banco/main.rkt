@@ -144,7 +144,7 @@
        (call-with-output-file file (λ (o) (fprintf o "#!/usr/bin/env banco\n; a banco session, as it was written at the prompt\n")))
        (set! started? #t))
      (call-with-output-file file #:exists 'append
-       (λ (o) (for ([d data]) (newline o) (pretty-write d o)))))
+       (λ (o) (for ([d data]) (newline o) (write-string (pretty d) o) (newline o)))))
    (λ () (and started? file))))
 
 

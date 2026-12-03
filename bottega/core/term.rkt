@@ -41,3 +41,11 @@
 (struct pdot () #:transparent)
 (struct pcon (name args) #:transparent)
 (struct rt-clause (patterns size body) #:transparent)   ; size: how many variables it binds
+
+;; The names of a function type's explicit binders, in order, as far as the type writes them
+;; ('_ where it does not name one): (Π ((name String) (restarts Nat)) Pod) → (name restarts).
+(define (explicit-names v)
+  (let walk ([t v])
+    (cond [(vpi? t) (let ([rest (walk (vpi-cod t))]) (if (eq? (vpi-vis t) 'e) (cons (vpi-name t) rest) rest))]
+          [(tpi? t) (let ([rest (walk (tpi-cod t))]) (if (eq? (tpi-vis t) 'e) (cons (tpi-name t) rest) rest))]
+          [else '()])))

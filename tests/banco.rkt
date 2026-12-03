@@ -1,7 +1,7 @@
 #lang racket/base
 ;; banco: a line is checked before anything runs, a plan runs, and every failure is a value.
 
-(require rackunit racket/port racket/file racket/path racket/runtime-path racket/system banco/main)
+(require rackunit racket/port racket/string racket/file racket/path racket/runtime-path racket/system banco/main)
 
 ;; The output of a session made of these lines (colours are off: the output is not a terminal).
 (define (session . lines)
@@ -15,6 +15,7 @@
            (unless (eof-object? stx) (eval-line stx) (loop))))))))
 
 (define (says? out s) (regexp-match? (regexp-quote s) out))
+(define (says-term? out s) (says? (regexp-replace* #px"\\s+" out " ") s))   ; however it is laid out
 
 ;; pure: a value and its type
 (check-true (says? (session "(+ 2 2)") "4 : Nat"))
@@ -84,8 +85,8 @@
         "(record Pod (name String) (phase Phase) (restarts Nat) (ready Bool) (node (Maybe String)))"))
 (define (read-pods json) (apply session (append shapes (list (format "(read-as (List Pod) (stdout (run (exec \"echo\" (list ~s)))))" json)))))
 
-(check-true (says? (read-pods "[{\"name\":\"a\",\"phase\":\"CrashLoopBackOff\",\"restarts\":14,\"ready\":false,\"extra\":1}]")
-                   "(list (pod \"a\" CrashLoopBackOff 14 false nothing)) : (List Pod)"))
+(check-true (says-term? (read-pods "[{\"name\":\"a\",\"phase\":\"CrashLoopBackOff\",\"restarts\":14,\"ready\":false,\"extra\":1}]")
+                   "(list (pod #:name \"a\" #:phase CrashLoopBackOff #:restarts 14 #:ready false #:node nothing)) : (List Pod)"))
 (check-true (says? (read-pods "[{\"name\":\"a\",\"phase\":\"Unknown\",\"restarts\":0,\"ready\":true}]")
                    "[0].phase: expected one of Running, Pending, CrashLoopBackOff, found \"Unknown\""))
 (check-true (says? (read-pods "[{\"name\":\"a\",\"phase\":\"running\",\"restarts\":0,\"ready\":true}]")
@@ -96,8 +97,21 @@
                    "(failed (unreadable \"the output: expected an object, found []\")) : (Outcome Pod)"))
 ;; a key is the field's name as the tool writes it; another spelling is another field
 (define (read-meta field json) (session (format "(record Meta (~a Nat))" field) (format "(read-as Meta (stdout (run (exec \"echo\" (list ~s)))))" json)))
-(check-true (says? (read-meta "lastModified" "{\"lastModified\": 7}") "(meta 7) : Meta"))
+(check-true (says? (read-meta "lastModified" "{\"lastModified\": 7}") "(meta #:lastModified 7) : Meta"))
 (check-true (says? (read-meta "last-modified" "{\"lastModified\": 7}") "the field last-modified is missing"))
+
+;; a record prints by field name, and what prints reads back (L1, B4); arguments by name in any order
+(define rec "(record Pod (name String) (restarts Nat))")
+(check-true (says? (session rec "(pod #:restarts 1 #:name \"a\")") "(pod #:name \"a\" #:restarts 1) : Pod"))
+(check-true (says? (session rec "(Pod.restarts (pod #:name \"a\" #:restarts 1))") "1 : Nat"))
+(check-true (says? (session rec "(pod \"a\" #:restarts 1)") "(pod #:name \"a\" #:restarts 1) : Pod"))
+(check-true (says? (session rec "(pod #:name \"a\")") "the argument restarts is missing"))
+(check-true (says? (session rec "(pod #:nome \"a\" #:restarts 1)") "no argument named nome; it has (name restarts)"))
+(check-true (says? (session rec "(pod #:name \"a\" #:name \"b\" #:restarts 1)") "name given twice"))
+;; a long value goes on more lines, and a field is never split from its value
+(let ([out (session rec (format "(list ~a)" (string-join (for/list ([i 4]) (format "(pod #:name \"pod-number-~a\" #:restarts ~a)" i i)))))])
+  (check-true (says-term? out "(pod #:name \"pod-number-3\" #:restarts 3)) : (List Pod)"))
+  (check-false (regexp-match? #px"#:[a-z]+\\s*\n" out)))
 ;; a refined literal is its text, both ways: read back by the elaborator, its proofs by auto
 (define (read-port json) (session "(require bottega/lib/net)" (format "(read-as Port (stdout (run (exec \"echo\" (list ~s)))))" json)))
 (check-true (says? (read-port "8080") ": Port"))

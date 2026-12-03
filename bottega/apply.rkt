@@ -46,7 +46,33 @@
          [r `(,cons-name ,(walk x) ,r)])]
       [(? list?) (map walk d)]
       [_ d])))
-(define (pretty d) (string-trim (with-output-to-string (λ () (pretty-write d))) #:left? #f))
+;; A term as text that reads back (L1), as a Lisp lays it out: flat if it fits in the line; else
+;; the head and its first argument, then each argument on its own line, under the first. A field
+;; and its value, #:name "a", are one argument: they are never split.
+(define (pretty d [indent 0])
+  (define flat (format "~s" d))
+  (define width (pretty-print-columns))
+  (cond
+    [(or (not (pair? d)) (not (list? d)) (<= (+ indent (string-length flat)) width)) flat]
+    [else
+     (define head (format "~s" (car d)))
+     (define units                                  ; an argument, or a field and its value: (prefix . datum)
+       (let loop ([xs (cdr d)])
+         (cond [(null? xs) '()]
+               [(and (keyword? (car xs)) (pair? (cdr xs)))
+                (cons (cons (format "~s " (car xs)) (cadr xs)) (loop (cddr xs)))]
+               [else (cons (cons "" (car xs)) (loop (cdr xs)))])))
+     (define at (if (and (symbol? (car d)) (<= (string-length head) 12))
+                    (+ indent 2 (string-length head))     ; under the first argument
+                    (+ indent 1)))                        ; a long head: one column in
+     (define (unit u) (string-append (car u) (pretty (cdr u) (+ at (string-length (car u))))))
+     (define pad (make-string at #\space))
+     (if (null? units)
+         flat
+         (string-append "(" head
+                        (if (= at (+ indent 1)) (string-append "\n" pad) " ")
+                        (string-join (map unit units) (string-append "\n" pad))
+                        ")"))]))
 
 ;; eval: a form → (values its value, its type).
 (define (compute form)

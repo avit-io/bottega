@@ -22,7 +22,23 @@
         [(tpi x _ a b) `(Π ((,x ,(term->sexp names a))) ,(term->sexp (cons x names) b))]
         [(tapp _ _ _)                            ; only the explicit arguments are shown
          (define-values (head args) (explicit-spine t))
-         (if (null? args) (term->sexp names head) (map (λ (x) (term->sexp names x)) (cons head args)))])))
+         (define fields (record-fields head (length args)))
+         (cond [(null? args) (term->sexp names head)]
+               [fields (cons (term->sexp names head)
+                             (apply append (for/list ([f fields] [x args])
+                                             (list (string->keyword (symbol->string f)) (term->sexp names x)))))]
+               [else (map (λ (x) (term->sexp names x)) (cons head args))])])))
+
+;; A record is a map by field name (PRINCIPLES.md B4): the one constructor of its data, every
+;; explicit argument named. Applied to all of them it prints by name, (pod #:name "a" #:restarts 1),
+;; which reads back. → the names, or #f
+(define (record-fields head n)
+  (match head
+    [(tglob (? constructor? k))
+     (define cs (global-info (lookup (global-info (lookup k)))))
+     (define fs (explicit-names (global-type (lookup k))))
+     (and (list? cs) (= (length cs) 1) (= (length fs) n) (pair? fs) (not (memq '_ fs)) fs)]
+    [_ #f]))
 
 (define (explicit-spine t)
   (let loop ([t t] [args '()])

@@ -112,10 +112,31 @@
      (define-values (t n) (elaborate-arrow c bs result))
      (values t (vtype n))]
     [(s-list loc items) (infer c (list->conses loc items))]
+    [(s-app loc head args) #:when (ormap s-named? args) (infer c (s-app loc head (in-order c e head args)))]
     [(s-app _ (s-name _ f) args) #:when (short-name? c f) (infer-short-name c e f args)]
     [(s-app _ head args)
      (define-values (t ty) (parameterize ([applied #t]) (infer c head)))   ; more arguments follow
      (apply-args c e t ty args #f)]))
+
+;; Arguments given by name, (pod #:name "a" #:restarts 1), in the order of the binders the head's
+;; type names: the positional ones first, then every remaining one, each once.
+(define (in-order c e head args)
+  (define-values (pos named) (splitf-at args (λ (a) (not (s-named? a)))))
+  (unless (andmap s-named? named) (oops "~s: a positional argument after a named one" (unparse e)))
+  (define names
+    (let-values ([(_ ty) (parameterize ([applied #t]) (infer c head))]) (explicit-names (force ty))))
+  (when (> (length pos) (length names)) (oops "too many arguments in ~s" (unparse e)))
+  (define rest (drop names (length pos)))
+  (for ([a named])
+    (unless (memq (s-named-name a) rest)
+      (at (node-loc a) (oops "~s: no argument named ~a~a" (unparse head) (s-named-name a)
+                             (if (memq '_ rest) "" (format "; it has ~a" rest)))))
+    (when (< 1 (count (λ (b) (eq? (s-named-name b) (s-named-name a))) named))
+      (at (node-loc a) (oops "~s: ~a given twice" (unparse head) (s-named-name a)))))
+  (append pos (for/list ([n rest])
+                (define a (findf (λ (a) (eq? (s-named-name a) n)) named))
+                (unless a (oops "~s: the argument ~a is missing" (unparse e) n))
+                (s-named-expr a))))
 
 ;; Whether the application being inferred is the head of another, ((program "ls") "-la"): then
 ;; its arguments are not the last, and a case is not picked yet (pick-case).
@@ -269,6 +290,7 @@
 (define (check* c e ty)
   (define want (force ty))
   (match e
+    [(s-app loc head args) #:when (ormap s-named? args) (check c (s-app loc head (in-order c e head args)) ty)]
     [(s-hole _) (hole! c ty)]
     [(s-auto _) (auto c ty)]
     [(s-match _ _ _) (check-match c e want)]
@@ -579,6 +601,7 @@
       [(s-app _ head args) (walk head bound) (for ([a args]) (walk a bound))]
       [(s-the _ type x) (walk type bound) (walk x bound)]
       [(s-list _ items) (for ([x items]) (walk x bound))]
+      [(s-named _ _ x) (walk x bound)]
       [(s-match _ scrs cls)
        (for ([s scrs]) (walk s bound))
        (for ([cl cls] #:when (clause-body cl))
