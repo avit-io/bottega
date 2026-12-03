@@ -25,7 +25,9 @@ claim is missing, the error says the one to write.
 @section{Programs are descriptions}
 
 A command is a function of its arguments: @tt{(git "status")} is a description of a process,
-and running it is a step. @tt{,plan} shows the plan a line computes, without running it.
+and running it is a step. @tt{,plan} shows the plan a line computes, without running it: its
+normal form, written back with the names in scope, so the steps show (@tt{run}) and what a name
+stands for does not.
 
 @example{,plan (git "status")
          ,plan (into (git "log" "--oneline") (grep "fix"))

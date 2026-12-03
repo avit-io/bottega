@@ -168,7 +168,7 @@
 (define (show-line cmd e)
   (with-handlers ([exn:fail:bottega? (λ (x) (fail-line (exn-message x)))])
     (define-values (v ty) (if (eq? cmd 'plan) (compute-step e) (compute e)))
-    (displayln (if (eq? cmd 'plan) (pretty (show-term v)) (paint 'syn-type (pretty (show-term ty)) #:italic #t)))))
+    (displayln (if (eq? cmd 'plan) (pretty (show-plan v)) (paint 'syn-type (pretty (show-term ty)) #:italic #t)))))
 
 ;; Checks every form, runs nothing. Raises the first rejection.
 (define (check-session forms)

@@ -109,8 +109,12 @@ Le cose che mancano per usarlo ogni giorno, nell'ordine in cui le farei. Il perc
       session`, come gli SDK) e si chiude con banco; il motore è quello di bottega, se serve.
 - [x] **Affresco dentro banco.** `(open p)`: la pagina è una richiesta del piano (`page`), servita
       su una porta libera; il passo restituisce il valore che la pagina dichiara (`result`).
-- [ ] **Stampa ripiegata.** `,plan` mostra il piano in forma normale, con tutte le definizioni
-      svolte. Va ripiegato sui nomi in scope, e senza gli argomenti di default.
+- [x] **Stampa ripiegata.** `,plan` mostra la forma normale ripiegata sui nomi in scope: ogni
+      `define` è uno schema (il corpo applicato a dei buchi, calcolato), e dove il piano lo contiene
+      e il nome è più corto si scrive il nome: `(ask (process p))` è `(run p)`, un nome curato di
+      Dagger nasconde i suoi argomenti di default. I buchi passano anche per le coercioni, così la
+      stampa si rilegge: `(git "status")`, `(wc "-l" fs)` (`bottega/apply.rkt`, `show-plan`).
+      Una ricorsione su una lista concreta (`for-each`) resta svolta: lo schema si ferma sul buco.
 
 ## Dopo
 

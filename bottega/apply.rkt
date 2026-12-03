@@ -7,17 +7,18 @@
 ;;   (with-plan thunk)                          the plan's names, as the scope in use knows them
 ;;   (register-request! name live [dry])        a handler for the Req constructor name: r tty? → outcome
 ;;   (apply-plan v tty?)                        → (cons 'done value) or (cons 'failed failure)
+;;   (show-plan v)                              the plan as written: its normal form, folded on the names in scope
 ;;   (dry thunk #:trace emit)                   apply without touching the world (B7, plan): every
 ;;                                              request goes to its dry handler; or-else and fail emit
 ;;
 ;; tty?: nobody reads this step's answer, so a process may talk to the terminal.
 ;; ponytail: the reader (B4) lives here until prospettiva's render shares the same rule.
 
-(require racket/match racket/list racket/string racket/port racket/pretty json
+(require racket/match racket/list racket/string racket/port racket/pretty racket/set (only-in racket/promise delay [force force-promise]) json
          bottega/core/state bottega/core/surface bottega/core/elab bottega/core/eval
          bottega/core/print bottega/core/term bottega/core/kernel bottega/data)
 (provide with-plan P register-request! apply-plan dry dry? trace! failure
-         head explicit implicit strings mk show-term pretty compute compute-step)
+         head explicit implicit strings mk show-term show-plan pretty compute compute-step)
 
 ;; --- reading values: one API for every world (B5) ---
 
@@ -83,6 +84,159 @@
                         (if (= at (+ indent 1)) (string-append "\n" pad) " ")
                         (string-join (map unit units) (string-append "\n" pad))
                         ")")])]))
+
+;; --- a plan as it is written: folded back on the names in scope (,plan) ---
+;; A plan computes to its normal form, every definition unfolded. Each define in scope is a
+;; pattern: its body applied to holes, computed. Where a part of the plan is that pattern and the
+;; name is shorter, the name is written: (ask (process p)) is (run p), and a curated name hides
+;; the default arguments it passes. A parameter that a declared coercion makes is also tried as a
+;; hole of the coercion's source, so the fold reads back as written: (git "status"), not
+;; (git (word "status")).
+;; ponytail: a variadic name (∀ n Nat, Fn n …) is tried with 0…k arguments, k the plan's strings and variables
+;; (each argument is at least one of them), at most 12.
+
+(struct pat (name term args))                   ; args: (vis . term) per parameter, holes as tmeta
+(define pattern-cache (make-weak-hasheq))       ; scope → (name . k) → patterns
+
+(define (show-plan v)
+  (define t (reify 0 v))
+  (define names (for/list ([n (in-hash-values (current-scope))]
+                           #:when (let ([g (lookup n)]) (and g (eq? (global-kind g) 'def))))
+                  n))
+  (define cache (hash-ref! pattern-cache (current-scope) make-hash))
+  (define here (atoms t))
+  (define (present? ps)                         ; a pattern matches only where its names and strings are
+    (and (pair? ps) (subset? (apply set-intersect (map (λ (p) (atoms (pat-term p))) ps)) here)))
+  (define pats
+    (remove-duplicates
+     (for*/list ([n (remove-duplicates names)] [k (in-range (add1 (arguments-bound t)))]
+                 [e (in-value (hash-ref! cache (cons n k) (λ () (patterns n k))))]
+                 #:when (present? (car e))
+                 [p (append (car e) (force-promise (cdr e)))])
+       p)
+     (λ (a b) (and (eq? (pat-name a) (pat-name b)) (equal? (pat-term a) (pat-term b))))))
+  (listify (term->sexp '() (fold-term t pats))))
+
+(define (atoms t)
+  (let walk ([t t] [s (set)])
+    (match t
+      [(tapp f u _) (walk u (walk f s))]
+      [(tlam _ _ b) (walk b s)]
+      [(tpi _ _ a b) (walk b (walk a s))]
+      [(or (tglob _) (tstr _)) (set-add s t)]
+      [_ s])))
+
+(define (arguments-bound t)
+  (min 12 (let walk ([t t])
+            (match t
+              [(tapp f u 'e) (+ (walk f) (walk u))]
+              [(tapp f _ _) (walk f)]
+              [(tlam _ _ b) (walk b)]
+              [(or (tstr _) (tvar _)) 1]
+              [_ 0]))))
+
+;; n's patterns with k for its implicit Nat (if it has one, else only at k = 0). An explicit
+;; parameter is a hole, or a hole through each coercion into its type.
+;; ponytail: the choices that differ from the first option in at most two parameters; all of them if a line needs it.
+(define (patterns n k)
+  (define nat? #f)
+  (define params                                ; (vis value-of-choice . options), in order
+    (let loop ([ty (force (instance-type n))])
+      (match ty
+        [(vpi _ vis dom _ _)
+         (cond
+           [(and (eq? vis 'i) (eq? (head dom) (builtin 'nat)))
+            (set! nat? #t)
+            (cons (list vis (tnum k) (vnum k)) (loop (force (pi-codomain ty (vnum k)))))]
+           [else
+            (define m (new-meta! #f #f))
+            (define hole (vflex m '()))
+            (define options (for/list ([f (if (eq? vis 'e) (append (coercions-into dom) '(#f)) '(#f))])
+                              (if f (apply-value (evaluate '() (tglob f)) hole 'e) hole)))
+            (cons (list* vis (tmeta m) options) (loop (force (pi-codomain ty hole))))])]
+        [_ '()])))
+  (define (pattern choice)                      ; choice: an option index per parameter
+    (define t (with-handlers ([(λ (_) #t) (λ (_) #f)])     ; a body that does not compute on holes folds nothing
+                (reify 0 (apply-spine (evaluate '() (tglob n))
+                                      (for/list ([p params] [i choice]) (cons (list-ref (cddr p) i) (car p)))))))
+    (and t (not (eq? (head-name t) n))
+         (pat n t (for/list ([p params]) (cons (car p) (cadr p))))))
+  (define (choices)                             ; all on the first option, then one off it, then two
+    (define widths (for/list ([p params]) (length (cddr p))))
+    (define base (map (λ (_) 0) widths))
+    (define (off cs i) (for/list ([w widths] [j (in-naturals)] #:when (> w 1) [o (in-range 1 w)])
+                         (if (> j i) (list-set cs j o) #f)))
+    (define one (filter values (off base -1)))
+    (remove-duplicates
+     (append (list base) one
+             (for*/list ([c one] [i (in-value (for/last ([x c] [j (in-naturals)] #:when (> x 0)) j))]
+                         [c2 (off c i)] #:when c2)
+               c2))))
+  ;; → (cons the two ends: every parameter on its first option, and every one a bare hole;
+  ;;          the rest, when the ends say it may match)
+  (define ends (if (and (> k 0) (not nat?)) '()
+                   (filter values (remove-duplicates (list (pattern (map (λ (_) 0) params))
+                                                           (pattern (for/list ([p params]) (sub1 (length (cddr p))))))))))
+  (cons ends (delay (filter values (map pattern (choices))))))
+
+(define (coercions-into dom)                    ; the declared coercions whose codomain is dom's type, first declared first
+  (for/list ([f (reverse (coercions))]
+             #:when (match (force (instance-type f))
+                      [(and p (vpi _ 'e _ _ _)) (eq? (head (pi-codomain p (vnum 0))) (head dom))]
+                      [_ #f]))
+    f))
+
+(define (head-name t) (match t [(tapp f _ _) (head-name f)] [(tglob n) n] [_ #f]))
+
+;; The largest pattern that matches, if its name is shorter; its holes fold in turn. Else inside.
+(define (fold-term t pats)
+  (define best
+    (for*/fold ([best #f]) ([p pats])
+      (define env (match-term (pat-term p) t 0 (hash)))
+      (define r (and env (folded p env)))
+      (if (and r (< (size r) (size (or best t)))) r best)))
+  (cond
+    [best (let walk ([b best])                  ; the arguments of the name, folded
+            (match b [(tapp f u v) (tapp (walk f) (fold-term u pats) v)] [_ b]))]
+    [else (match t
+            [(tapp f u v) (tapp (fold-term f pats) (fold-term u pats) v)]
+            [(tlam x v b) (tlam x v (fold-term b pats))]
+            [_ t])]))
+
+(define (folded p env)                          ; the name applied to what its holes matched, or #f
+  (let/ec k
+    (for/fold ([t (tglob (pat-name p))]) ([a (pat-args p)])
+      (match (cdr a)
+        [(tmeta m) (tapp t (hash-ref env m (λ () (if (eq? (car a) 'e) (k #f) (cdr a)))) (car a))]
+        [x (tapp t x (car a))]))))
+
+;; p against t under d binders → the holes' terms, or #f. A hole takes no variable bound inside.
+(define (match-term p t d env)
+  (match* (p t)
+    [((tmeta m) _)
+     (define s (unshift t d))
+     (cond [(not s) #f]
+           [(hash-ref env m #f) => (λ (old) (and (equal? old s) env))]
+           [else (hash-set env m s)])]
+    [((tapp f u v) (tapp f2 u2 v2)) #:when (eq? v v2)
+     (let ([e (match-term f f2 d env)]) (and e (match-term u u2 d e)))]
+    [((tlam _ v b) (tlam _ v2 b2)) #:when (eq? v v2) (match-term b b2 (add1 d) env)]
+    [((tpi _ v a b) (tpi _ v2 a2 b2)) #:when (eq? v v2)
+     (let ([e (match-term a a2 d env)]) (and e (match-term b b2 (add1 d) e)))]
+    [(_ _) (and (equal? p t) env)]))
+
+(define (unshift t d)
+  (let/ec k
+    (let walk ([t t] [c 0])
+      (match t
+        [(tvar i) (cond [(< i c) t] [(< i (+ c d)) (k #f)] [else (tvar (- i d))])]
+        [(tapp f u v) (tapp (walk f c) (walk u c) v)]
+        [(tlam x v b) (tlam x v (walk b (add1 c)))]
+        [(tpi x v a b) (tpi x v (walk a c) (walk b (add1 c)))]
+        [(tann e ty) (tann (walk e c) (walk ty c))]
+        [_ t]))))
+
+(define (size t) (string-length (format "~s" (listify (term->sexp '() t)))))   ; what prints
 
 ;; eval: a form → (values its value, its type).
 (define (compute form)
