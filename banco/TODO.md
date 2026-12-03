@@ -49,8 +49,15 @@ Le cose che mancano per usarlo ogni giorno, nell'ordine in cui le farei. Il perc
       che nessuno usava: si scrive `(or-else a (then pulizia (fail "…")))`.
 - [x] **stderr.** `(errors-to "f" p)` per ogni programma di `p`; `(quiet p)` lo butta.
 - [x] **Argomenti.** `args : Cmd (List String)`, una richiesta (riga `arguments`): `banco script.banco a b`.
-- [x] **Prompt semplice.** Con expeditor il prompt è senza colori: expeditor riempie le righe
-      dopo la prima con la lunghezza grezza del prompt, escape compresi, e la riga si rompeva.
+- [x] **Prompt su due righe, come nu.** Una riga di contesto colorata (la directory, il branch
+      letto da `.git/HEAD`, la issue, `✗` e la durata del passo prima), poi l'indicatore `❯`
+      senza colore: expeditor riempie le righe dopo la prima con la lunghezza grezza del prompt,
+      escape compresi, e una riga colorata si romperebbe.
+- [x] **Prompt configurabile.** La riga di contesto è un termine, `prompt-line : Cmd (List Part)`
+      (`banco/lib/prompt.rkt`): la casa lo ridefinisce nel suo init. Le parti che banco conosce
+      (`cwd`, `git-branch`, `place-issue`, `last-status`, `last-duration`) le riempie quando le
+      mostra; `(painted accent "…")` è un testo della casa, nei toni di Ocra. Un `Cmd`, quindi una
+      parte può venire dal mondo: `(getenv "AWS_PROFILE")`. L'indicatore `❯` è fisso.
 - [x] **Tab sui percorsi.** Dentro una stringa Tab completa un percorso, dalla directory dei
       passi: una directory prende `/`, un file chiude la stringa; più candidati, la parte comune,
       poi uno per Tab. Fuori dalle stringhe resta il completamento dei nomi.

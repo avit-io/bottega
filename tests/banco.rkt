@@ -242,6 +242,22 @@
 (delete-file init)
 (delete-directory/files state)
 
+;; The line of context is a term of the home: prompt-line, redefined in the init.
+(define prompt-init (make-temporary-file "init-~a.banco"))
+(with-output-to-file prompt-init #:exists 'truncate
+  (λ () (printf "(claim prompt-line (Cmd (List Part)))\n(define prompt-line (bind (getenv \"P\") (λ (p) (ret (match p (nothing (list last-status)) ((just x) (list (painted accent \"aws\") (painted muted x) last-status)))))))\n")))
+(define prompt-state (make-temporary-directory))
+(parameterize ([current-environment-variables (environment-variables-copy (current-environment-variables))]
+               [current-input-port (open-input-string "(nope)\n")])
+  (putenv "BANCO_INIT" (path->string prompt-init))
+  (putenv "XDG_STATE_HOME" (path->string prompt-state))
+  (putenv "P" "dev")
+  (define out (with-output-to-string prompt))
+  (check-true (says? out "aws  dev\n❯ "))
+  (check-true (says? out "aws  dev  ✗\n❯ ")))
+(delete-file prompt-init)
+(delete-directory/files prompt-state)
+
 ;; Inside a place (P5): the tools the place declares are commands, the term's names are there
 ;; (the-place, Place.tools), and a name the prompt has stays its own (enter, the request).
 (define term (make-temporary-file "term-~a.rkt"))

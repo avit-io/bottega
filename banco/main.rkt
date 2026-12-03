@@ -42,14 +42,14 @@
 (define names (make-parameter #f))          ; banco's world's names, as the checker knows them
 
 ;; The environment of the prompt: the plan, and every world's vocabulary.
-(define vocabulary '(bottega/lib/plan banco/lib/proc banco/lib/cmd banco/lib/posix disegno/lib/dagger ponteggio/lib/place))
+(define vocabulary '(bottega/lib/plan banco/lib/proc banco/lib/cmd banco/lib/posix banco/lib/prompt disegno/lib/dagger ponteggio/lib/place))
 
 (define (call-with-session thunk)
   (with-fresh-state
    (λ ()
      (parameterize ([loaded (make-hash)] [pending (box '())])
        (check-forms #f (list (datum->syntax #f `(require ,@vocabulary))) (loaded))
-       (parameterize ([names (for/hasheq ([n '(Proc Out exec into write-to append-to read-from out)]) (values n (resolve n)))])
+       (parameterize ([names (for/hasheq ([n '(Proc Out exec into write-to append-to read-from out cwd git-branch place-issue last-status last-duration ink muted accent good bad)]) (values n (resolve n)))])
          (with-plan thunk))))))
 
 (define (N x) (hash-ref (names) x))
@@ -164,13 +164,63 @@
 
 ;; --- the prompt ---
 
-;; [issue] dir banco>  — the issue when banco is the door of a ponteggio place.
-(define (prompt-text)
-  (define-values (_ name __) (split-path (current-directory)))
-  (define issue (getenv "PONTEGGIO_ISSUE"))
-  (format "~a~a ~a " (if issue (paint 'ocra (format "[~a] " issue)) "")
-          (paint 'ink-muted (if (path? name) (path->string name) "/"))
-          (paint 'ocra "banco>" #:bold #t)))
+;; As nu's and starship's: a line of context, then the indicator the line is written after.
+;;   ~/personal/bottega  main  [42]  ✗ 2.3s
+;;   ❯
+;; The context line is printed before the editor starts, the indicator is the editor's prompt:
+;; expeditor pads the rows after the first with the prompt's raw length, escapes included
+;; (ee.rkt, phantom-prompt), so a coloured prompt would break a line of several rows.
+(define indicator "❯ ")
+(define last-step #f)                             ; the last line: (status . seconds)
+
+;; The line of context is prompt-line, a term (banco/lib/prompt.rkt): the home redefines it in its
+;; init. It runs as a step, captured; a part banco knows it fills here, from the world as it is now.
+(define (prompt-info)
+  (define-values (status secs) (if last-step (values (car last-step) (cdr last-step)) (values #f 0)))
+  (define (text v) (vstr-s (force v)))
+  (define tones '((ink . ink) (muted . ink-muted) (accent . ocra) (good . terraverde) (bad . cinabro)))
+  (define (part p)
+    (define h (head p))
+    (cond
+      [(eq? h (N 'cwd))
+       (define home (path->string (find-system-path 'home-dir)))
+       (define dir (path->string (simplify-path (current-directory))))
+       (define here (if (string-prefix? dir home) (string-append "~/" (substring dir (string-length home))) dir))
+       (paint 'ocra (let ([t (string-trim here "/" #:left? #f)]) (if (string=? t "") "/" t)) #:bold #t)]
+      [(eq? h (N 'git-branch)) (let ([b (git-branch)]) (and b (paint 'terraverde b)))]
+      [(eq? h (N 'place-issue)) (let ([i (getenv "PONTEGGIO_ISSUE")]) (and i (paint 'syn-type (format "[~a]" i))))]
+      [(eq? h (N 'last-status)) (and (memq status '(failed rejected)) (paint 'cinabro "✗"))]
+      [(eq? h (N 'last-duration)) (and (>= secs 1) (paint 'ink-muted (format "~as" (/ (round (* secs 10)) 10.))))]
+      [else                                         ; (painted tone s)
+       (define as (explicit p))
+       (define tone (for/first ([t tones] #:when (eq? (head (force (car as))) (N (car t)))) (cdr t)))
+       (define s (text (cadr as)))
+       (and (not (string=? s "")) (if (eq? tone 'ink) s (paint tone s)))]))
+  (define (parts v) (if (eq? (head v) (builtin 'cons)) (let ([as (explicit v)]) (cons (force (car as)) (parts (force (cadr as))))) '()))
+  (define shown
+    (with-handlers ([exn:fail? (λ (e) (fail-line (format "prompt-line: ~a" (exn-message e))) '())])
+      (define-values (v _ty) (compute-step (datum->syntax #f 'prompt-line)))
+      (match (apply-plan v #f)
+        [(cons 'done l) (filter values (map part (parts l)))]
+        [(cons 'failed f) (fail-line (format "prompt-line: ~a" (failure-text f))) '()])))
+  (string-join shown "  "))
+
+;; The branch of the repository the steps are in, from .git/HEAD: no process at each prompt.
+(define (git-branch)
+  (let up ([d (simplify-path (current-directory))])
+    (define g (build-path d ".git"))
+    (define head
+      (cond [(directory-exists? g) (build-path g "HEAD")]
+            [(file-exists? g)                             ; a worktree: gitdir: …
+             (define m (regexp-match #rx"gitdir: *([^\n]*)" (file->string g)))
+             (and m (build-path d (cadr m) "HEAD"))]
+            [else #f]))
+    (cond
+      [(and head (file-exists? head))
+       (define s (string-trim (file->string head)))
+       (cond [(regexp-match #rx"^ref: refs/heads/(.*)$" s) => cadr]
+             [else (substring s 0 (min 7 (string-length s)))])]
+      [else (define-values (parent _ __) (split-path d)) (and (path? parent) (up parent))])))
 
 ;; On a terminal the line is edited with expeditor (the editor of racket's own REPL): history across
 ;; sessions in ~/.banco_history, Racket colours, matching parentheses. Elsewhere (a pipe) it is read plainly.
@@ -352,16 +402,13 @@
      (expeditor-set-syntax-color! 'identifier 'default)
      (current-expeditor-completer complete)
      (bind-recoloring!)
-     ;; ponytail: a plain prompt; expeditor pads the rows after the first with the prompt's raw
-     ;; length, escapes included (ee.rkt, phantom-prompt), and the line breaks. Colour it when fixed there.
-     (define (plain s) (regexp-replace* #rx"\033\\[[0-9;]*m" s ""))
-     (call-with-expeditor (λ (read) (k (λ () (read #:prompt (plain (prompt-text)))))))
+     (call-with-expeditor (λ (read) (k (λ () (displayln (prompt-info)) (read #:prompt indicator)))))
      (with-handlers ([exn:fail:filesystem? void])
        (define h (current-expeditor-history))
        (write-to-file (take h (min 1000 (length h))) history-file #:exists 'truncate))]
     [else
      (port-count-lines! in)
-     (k (λ () (display (prompt-text)) (flush-output) (read-entry in)))]))
+     (k (λ () (printf "~a\n~a" (prompt-info) indicator) (flush-output) (read-entry in)))]))
 
 ;; A form of the prompt. ,plan e and ,type e are one entry: e is read from the same line, so the
 ;; editor does not ask for it again. → (unquote plan e), or a form
@@ -421,8 +468,10 @@
   (define waiting '())                            ; claims, saved with their define
   (define preamble '())                           ; the init's lines, saved before the first one written
   (define (step! stx d keep!)
+    (define t0 (current-inexact-milliseconds))
     (define status (with-handlers ([exn:break? (λ (_) (newline) (fail-line "interrupted") 'failed)])
                      (eval-line stx)))
+    (set! last-step (cons status (/ (- (current-inexact-milliseconds) t0) 1000)))
     (case status
       [(pending) (set! waiting (append waiting (list d)))]
       [(rejected) (set! waiting '())]
@@ -431,7 +480,7 @@
   (parameterize ([quiet? #t])
     (for ([stx (append place (init-forms))])
       (step! stx (syntax->datum stx) (λ (ds) (set! preamble (append preamble ds))))))
-  (set! waiting '())
+  (set! waiting '()) (set! last-step #f)
   (define (save-line! ds) (save! (append preamble ds)) (set! preamble '()))
   (let loop ()
     (define stx (with-handlers ([exn:fail:read? (λ (e) (fail-line (exn-message e)) #f)]
