@@ -1,5 +1,5 @@
 #lang bottega
-; Una issue d'esempio, scritta con il modello invece che in #lang ponteggio: api va portato al go
+; Una issue d'esempio, con i luoghi dei suoi repo: api va portato al go
 ; di web, che si legge soltanto (ARCHITECTURE.md §2).
 ;
 ;   racket ponteggio/issue.rkt          controlla tipi e teoremi

@@ -100,9 +100,9 @@ Così in bottega:
 - **ciò che un programma può fare lo dice il suo tipo, non il suo linguaggio**. Un modello di
   prospettiva è puro perché il suo tipo non contiene un piano; i `#lang` dei mondi non ci sono più
   (`bottega/run.rkt` sceglie dal tipo di `main`);
-- **una notazione è ammessa, una semantica no**. Un mondo può portare una superficie sua, come le
-  sezioni di ponteggio, se è una funzione da testo a termini il cui risultato si vede (L1).
-  `#lang` dice solo come si legge un file, mai che cosa vuol dire;
+- **un mondo non porta né una semantica né una notazione sua**. Il `#lang` è uno, `bottega`: un
+  luogo di ponteggio è un valore `Place`, scritto come ogni altro termine. L'unica superficie è lo
+  zucchero del nucleo (`bottega/core/surface.rkt`);
 - **un file, una riga del prompt e una sessione sono gli stessi termini.** Caricare un file è
   come scriverne le righe. Al prompt di banco i vocabolari dei mondi sono già in scope, come le
   primitive di Lisp, e `require` serve solo a dare un nome alle proprie definizioni, non a
@@ -199,7 +199,7 @@ Al prompt di banco sono la riga, `,plan` e invio.
 
 | | che cosa | principio | lo spostamento |
 |---|---|---|---|
-| tutti | ogni `dialect.rkt` riconfigurava il nucleo: `register-builtin-keys!`, `register-root-namespace!`, `register-sugar!`, `current-languages`. Un termine aveva senso solo dentro il suo `#lang` | L1, L3, L5 | *Fatto*: i `dialect.rkt` di disegno, prospettiva e ponteggio non ci sono più. Una libreria lega da sé le sue chiavi `builtin`; `begin`/`when`/`unless` sono zucchero del piano comune (`bottega/core/surface.rkt`); le librerie curate sono le cartelle `lib` dei mondi; la superficie di ponteggio si trova per convenzione (`X/surface.rkt`). Anche `affresco/dialect.rkt` non c'è più: un programma affresco richiede `affresco/lib/html` come ogni libreria |
+| tutti | ogni `dialect.rkt` riconfigurava il nucleo: `register-builtin-keys!`, `register-root-namespace!`, `register-sugar!`, `current-languages`. Un termine aveva senso solo dentro il suo `#lang` | L1, L3, L5 | *Fatto*: i `dialect.rkt` di disegno, prospettiva e ponteggio non ci sono più. Una libreria lega da sé le sue chiavi `builtin`; `begin`/`when`/`unless` sono zucchero del piano comune (`bottega/core/surface.rkt`); le librerie curate sono le cartelle `lib` dei mondi; la superficie di ponteggio e il suo `#lang` non ci sono più: un luogo è un valore. Anche `affresco/dialect.rkt` non c'è più: un programma affresco richiede `affresco/lib/html` come ogni libreria |
 | banco | `banco/main.rkt` indovinava a quale mondo va una riga: `gives-export?` (banco conosceva disegno), `privileged` e `%host-dir`, la riga valutata due volte | L5, B6 | *Fatto*: il vocabolario di ogni mondo è in scope al prompt, e ogni passo dice da sé a quale riga della tabella va |
 | banco | il prompt riscriveva la riga prima del checker, interrogando il mondo: un nome era un programma se stava nel `PATH` o nel luogo, `(host "p")` prendeva la directory corrente, `(cd)` la casa, `glob` si stendeva tra gli argomenti, un `Proc` partiva da solo. La sessione, salvata come testo, cambiava significato dove la si ricontrollava | L1, L5, B1 | *Fatto*: la riga è il termine scritto, `(run (exec "git" (list "status")))`; il mondo risponde solo quando il passo parte (quale eseguibile, da quale directory) |
 | banco | P5 vuole gli strumenti del luogo come nomi in scope, «argomenti → `Cmd`», e gli esempi del design li scrivono variadici, `(git "status")`: bottega non aveva funzioni variadiche, e il luogo non è un termine della sessione | L1, L5 | *Fatta l'arità*: `(Fn n A R)` nella prelude è un tipo che la calcola, e l'elaboratore sceglie `n` dagli argomenti (l'unico caso che resta una funzione finché ce ne sono, l'unico che non lo è alla fine); `(define git (command "git"))` rende `(git "status")` lecito. Da progettare: il luogo come termine, perché i suoi strumenti siano nomi dichiarati da lui |

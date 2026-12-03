@@ -56,7 +56,7 @@
           raco make bottega/main.rkt bottega/run.rkt bottega/lib/*.rkt prospettiva/render.rkt \
                     disegno/run.rkt disegno/lib/*.rkt \
                     affresco/run.rkt affresco/lib/*.rkt \
-                    ponteggio/language.rkt ponteggio/lang/reader.rkt ponteggio/world.rkt ponteggio/lib/*.rkt \
+                    ponteggio/world.rkt ponteggio/lib/*.rkt \
                     banco/main.rkt banco/lib/*.rkt
         '';
         installPhase = ''
@@ -100,13 +100,13 @@
           root = ./.;
           fileset = pkgs.lib.fileset.unions [ ./info.rkt ./bottega ./prospettiva
             ./ponteggio/lib.rkt ./ponteggio/project.rkt ./ponteggio/compose.rkt ./ponteggio/main.rkt ./ponteggio/factotum.rkt ./ponteggio/read.rkt
-            ./ponteggio/surface.rkt ./ponteggio/language.rkt ./ponteggio/lang ];
+          ];
         };
         nativeBuildInputs = [ pkgs.racket pkgs.makeWrapper ];
         meta.mainProgram = "ponteggio";
         buildPhase = ''
           export HOME=$TMPDIR PLTCOLLECTS="$PWD:"
-          raco make ponteggio/project.rkt ponteggio/main.rkt ponteggio/language.rkt ponteggio/lang/reader.rkt
+          raco make ponteggio/project.rkt ponteggio/main.rkt
         '';
         installPhase = ''
           mkdir -p $out/share && cp -r . $out/share/bottega

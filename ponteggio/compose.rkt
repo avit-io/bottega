@@ -1,7 +1,7 @@
 #lang racket/base
 ;; Compone il luogo di DIR, una issue (ponteggio/ARCHITECTURE.md §6, §7):
-;;   DIR/ponteggio.rkt   la issue, scritta a mano in #lang ponteggio: (uses …) e, se servono, i suoi
-;;                       vincoli e la proiezione
+;;   DIR/ponteggio.rkt   la issue, scritta a mano: un Place (ponteggio/lib.rkt) con i suoi ingressi
+;;                       e, se servono, i suoi vincoli e la proiezione
 ;;   DIR/lock            i commit fissati, uno per ingresso: si scrive una volta
 ;;   DIR/mnt/<nome>      i repo, worktree al commit del lock: in scrittura su un branch col nome
 ;;                       della issue, in lettura staccati
@@ -182,7 +182,7 @@
 (define (compose-issue dir* [bottega "github:avit-io/bottega"])
   (define dir (expand dir*))
   (define file (build-path dir "ponteggio.rkt"))
-  (unless (file-exists? file) (oops* "~a non ha ponteggio.rkt: la issue, con i suoi (uses …)" dir))
+  (unless (file-exists? file) (oops* "~a non ha ponteggio.rkt: la issue, con i suoi ingressi" dir))
   (define here (read-place file))
   (define inputs (field here 'inputs))
   (when (null? inputs)
