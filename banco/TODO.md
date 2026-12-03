@@ -58,6 +58,15 @@ Le cose che mancano per usarlo ogni giorno, nell'ordine in cui le farei. Il perc
       (`cwd`, `git-branch`, `place-issue`, `last-status`, `last-duration`) le riempie quando le
       mostra; `(painted accent "…")` è un testo della casa, nei toni di Ocra. Un `Cmd`, quindi una
       parte può venire dal mondo: `(getenv "AWS_PROFILE")`. L'indicatore `❯` è fisso.
+- [x] **Errori leggibili.** Al terminale il posto si segna sotto la riga appena scritta (`^^^`),
+      non con `banco:9:33`; un nome sconosciuto propone i nomi in scope a un errore di battitura
+      (`did you mean git?`); dove si aspetta un tipo che una coercione costruisce, l'errore dice
+      da che cosa (`expected Argv (or String, Abs, (List String))`).
+- [x] **Valori nei file.** `(save "f" v)` e `(load T "f")`: la stampa, riletta con il suo tipo
+      (`PRINCIPLES.md`, B8). La riga `✗` è la stampa del `Failure`.
+- [ ] **Job.** Ctrl-Z non ferma niente: banco è il capo della sessione, il suo gruppo è orfano e
+      il kernel scarta gli stop. Servirebbero un gruppo per pipe, `tcsetpgrp` e un `waitpid` con
+      `WUNTRACED`, che Racket non dà. tmux copre il «lascio lì e torno»; da fare se manca davvero.
 - [x] **Tab sui percorsi.** Dentro una stringa Tab completa un percorso, dalla directory dei
       passi: una directory prende `/`, un file chiude la stringa; più candidati, la parte comune,
       poi uno per Tab. Fuori dalle stringhe resta il completamento dei nomi.

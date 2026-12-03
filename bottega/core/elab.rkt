@@ -57,7 +57,43 @@
 (define (path-literal? x)                     ; /out, /go/pkg/mod
   (let ([s (symbol->string x)]) (and (> (string-length s) 1) (char=? (string-ref s 0) #\/))))
 
-(define (unknown-name x) (oops "unknown name: ~a" x))
+(define (unknown-name x)
+  (define near (near-names x (hash-keys (current-scope))))
+  (oops "unknown name: ~a~a" x
+        (if (null? near) "" (format "; did you mean ~a?" (string-join (map symbol->string near) ", ")))))
+
+;; The names in scope a slip away from x (an edit distance of 1, or 2 for a name of five letters
+;; up): at most three, the nearest first. ponytail: a scan of the scope, on an error only.
+(define (near-names x names)
+  (define s (symbol->string x))
+  (define most (if (>= (string-length s) 5) 2 1))
+  (define found
+    (for*/list ([n names] #:when (symbol? n)
+                [d (in-value (edit-distance s (symbol->string n)))] #:when (<= 1 d most))
+      (cons d n)))
+  (map cdr (take (sort found (λ (a b) (or (< (car a) (car b))
+                                          (and (= (car a) (car b)) (string<? (symbol->string (cdr a)) (symbol->string (cdr b)))))))
+                 (min 3 (length found)))))
+
+(define (edit-distance a b)                     ; Levenshtein, with a swap of two letters as one edit
+  (define la (string-length a))
+  (define lb (string-length b))
+  (if (> (abs (- la lb)) 2)
+      3
+      (let ([d (for/vector ([i (add1 la)]) (make-vector (add1 lb) 0))])
+        (define (at i j) (vector-ref (vector-ref d i) j))
+        (for ([i (add1 la)]) (vector-set! (vector-ref d i) 0 i))
+        (for ([j (add1 lb)]) (vector-set! (vector-ref d 0) j j))
+        (for* ([i (in-range 1 (add1 la))] [j (in-range 1 (add1 lb))])
+          (define cost (if (char=? (string-ref a (sub1 i)) (string-ref b (sub1 j))) 0 1))
+          (define v (min (add1 (at (sub1 i) j)) (add1 (at i (sub1 j))) (+ (at (sub1 i) (sub1 j)) cost)))
+          (vector-set! (vector-ref d i) j
+                       (if (and (> i 1) (> j 1)
+                                (char=? (string-ref a (sub1 i)) (string-ref b (- j 2)))
+                                (char=? (string-ref a (- i 2)) (string-ref b (sub1 j))))
+                           (min v (add1 (at (- i 2) (- j 2))))
+                           v)))
+        (at la lb))))
 
 ;; Short names: Type.field is written field when Type is a type in scope and the first argument
 ;; has it: (⊕ /out "bin") is Abs.⊕, (from c "alpine") is Container.from. Query.git is not git:
@@ -311,7 +347,23 @@
       (let ([picked (pick-case c ty2 #f)]) (and picked (subtypes? c picked ty) t))   ; a name alone: (words)
       (coerce-into c t (or (pick-case c ty2 #f) ty2) ty)
       (coerce c e t ty2 ty)
-      (oops "~s: expected ~s, found ~s" (unparse e) (show c ty) (show c ty2))))
+      (let ([from (coercible-from c ty)])
+        (oops "~s: expected ~s~a, found ~s" (unparse e) (show c ty)
+              (if (null? from) "" (format " (or ~a)" (string-join (map (λ (x) (format "~s" x)) from) ", ")))
+              (show c ty2)))))
+
+;; The types a declared coercion makes a want from: an Argv is also written as a String, an Abs, a
+;; (List String). Said where a want is not found, so the error says what would do.
+(define (coercible-from c want)
+  (match (force want)
+    [(vglob n _)
+     (remove-duplicates
+      (for*/list ([f (reverse (coercions))]
+                  [fty (in-value (force (instance-type f)))]
+                  #:when (vpi? fty)
+                  #:when (match (force (pi-codomain fty (vvar (ctx-level c)))) [(vglob m _) (eq? m n)] [_ #f]))
+        (show c (vpi-dom fty))))]
+    [_ '()]))
 
 ;; An application of a global is checked against the expected type: first the result type is
 ;; unified with it, then the arguments are checked in order, each against its domain. So the
