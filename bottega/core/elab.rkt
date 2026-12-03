@@ -30,6 +30,15 @@
 
 (define (show c v) (term->sexp (ctx-names c) (reify (ctx-level c) v)))
 
+;; The two types of a mismatch, to print. If they print alike they differ in their universe
+;; levels, which are usually left out: then both are written with them. → (values a b note)
+(define (show-both c a b)
+  (define-values (x y) (values (show c a) (show c b)))
+  (if (equal? x y)
+      (parameterize ([written-levels (make-hasheqv)])
+        (values (show c a) (show c b) "; they differ in their universe levels"))
+      (values x y "")))
+
 ;; A failed attempt leaves no level constraints behind.
 (define (unifies? c a b) (attempt (λ () (unify (ctx-level c) a b))))
 (define (subtypes? c a b) (attempt (λ () (subtype (ctx-level c) a b))))
@@ -221,7 +230,8 @@
           [(vpi _ 'e dom _ _)
            (define u (if pre
                          (begin (unless (subtypes? c (cdr pre) dom)
-                                  (oops "~s: expected ~s, found ~s" (unparse (car args)) (show c dom) (show c (cdr pre))))
+                                  (let-values ([(want found note) (show-both c dom (cdr pre))])
+                                    (oops "~s: expected ~s, found ~s~a" (unparse (car args)) want found note)))
                                 (car pre))
                          (parameterize ([applied #f]) (check c (car args) dom))))
            (apply-args c e (tapp t u 'e) (pi-codomain ty (evaluate (ctx-env c) u)) (cdr args) #f last?)]
@@ -347,10 +357,10 @@
       (let ([picked (pick-case c ty2 #f)]) (and picked (subtypes? c picked ty) t))   ; a name alone: (words)
       (coerce-into c t (or (pick-case c ty2 #f) ty2) ty)
       (coerce c e t ty2 ty)
-      (let ([from (coercible-from c ty)])
-        (oops "~s: expected ~s~a, found ~s" (unparse e) (show c ty)
+      (let-values ([(from) (coercible-from c ty)] [(want found note) (show-both c ty ty2)])
+        (oops "~s: expected ~s~a, found ~s~a" (unparse e) want
               (if (null? from) "" (format " (or ~a)" (string-join (map (λ (x) (format "~s" x)) from) ", ")))
-              (show c ty2)))))
+              found note))))
 
 ;; The types a declared coercion makes a want from: an Argv is also written as a String, an Abs, a
 ;; (List String). Said where a want is not found, so the error says what would do.

@@ -2,8 +2,22 @@
 ;; Terms back to s-expressions, for error messages, TODO goals and hover.
 ;; Refined literals print as they are written: /out/bin, "bin/hello", "10.0.0.5", "alpine".
 
-(require racket/match racket/list racket/string "state.rkt" "term.rkt" "primitives.rkt")
-(provide term->sexp literal-of)
+(require racket/match racket/list racket/string "state.rkt" "term.rkt" "primitives.rkt" "level.rkt")
+(provide term->sexp literal-of written-levels)
+
+;; Universe levels are left out of what is printed, and a level variable prints as Type. Where two
+;; types differ only there (elab.rkt), they are written: with this a table, id → name, every Type
+;; says its level, the variables as u, v, w in order of appearance.
+(define written-levels (make-parameter #f))
+(define (level->sexp n)
+  (define (name id)
+    (hash-ref! (written-levels) id
+               (λ () (let ([i (hash-count (written-levels))])
+                       (if (< i 6) (string->symbol (string (string-ref "uvwxyz" i))) (string->symbol (format "u~a" i)))))))
+  (match n
+    [(lvar id 0) (name id)]
+    [(lvar id k) (string->symbol (format "~a+~a" (name id) k))]
+    [_ n]))
 
 ;; names: the names of the bound variables, innermost first.
 (define (term->sexp names t)
@@ -13,7 +27,9 @@
         [(tglob n) (display-name n)]
         [(tstr s) s]
         [(tnum n) n]
-        [(ttype n) (if (and (exact-integer? n) (> n 0)) `(Type ,n) 'Type)]   ; a level variable prints as Type
+        [(ttype n) (cond [(written-levels) `(Type ,(level->sexp n))]
+                         [(and (exact-integer? n) (> n 0)) `(Type ,n)]
+                         [else 'Type])]              ; a level variable prints as Type
         [(tann e ty) `(the ,(term->sexp names ty) ,(term->sexp names e))]
         [(or (tmeta m) (timeta m)) (string->symbol (format "?~a" m))]
         [(tlam x _ body) `(λ (,x) ,(term->sexp (cons x names) body))]

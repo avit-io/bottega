@@ -242,3 +242,9 @@
 (accepts "(claim f (→ Nat Nat Nat))\n(define (f m n) (match* (m n) ((n m) (∸ n m))))\n(claim t (≡ (f 5 2) 3))\n(define t refl)")
 ;; calling on the name is calling on the whole argument: not smaller
 (rejects "(claim f (→ Nat Nat))\n(define (f n) (match n (zero 0) ((add1 k) (f n))))" "recursion is not structural")
+
+;; --- two types that differ only in their universe levels are printed with them ---
+
+(rejects "(claim self (Π ((e (Π ((X Type)) (→ X X)))) (Π ((X Type)) (→ X X))))\n(define (self e) (e (Π ((X Type)) (→ X X)) e))"
+         "expected (Π ((X (Type 0))) (→ X X)), found (Π ((X (Type u))) (→ X X)); they differ in their universe levels")
+(rejects "(claim x Nat)\n(define x true)" "true: expected Nat, found Bool")
