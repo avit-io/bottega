@@ -14,9 +14,12 @@ Le cose che mancano per usarlo ogni giorno, nell'ordine in cui le farei. Il perc
       `(git "status")`: l'arità la calcola il tipo `Fn` della prelude, gli argomenti scelgono `n`.
 - [x] **Un programma è una descrizione.** Si compone in pipe e file, `(into (git "log") (grep
       "fix"))`; `run` è una coercione dichiarata, e una riga di banco è un passo.
-- [ ] **Gli strumenti del luogo come nomi (P5).** Il design li vuole nomi in scope, «argomenti →
-      `Cmd`»: ora si scrivono (`command`), ma il luogo non è un termine della sessione e non li
-      dichiara. Da progettare, non da riempire.
+- [x] **Gli strumenti del luogo come nomi (P5).** La porta esporta `PONTEGGIO_TERM`, il termine
+      della issue; il prompt ne prende `the-place` e i nomi che non ha (`Place.tools`,
+      `converged`…), e ogni strumento che il luogo dichiara diventa `(define jq (command "jq"))`,
+      salvato in testa alla sessione come l'init. Un nome che il prompt ha già resta il suo:
+      `Service` e `Secret` sono anche di Dagger, `enter` è la richiesta. Le utility POSIX restano
+      della casa: il luogo aggiunge, non toglie.
 - [ ] **`require` relativo.** Al prompt si risolve dalla directory corrente, nella sessione salvata
       da un'altra. Da progettare.
 
@@ -76,8 +79,10 @@ Le cose che mancano per usarlo ogni giorno, nell'ordine in cui le farei. Il perc
 - [x] **Dove si cerca un programma.** Quando il passo parte: gli strumenti della issue
       (`PONTEGGIO_PATH`, che la porta esporta), poi quelli della casa (`BANCO_HOME_PATH`, dai
       pacchetti di `bottega.lib.banco { home = [ … ]; }`), poi il `PATH`.
-- [ ] **Banco come porta, provato dentro bwrap.** Con `PONTEGGIO_SHELL` pronto: verificare
-      il percorso nel luogo, l'ambiente esportato e Ctrl-C.
+- [x] **Banco come porta, provato dentro bwrap.** `PONTEGGIO_SHELL=banco`: gli strumenti del
+      luogo si trovano (`PONTEGGIO_PATH`), l'ambiente arriva esportato, `cd` nei montaggi, Ctrl-C
+      ferma il processo e non banco, la sessione si salva nello stato della casa. Il nome della
+      sessione non usa più il pid: nel namespace di bwrap ogni banco è il 2.
 
 ## Gli altri mondi
 
