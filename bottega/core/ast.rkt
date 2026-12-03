@@ -28,6 +28,11 @@
 ;; () for the absurd pattern, or (constructor pattern …).
 (struct clause (loc patterns body) #:transparent)
 
+;; (as-tag x p): the pattern p, and x names the value it matches. Not written: a match on a define's
+;; argument makes it, so the argument keeps its name in every case (surface.rkt, define-clauses).
+(define as-tag (string->uninterned-symbol "as"))
+(define (as-pattern? p) (and (pair? p) (eq? (car p) as-tag)))
+
 ;; --- back to s-expressions, for error messages ---
 
 (define (unparse e)

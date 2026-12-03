@@ -118,8 +118,8 @@
     (zero TODO)
     ((add1 k) (cong add1 TODO))))")
            #f)])
-  (check-true (and m (string-contains? m "TODO\n  ──────────\n  (≡ 0 0)")) m)
-  (check-true (and m (string-contains? m "<string>:5:25: TODO\n  k : Nat\n  ──────────\n  (≡ (+ k 0) k)")) m))
+  (check-true (and m (string-contains? m "TODO\n  n = 0 : Nat\n  ──────────\n  (≡ 0 0)")) m)
+  (check-true (and m (string-contains? m "<string>:5:25: TODO\n  k : Nat\n  n = (add1 k) : Nat\n  ──────────\n  (≡ (+ k 0) k)")) m))
 (rejects "(claim t Type)\n(define t (the TODO Nat))" "is not known here")
 
 ;; --- match on a computed value: an auxiliary define, closed over the context ---
@@ -229,3 +229,16 @@
 (accepts "(data le : (→ Nat Nat Prop)\n  (le-z : (Π ((n Nat)) (le 0 n))))\n(claim t (le 0 3))\n(define t (le-z 3))")
 (rejects "(claim Prop Type)\n(define Prop Nat)" "Prop is a reserved word")
 (rejects "(claim x Prop)\n(define x 1)" "unknown name: Prop")
+
+;; --- a match on a define's argument: the argument keeps its name in every case ---
+
+(accepts "(claim f (→ Nat Nat))\n(define (f n) (match n (zero n) ((add1 k) n)))\n(claim t (≡ (f 3) 3))\n(define t refl)")
+(accepts "(claim f (→ Nat Nat))\n(define (f n) (match n (_ n)))\n(claim t (≡ (f 3) 3))\n(define t refl)")
+;; the name is the case, to the types too
+(accepts "(claim f (Π ((n Nat)) (≡ n n)))\n(define (f n) (match n (zero refl) ((add1 k) (the (≡ n (add1 k)) refl))))")
+(accepts "(claim f (→ Nat Nat Nat))\n(define (f a b) (match a (zero b) ((add1 k) (match b (zero a) ((add1 j) (+ a b))))))
+(claim t (≡ (f 2 3) 5))\n(define t refl)")
+;; a case that binds the name itself wins: the swap
+(accepts "(claim f (→ Nat Nat Nat))\n(define (f m n) (match* (m n) ((n m) (∸ n m))))\n(claim t (≡ (f 5 2) 3))\n(define t refl)")
+;; calling on the name is calling on the whole argument: not smaller
+(rejects "(claim f (→ Nat Nat))\n(define (f n) (match n (zero 0) ((add1 k) (f n))))" "recursion is not structural")

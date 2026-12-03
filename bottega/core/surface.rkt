@@ -134,14 +134,25 @@
 
 ;; A pattern variable: a symbol of the patterns that is not a constructor's head.
 (define (pattern-var? x pats)
-  (for/or ([p pats]) (if (pair? p) (pattern-var? x (cdr p)) (eq? p x))))
+  (for/or ([p pats])
+    (cond [(as-pattern? p) (pattern-var? x (list (caddr p)))]   ; the name it keeps is not matched again
+          [(pair? p) (pattern-var? x (cdr p))]
+          [else (eq? p x)])))
 
-;; Substitutes xs by qs in the patterns, all together: (match* (m n) ((n m) …)) swaps.
+;; Substitutes xs by qs in the patterns, all together: (match* (m n) ((n m) …)) swaps. The
+;; argument keeps its name in the case, (match n ((add1 k) … n …)), unless the case binds that
+;; name itself or is absurd.
 (define (subst-patterns pats xs qs)
-  (for/list ([p pats])
-    (cond [(and (symbol? p) (index-of xs p)) => (λ (i) (list-ref qs i))]
-          [(pair? p) (cons (car p) (subst-patterns (cdr p) xs qs))]
-          [else p])))
+  (define rebound (flatten qs))
+  (let loop ([pats pats])
+    (for/list ([p pats])
+      (cond [(and (symbol? p) (index-of xs p))
+             => (λ (i)
+                  (define q (list-ref qs i))
+                  (if (or (null? q) (memq p rebound)) q (list as-tag p q)))]
+            [(as-pattern? p) (list as-tag (cadr p) (car (loop (list (caddr p)))))]
+            [(pair? p) (cons (car p) (loop (cdr p)))]
+            [else p]))))
 
 ;; (match x clause …) at the head of a define's body, on its arguments: x becomes each clause's
 ;; pattern, and so on inside. → list of clauses.

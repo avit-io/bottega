@@ -256,7 +256,8 @@
     [_ #t]))
 
 (define (normalize-pattern p)
-  (cond [(null? p) '()]                                    ; the absurd pattern
+  (cond [(as-pattern? p) (list as-tag (cadr p) (normalize-pattern (caddr p)))]
+        [(null? p) '()]                                    ; the absurd pattern
         [(exact-nonnegative-integer? p) (if (zero? p) 'zero `(add1 ,(normalize-pattern (- p 1))))]
         [(symbol? p) (if (constructor? (scope-ref* p)) (scope-ref* p) p)]  ; a variable or a constructor: the type decides
         [(and (pair? p) (constructor? (scope-ref* (car p)))) (cons (scope-ref* (car p)) (map normalize-pattern (cdr p)))]
@@ -266,9 +267,9 @@
 
 ;; pmetas: the pattern variables, as metavariables, newest first; absurds: the types of the ()
 ;; patterns, checked once all patterns are unified; implicits: the signature's implicits.
-(struct clause-state ([pmetas #:mutable] [absurds #:mutable] [implicits #:mutable]))
+(struct clause-state ([pmetas #:mutable] [absurds #:mutable] [implicits #:mutable] [aliases #:mutable]))
 (define current-clause (make-parameter #f))
-(define (fresh-clause) (clause-state '() '() '()))
+(define (fresh-clause) (clause-state '() '() '() '()))
 
 (define (pmetas) (clause-state-pmetas (current-clause)))
 (define (new-pattern-var! name type)
@@ -301,6 +302,10 @@
 
 (define (check-pattern p ty)                     ; → (values tree value)
   (cond
+    [(as-pattern? p)                             ; the name of the value the pattern matches
+     (define-values (tree v) (check-pattern (caddr p) ty))
+     (set-clause-state-aliases! (current-clause) (cons (list (cadr p) v ty) (clause-state-aliases (current-clause))))
+     (values tree v)]
     [(null? p)                                   ; (): verified later by check-absurd
      (set-clause-state-absurds! (current-clause) (cons ty (clause-state-absurds (current-clause))))
      (define m (new-pattern-var! '_ ty))
@@ -368,12 +373,19 @@
 
 ;; --- patterns, step B: the body ---
 
+;; A pattern as it was written, without the names a match on an argument keeps.
+(define (written-pattern p)
+  (cond [(as-pattern? p) (written-pattern (caddr p))]
+        [(pair? p) (map written-pattern p)]
+        [else p]))
+
 ;; → (run-time clause or #f . resolved explicit patterns)
-(define (check-clause f ty pats body)
+(define (check-clause f ty pats* body)
+  (define pats (map written-pattern pats*))      ; for the messages
   (parameterize ([current-clause (fresh-clause)])
     (define-values (trees rest explicit)
       (with-handlers ([unify-failure? (λ (_) (oops "~a: the case ~s is impossible or ill-typed" f (cons f pats)))])
-        (check-patterns ty pats)))
+        (check-patterns ty pats*)))
     (for-each check-absurd (clause-state-absurds (current-clause)))
     (define resolved (map tree->syntax explicit))
     (cond [body (cons (check-clause-body f pats body trees rest) resolved)]
@@ -400,9 +412,11 @@
                (define c2 (bind-var c (meta-name m) (meta-type m)))
                (solve-meta! m (vvar (ctx-level c)))
                c2))
-  (values (for/fold ([c c0]) ([m (reverse (pmetas))]
-                              #:unless (or (memv m free) (eq? (meta-name m) '_)))
-            (define-local c (meta-name m) (meta-value m) (meta-type m)))
+  (define c1 (for/fold ([c c0]) ([m (reverse (pmetas))]
+                                 #:unless (or (memv m free) (eq? (meta-name m) '_)))
+               (define-local c (meta-name m) (meta-value m) (meta-type m))))
+  (values (for/fold ([c c1]) ([a (reverse (clause-state-aliases (current-clause)))])
+            (define-local c (car a) (cadr a) (caddr a)))
           free))
 (define (clause-context) (let-values ([(c _) (clause-context*)]) c))
 
