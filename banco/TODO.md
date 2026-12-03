@@ -48,10 +48,17 @@ Le cose che mancano per usarlo ogni giorno, nell'ordine in cui le farei. Il perc
 - [x] **Argomenti.** `args : Cmd (List String)`, una richiesta (riga `arguments`): `banco script.banco a b`.
 - [x] **Prompt semplice.** Con expeditor il prompt è senza colori: expeditor riempie le righe
       dopo la prima con la lunghezza grezza del prompt, escape compresi, e la riga si rompeva.
+- [x] **Tab sui percorsi.** Dentro una stringa Tab completa un percorso, dalla directory dei
+      passi: una directory prende `/`, un file chiude la stringa; più candidati, la parte comune,
+      poi uno per Tab. Fuori dalle stringhe resta il completamento dei nomi.
+- [x] **Una lista tra gli argomenti.** Un argomento di un comando è un pezzo di argv
+      (`bottega/lib/argv.rkt`, comune con disegno): una parola, un percorso, o le parole di una
+      lista, `(wc "-l" fs)`. Un `λ` si elabora dopo gli argomenti che dicono il tipo del suo
+      argomento, così `(for-each (λ (f) (wc "-l" f)) fs)` vede `f : String`.
 - [ ] **Completamento con Tab, per tipo.** Si mette un `TODO` dove sta il cursore e si chiede al
       checker l'obiettivo; le proposte sono i nomi che hanno il tipo giusto (R2). L'editor di riga
-      (expeditor) passa al completatore solo il prefisso, non la riga: serve un tasto Tab nostro.
-      Anche i percorsi dentro una stringa: expeditor li ha disattivati.
+      (expeditor) passa al completatore solo il prefisso: il Tab nostro (quello dei percorsi)
+      vede la riga, e può fare anche questo.
 - [ ] **`,plan e` e `,type e`.** L'editor ristampa `e` con un nuovo prompt. È solo una
       scomodità.
 - [ ] **Colore della riga per ruolo.** Oggi expeditor colora la riga come Racket. Va colorata

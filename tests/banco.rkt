@@ -32,7 +32,13 @@
 (define echo "(claim echo Command)\n(define echo (command \"echo\"))")
 (check-true (says? (session echo "(echo \"uno\" \"due\" \"tre\")") "uno due tre"))
 (check-true (says? (session echo "(begin (echo \"a\") (echo))") "a\n"))
-(check-true (says? (session echo "(echo 3)") "expected String"))
+(check-true (says? (session echo "(echo 3)") "3: expected Argv, found Nat"))
+;; an argument is a piece of argv (bottega/lib/argv): a word, a path, or the words of a list
+(check-true (says? (session echo "(echo \"a\" (list \"b\" \"c\") /tmp)") "a b c /tmp\n"))
+;; a λ is elaborated after the arguments that say its argument's type: f is a String, from xs
+(define xs "(claim xs (List String))\n(define xs (list \"u\" \"v\"))")
+(check-true (says? (session echo xs "(for-each (λ (f) (echo f)) xs)") "u\nv\n"))
+(check-true (says? (session echo xs "(claim each-echo (→ (List String) (Cmd ⊤)))" "(define (each-echo fs) (for-each (λ (f) (echo f)) fs))" "(each-echo xs)") "u\nv\n"))
 (check-true (says? (session "((command \"echo\") \"subito\")") "subito"))
 ;; a program is a description: it composes into pipes and files, and is a step where one is expected
 (define grep "(claim grep Command)\n(define grep (command \"grep\"))")
@@ -155,6 +161,14 @@
 (parameterize ([current-directory globs])
   (check-true (says? (session "(glob \"*.go\")") "(list \"main.go\") : (List String)"))
   (check-true (says? (session "(glob \"*.nope\")") ": (List String)"))
+  (check-true (says? (session "(bind (glob \"*.go\") (λ (fs) (wc \"-l\" fs)))") "main.go"))
+  ;; Tab in a string: a path, from the directory of the steps; a directory gets /, a file closes
+  (check-equal? (open-string "(ls \"ma") "ma")
+  (check-false (open-string "(ls \"a\" "))
+  (check-equal? (path-completions "ma") '("in.go\""))
+  (check-equal? (path-completions "") (sort (for/list ([f (directory-list)] #:unless (regexp-match? #rx"^[.]" (path->string f)))
+                                              (string-append (path->string f) (if (directory-exists? f) "/" "\"")))
+                                            string<?))
   (check-true (says? (session "(bind (glob \"*.go\") (λ (fs) (run (exec \"echo\" (++ (list \"x\") fs)))))") "x main.go"))
   (check-true (says? (session "(run (exec \"echo\" (list (glob \"*.go\"))))") "expected String")))
 (check-true (says? (session "(then (setenv \"BANCO_TEST\" \"visto\") (run (exec \"sh\" (list \"-c\" \"echo $BANCO_TEST\"))))") "visto"))

@@ -1,7 +1,7 @@
 #lang bottega
 ; banco's requests, as functions of the common plan (bottega/lib/plan.rkt).
 
-(require bottega/lib/text bottega/lib/plan banco/lib/proc disegno/lib/engine)
+(require bottega/lib/text bottega/lib/plan bottega/lib/argv banco/lib/proc disegno/lib/engine)
 
 ; A program is a description, a Proc; run makes it a step: (run (exec "git" (list "status"))).
 ; Declared as a coercion, run is inserted where a Proc is found and a plan expected, and a line
@@ -13,12 +13,12 @@
 
 ; A command as a function of its arguments, as many as it is given (Fn, in the prelude), that
 ; makes a description: (define git (command "git")), then (git "status") is (exec "git"
-; (list "status")), and it composes: (into (git "log") (grep "fix")), (write-to "f" (ls)).
+; (list "status")); an argument is a piece of argv (bottega/lib/argv), and it composes: (into (git "log") (grep "fix")), (write-to "f" (ls)).
 (claim Command (Type 1))
-(define Command (∀ ((n Nat)) (Fn n String Proc)))
+(define Command (∀ ((n Nat)) (Fn n Argv Proc)))
 
-(claim command (∀ ((n Nat)) (→ String (Fn n String Proc))))
-(define (command name) (collect n (λ (args) (exec name args))))
+(claim command (∀ ((n Nat)) (→ String (Fn n Argv Proc))))
+(define (command name) (collect n (λ (args) (exec name (argv-words args)))))
 
 (claim cd (→ String (Cmd ⊤)))              ; the directory of the steps that follow
 (define (cd d) (ask (chdir d)))

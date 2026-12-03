@@ -1,7 +1,7 @@
 #lang bottega
 ; Refined values for the plan: the literal stays, the type changes. engine.rkt uses them.
 
-(require bottega/lib/text bottega/lib/paths bottega/lib/net)
+(require bottega/lib/text bottega/lib/paths bottega/lib/net bottega/lib/argv)
 
 (extern image-ref? : (→ String Bool) %image-ref?)
 
@@ -13,8 +13,4 @@
   (raw String)
   (ok (So (image-ref? raw))))
 
-; The command line stays the chisel: the values interpolated into it are typed, not its syntax.
-
-(data Arg
-  (arg-text String)
-  (arg-path Abs))
+; The words of a command line, Arg, are bottega/lib/argv's: banco runs them too.
