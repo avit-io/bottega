@@ -192,7 +192,8 @@
 ;; coercion counts); no goal (the operator's place), #f, and Tab offers every name.
 (call-with-session
  (λ ()
-   (check-equal? (type-completions "(bind (glob \"*\") (λ (files) (wc \"-l\" fi" "") '("les"))
+   (check-equal? (type-completions "(bind (glob \"*\") (λ (files) (wc \"-l\" fi" "") '("files" "(filter "))
+   (check-equal? (type-completions "(the String tr" ")") '("(trim "))   ; a function that, applied, gives the goal
    (check-equal? (type-completions "(the Nat (+ 1 " "))") '("zero"))
    (check-false (type-completions "(wc (" ""))
    ;; the line's colours by role: operator, type, literal (path too), parens; names and keywords ink

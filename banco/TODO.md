@@ -78,7 +78,9 @@ Le cose che mancano per usarlo ogni giorno, nell'ordine in cui le farei. Il perc
       checker dice l'obiettivo (`goal-probe`, R2); le proposte sono i nomi, in scope o legati nella
       riga, che si controllano contro di esso (una coercione vale: una `String` è un pezzo di argv).
       Dove il tipo non dice niente (al posto dell'operatore, o nessun nome va) Tab propone tutti i nomi.
-      Non propone ancora le funzioni che, applicate, danno il tipo.
+      Dopo i nomi propone le funzioni che, applicate a uno, due o tre argomenti, danno il tipo:
+      `(the String tr` Tab dà `(trim `. Solo a parola iniziata: senza, una funzione polimorfa va
+      bene ovunque e la lista non dice niente.
 - [x] **`,plan e` e `,type e`.** Sono un'entrata sola: `e` si legge dalla stessa riga, e
       l'editor non lo chiede più.
 - [x] **Colore della riga, forma leggera.** Per tipo di parola, negli slot ANSI che Ocra dà ai
