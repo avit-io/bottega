@@ -23,7 +23,7 @@
          web-server/servlet-env web-server/http (prefix-in web: web-server/web-server)
          (only-in web-server/servlet-dispatch dispatch/servlet)
          bottega/check bottega/runner bottega/apply bottega/core/state bottega/core/term bottega/core/eval
-         banco/world disegno/run ponteggio/world "ocra.rkt")
+         banco/world disegno/run ponteggio/world ocra)
 (provide main-program new-session step! fire! session-page session-every diff patch)
 
 (define (main-program file)

@@ -59,10 +59,14 @@ Le cose che mancano per usarlo ogni giorno, nell'ordine in cui le farei. Il perc
       checker l'obiettivo; le proposte sono i nomi che hanno il tipo giusto (R2). L'editor di riga
       (expeditor) passa al completatore solo il prefisso: il Tab nostro (quello dei percorsi)
       vede la riga, e può fare anche questo.
-- [ ] **`,plan e` e `,type e`.** L'editor ristampa `e` con un nuovo prompt. È solo una
-      scomodità.
-- [ ] **Colore della riga per ruolo.** Oggi expeditor colora la riga come Racket. Va colorata
-      con i ruoli di Ocra, dopo il controllo (P10).
+- [x] **`,plan e` e `,type e`.** Sono un'entrata sola: `e` si legge dalla stessa riga, e
+      l'editor non lo chiede più.
+- [x] **Colore della riga, forma leggera.** Per tipo di parola, negli slot ANSI che Ocra dà ai
+      suoi ruoli (`ansi-roles`): letterali `syn-value`, parentesi e commenti `syn-paren`, errori
+      `cinabro`, nomi inchiostro.
+- [ ] **Colore della riga per ruolo.** Per ciò che fa, dopo il controllo: l'operatore
+      `syn-apply`, i tipi `syn-type` (P10). expeditor colora solo per lessico e con 16 colori:
+      serve un colore nostro della riga, come il Tab.
 
 ## Il luogo
 

@@ -208,7 +208,7 @@ Ne segue una regola netta su dove sta ogni errore:
 Revisione 4: prima P9 diceva solo «la totalità vale per il piano, non per l'esecuzione», e il
 fallimento era sottinteso in `Cmd A`, come un'eccezione di Haskell. Ora è un valore nel tipo.
 
-**P10. Ocra è il tema di default.** Banco è il REPL di bottega, e Ocra (`affresco/ocra.rkt`) è
+**P10. Ocra è il tema di default.** Banco è il REPL di bottega, e Ocra (`ocra/main.rkt`) è
 già il sistema visivo di bottega, con la sua regola: **eval è il campo, apply è l'azione**. In
 un terminale la regola si vede così:
 

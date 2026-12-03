@@ -53,7 +53,7 @@
         nativeBuildInputs = [ pkgs.racket pkgs.makeWrapper ];
         buildPhase = ''
           export HOME=$TMPDIR PLTCOLLECTS="$PWD:"
-          raco make bottega/main.rkt bottega/run.rkt bottega/lib/*.rkt prospettiva/render.rkt \
+          raco make bottega/main.rkt bottega/run.rkt ocra/main.rkt bottega/lib/*.rkt prospettiva/render.rkt \
                     disegno/run.rkt disegno/lib/*.rkt \
                     affresco/run.rkt affresco/lib/*.rkt \
                     ponteggio/world.rkt ponteggio/lib/*.rkt \
@@ -61,7 +61,7 @@
         '';
         installPhase = ''
           mkdir -p $out/share/bottega
-          cp -r info.rkt bottega prospettiva disegno affresco ponteggio banco $out/share/bottega/
+          cp -r info.rkt bottega prospettiva disegno affresco ponteggio banco ocra $out/share/bottega/
           makeWrapper ${pkgs.racket}/bin/racket $out/bin/racket --set PLTCOLLECTS "$out/share/bottega:"
           makeWrapper ${pkgs.racket}/bin/raco $out/bin/raco --set PLTCOLLECTS "$out/share/bottega:"
         '';
@@ -199,7 +199,7 @@
         tests = pkgs.runCommand "bottega-tests" { nativeBuildInputs = [ pkgs.git ]; } ''
           export HOME=$TMPDIR
           cp -r ${self} src && chmod -R u+w src && cd src
-          PLTCOLLECTS="$PWD:" ${pkgs.racket}/bin/raco test tests/ disegno/graphql.rkt bottega/core/primitives.rkt affresco/ocra.rkt
+          PLTCOLLECTS="$PWD:" ${pkgs.racket}/bin/raco test tests/ disegno/graphql.rkt bottega/core/primitives.rkt ocra/main.rkt
           touch $out
         '';
       };
