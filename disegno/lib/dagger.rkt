@@ -171,6 +171,7 @@
     ((then a b)            (both (descriptions a) (descriptions b)))
     ((or-else a b)         (both (descriptions a) (descriptions b)))
     ((attempt a)           (descriptions a))
+    ((fmap _ a)            (descriptions a))
     ((read-as _ a)         (descriptions a))
     ((bind _ _)            nothing)
     (_                     (just nil))))
@@ -185,83 +186,8 @@
 (claim pinned? (→ Image Bool))
 (define (pinned? i) (contains? (Image.raw i) "@sha256:"))
 
-; Order properties, on the common plan. A plan, followed for each outcome of the branches, is a
-; history: true observations (seen) and realized effects (did), in the order they happen; then
-; concatenates, branch chooses. Directories are not entered, so the properties hold for an
-; abstract input too: (Π ((src Dir)) (Before … (release src))). An observation in the history says
-; that test answered yes at that moment: it is that test's truth, not the world's, and it does not
-; become an axiom. A bind reads an answer to go on: what follows it is not known before running,
-; so it is an unknown event, which no order property allows (B2: such plans are proved by hand).
-
-(data Event
-  (seen Observation)
-  (did Effect)
-  (unknown))
-
-(claim after (→ (List (List Event)) (List (List Event)) (List (List Event))))
-(define (after hs ks) (concat-map (λ (h) (map (++ h) ks)) hs))
-
-; The observation a branch decides on, if its condition is one. On any (Cmd A): a type former is
-; not a constructor, so a match on a (Cmd Bool) could not tell whether (attempt _) is possible.
-(claim observed (∀ ((A Type)) (→ (Cmd A) (Maybe Observation))))
-(define (observed c)
-  (match c
-    ((ask (observation o)) (just o))
-    (_                     nothing)))
-
-; A branch: on an observation, yes (seen) then a, or b; on another plan, its histories then a or b.
-(claim chosen (→ (Maybe Observation) (List (List Event)) (List (List Event)) (List (List Event)) (List (List Event))))
-(define (chosen o hc ha hb)
-  (match o
-    ((just x) (++ (map (:: (seen x)) ha) hb))
-    (nothing  (after hc (++ ha hb)))))
-
-(claim histories (∀ ((A Type)) (→ (Cmd A) (List (List Event)))))
-(define (histories n)
-  (match n
-    ((branch c a b)    (chosen (observed c) (histories c) (histories a) (histories b)))
-    ((then a b)        (after (histories a) (histories b)))
-    ((or-else a b)     (++ (histories a) (histories b)))   ; a, or b after a failure of a: the worst case, b alone
-    ((ask (effect e))  (list (list (did e))))
-    ((attempt a)       (histories a))
-    ((read-as _ a)     (histories a))
-    ((bind _ _)        (list (list unknown)))
-    (_                 (list (list)))))
-
-; (earlier w? e? g h): in h, every effect satisfying e? comes after an event satisfying w?.
-(claim allowed? (→ (→ Effect Bool) Bool Event Bool))
-(define (allowed? e? g n)
-  (match n
-    ((seen _) true)
-    ((did x) (if (e? x) g true))
-    (unknown  false)))
-
-(claim earlier (→ (→ Event Bool) (→ Effect Bool) Bool (List Event) Bool))
-(define (earlier w? e? g n)
-  (match n
-    (nil       true)
-    ((:: x xs) (and (allowed? e? g x) (earlier w? e? (or g (w? x)) xs)))))
-
-(claim seen? (→ (→ Observation Bool) Event Bool))
-(define (seen? t? n)
-  (match n
-    ((seen c) (t? c))
-    (_        false)))
-
-(claim done? (→ (→ Effect Bool) Event Bool))
-(define (done? s? n)
-  (match n
-    ((did x) (s? x))
-    (_        false)))
-
-; (Before t? e? p): every effect satisfying e? happens after a true observation satisfying t?.
-(claim Before (∀ ((A Type)) (→ (→ Observation Bool) (→ Effect Bool) (Cmd A) Type)))
-(define (Before t? e? p) (So (all (earlier (seen? t?) e? false) (histories p))))
-
-; (Precedes s? e? p): every effect satisfying e? happens after an effect satisfying s?.
-(claim Precedes (∀ ((A Type)) (→ (→ Effect Bool) (→ Effect Bool) (Cmd A) Type)))
-(define (Precedes s? e? p) (So (all (earlier (done? s?) e? false) (histories p))))
-
+; Order properties: histories, Before and Precedes are the common plan's (bottega/lib/plan.rkt).
+; Disegno's predicates on what a history holds:
 (claim test? (→ Observation Bool))        ; a test, in the container or on the world
 (define (test? n)
   (match n
@@ -269,17 +195,23 @@
     ((probe! _ _) true)
     (_            false)))
 
-(claim publish? (→ Effect Bool))
-(define (publish? n)
+(claim publish!? (→ Effect Bool))
+(define (publish!? n)
   (match n
     ((publish! _ _) true)
     (_              false)))
 
-(claim apply? (→ Effect Bool))
-(define (apply? n)
+(claim publish? (→ Event Bool))           ; an event that publishes an image
+(define publish? (effect? publish!?))
+
+(claim apply!? (→ Effect Bool))
+(define (apply!? n)
   (match n
     ((apply! _ _) true)
     (_            false)))
+
+(claim apply? (→ Event Bool))             ; an event that runs a command on the world
+(define apply? (effect? apply!?))
 
 ; Mounts along a container's chain: where directories, files and caches are placed.
 ; Two different containers do not compete for the file system, so only the chain is looked at

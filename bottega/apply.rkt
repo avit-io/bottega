@@ -262,7 +262,7 @@
 
 ;; The plan's names, by the builtin keys bottega/lib/plan binds (plan-ret, plan-done, …): whatever
 ;; the module that runs the plan calls its own names, a done of its own does not hide the plan's.
-(define plan-names '(Cmd Req ret bind then branch or-else fail attempt ask read-as read-term
+(define plan-names '(Cmd Req ret bind fmap then branch or-else fail attempt ask read-as read-term
                      done failed exited missing unreadable refused
                      process chdir environment variable matches arguments keep contents effect observation place page))
 (define (with-plan thunk)
@@ -295,6 +295,10 @@
     [(eq? h (P 'bind))
      (match (apply-plan (car as) #f)
        [(cons 'done x) (apply-plan (apply-value (cadr as) x 'e) tty?)]   ; back to eval
+       [failed failed])]
+    [(eq? h (P 'fmap))                            ; the answer, transformed
+     (match (apply-plan (cadr as) #f)
+       [(cons 'done x) (cons 'done (apply-value (car as) x 'e))]
        [failed failed])]
     [(eq? h (P 'then))
      (match (apply-plan (car as) tty?)

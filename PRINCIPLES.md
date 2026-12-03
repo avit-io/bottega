@@ -18,7 +18,7 @@ il modo di comporre, gli esiti, la regola tra valori e dati.
 
 Ciò che bottega stampa, bottega lo rilegge. Quindi ogni cosa si guarda, si trasforma e si
 dimostra con funzioni ordinarie, non con strumenti a parte. Due esempi:
-- `images` e `histories` di disegno sono funzioni su un piano;
+- `images` di disegno e `histories` del piano comune sono funzioni su un piano;
 - la sessione di banco è un modulo che si ricontrolla.
 
 Un formato esterno (YAML, JSON, HTML, GraphQL, argv) è sempre una *proiezione* di un termine,
@@ -148,10 +148,12 @@ esempio un campo `result : M → Maybe R`, che la prima volta che vale `just r` 
 processo interrotto.
 
 Che tutte le esecuzioni possibili si possano elencare prima di partire è una **proprietà del
-termine**, non un linguaggio a parte. Un piano senza `bind` su dati (solo `then`, `branch`,
+termine**, non un linguaggio a parte. Un piano senza `bind` su dati (solo `then`, `branch`, `fmap`,
 `attempt`) ha un numero finito di storie. Su quel piano i teoremi d'ordine (`Before`,
 `Precedes`) si decidono calcolando, con `auto`. Su un piano con `bind` valgono ancora, ma si
-dimostrano per struttura, «per ogni risposta». Le storie e i teoremi d'ordine sono definiti una
+dimostrano per struttura, «per ogni risposta». Una richiesta conta come fatta solo se è riuscita:
+`attempt` e `or-else` proseguono anche dopo un fallimento, e le storie lo dicono. Le storie e i
+teoremi d'ordine, su ogni riga della tabella, sono definiti una
 volta sola, sul piano comune.
 
 **B3. L'esito è un valore, mai un'eccezione.** Un piano eseguito dà un

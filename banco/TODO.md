@@ -67,7 +67,7 @@ Le cose che mancano per usarlo ogni giorno, nell'ordine in cui le farei. Il perc
       da che cosa (`expected Argv (or String, Abs, (List String))`).
 - [x] **Valori nei file.** `(save "f" v)` e `(load T "f")` (righe `keep` e `contents`, senza `cat`): la stampa, riletta con il suo tipo
       (`PRINCIPLES.md`, B8). La riga `✗` è la stampa del `Failure`.
-- [ ] **Job.** Ctrl-Z non ferma niente: banco è il capo della sessione, il suo gruppo è orfano e
+- [-] **Job.** Non si fa (decisione 2026-12-03): tmux basta. Ctrl-Z non ferma niente: banco è il capo della sessione, il suo gruppo è orfano e
       il kernel scarta gli stop. Servirebbero un gruppo per pipe, `tcsetpgrp` e un `waitpid` con
       `WUNTRACED`, che Racket non dà. tmux copre il «lascio lì e torno»; da fare se manca davvero.
 - [x] **Tab sui percorsi.** Dentro una stringa Tab completa un percorso, dalla directory dei
@@ -123,5 +123,6 @@ Le cose che mancano per usarlo ogni giorno, nell'ordine in cui le farei. Il perc
 
 ## Dopo
 
-- [ ] **Teoremi sui piani.** Per esempio: `release` esegue i test prima del deploy. I piani
+- [x] **Teoremi sui piani.** `THEOREMS.md`: `(Precedes (program? "go" "test") (program? "kubectl" "apply") release)`
+      si prova con `auto`; una richiesta conta solo se riuscita; `fmap` tiene decidibili i piani con `stdout`. I piani
       sono dati, quindi si possono scrivere.

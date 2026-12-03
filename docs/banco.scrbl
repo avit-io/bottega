@@ -66,3 +66,24 @@ duration of the last line) and then @tt{❯}. The line of context is a term of t
                       (nothing (list cwd git-branch last-status))
                       ((just x) (list (painted accent "aws") (painted muted x) cwd git-branch last-status)))))))
 }|
+
+@section{A guarantee is a line}
+
+A plan is data, so a property of it is a function, and a guarantee is a theorem: a claim, and its
+proof. @tt{(Precedes s? e? p)} says that in every history of @tt{p} each request @tt{e?} likes comes
+after one @tt{s?} likes has succeeded. A step after @tt{then} runs only if the one before
+succeeded; @tt{attempt} and @tt{or-else} go on after a failure, and the theorem sees it.
+
+@example{(claim go Command)
+         (define go (command "go"))
+         (claim kubectl Command)
+         (define kubectl (command "kubectl"))
+         (claim release (Cmd Out))
+         (define release (then (go "test" "./...") (kubectl "apply" "-f" "k8s/")))
+         (claim tested (Precedes (program? "go" "test") (program? "kubectl" "apply") release))
+         (define tested auto)}
+
+The same claim for @tt{(then (attempt (go "test" "./...")) (kubectl "apply" "-f" "k8s/"))} is
+refused: the deploy runs even when the tests fail. A plan that reads an answer to choose what
+follows (@tt{bind}) has no list of histories before it runs; such a guarantee is proved by hand,
+for every answer.
