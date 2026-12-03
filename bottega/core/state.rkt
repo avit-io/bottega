@@ -13,6 +13,7 @@
          record-signature! signature-of
          current-schemes current-declared
          fresh-number!
+         open-data? mark-open!
          with-fresh-state)
 
 ;; --- errors ---------------------------------------------------------------------------------
@@ -56,6 +57,12 @@
 (define current-declared (make-parameter #f))
 (define (global-kind? name kind) (let ([g (lookup name)]) (and g (eq? (global-kind g) kind))))
 (define (constructor? name) (global-kind? name 'con))
+
+;; An open data: other modules add constructors to it (extend), so a match on it always needs a
+;; case _ (define.rkt, cover), and it is never empty.
+(define current-open (make-parameter (make-hasheq)))
+(define (open-data? name) (hash-ref (current-open) name #f))
+(define (mark-open! name) (hash-set! (current-open) name #t))
 
 ;; --- names: every module has its own ---------------------------------------------------------
 
@@ -175,6 +182,7 @@
 
 (define (with-fresh-state thunk)
   (parameterize ([current-globals (make-hasheq)]
+                 [current-open (make-hasheq)]
                  [current-builtins (make-hasheq)]
                  [current-builtin-of (make-hasheq)]
                  [current-coercions (box '())]

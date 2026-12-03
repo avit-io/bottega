@@ -16,7 +16,7 @@
 
 (define (rebuild like datum) (datum->syntax like datum like))   ; new syntax, at like's position
 
-(define declaration-keywords '(claim define data record extern builtin coercion))
+(define declaration-keywords '(claim define data record extern builtin coercion extend))
 
 ;; The plan's sugar, as in Scheme, the same for every world (PRINCIPLES.md L5): rewritten, syntax
 ;; to syntax, into the common plan (bottega/lib/plan.rkt) before parsing. No world adds its own.
@@ -176,7 +176,7 @@
 (define (parse-declaration stx claims)
   (define loc (syntax-loc stx))
   (syntax-parse stx
-    #:datum-literals (claim define data record extern builtin coercion import :)
+    #:datum-literals (claim define data record extern builtin coercion extend import :)
     [(claim name:id type)
      (define n (syntax-e #'name))
      (when (hash-ref claims n #f) (at loc (oops "~a: already claimed, the define is missing" n)))
@@ -188,6 +188,13 @@
     [(define name:id (~optional doc:str) body)
      (list (make-define loc claims (syntax-e #'name) (attribute doc)
                         (list (clause (syntax-loc #'body) '() (parse-expr #'body)))))]
+    [(data name:id : type #:open (k:id : kt) ...)          ; open: other modules extend it
+     (list (d-data loc (syntax-e #'name) (parse-expr #'type)
+                   (map (λ (k t) (cons k (parse-expr t))) (syntax->datum #'(k ...)) (syntax->list #'(kt ...))))
+           (d-open loc (syntax-e #'name)))]
+    [(extend name:id (k:id : kt) ...)
+     (list (d-extend loc (syntax-e #'name)
+                     (map (λ (k t) (cons k (parse-expr t))) (syntax->datum #'(k ...)) (syntax->list #'(kt ...)))))]
     [(data name:id : type (k:id : kt) ...)
      (list (d-data loc (syntax-e #'name) (parse-expr #'type)
                    (map (λ (k t) (cons k (parse-expr t))) (syntax->datum #'(k ...)) (syntax->list #'(kt ...)))))]

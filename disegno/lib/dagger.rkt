@@ -24,6 +24,29 @@
 (claim Observation Type)
 (define Observation (Obj Kind.bool))
 
+; disegno's lines of the table of primitives (bottega/lib/plan.rkt): the plan asks them, the
+; handler of disegno/run.rkt answers them, by these keys.
+(extend Req
+  (effect      : (→ (Obj Kind.export) (Req ⊤)))      ; an export, a publish, a command on the world
+  (observation : (→ (Obj Kind.bool) (Req Bool))))    ; a yes or no of the world, when it is reached
+(builtin plan-effect effect)
+(builtin plan-observation observation)
+
+; An event that asks an effect f says yes to, done or tried: (effect? publish!? n).
+(claim effect? (→ (→ Effect Bool) Event Bool))
+(define (effect? f n)
+  (match n
+    ((did (effect e))   (f e))
+    ((tried (effect e)) (f e))
+    (_                  false)))
+
+; A test that answered yes, an observation t? says yes to: test? is (sees? test!?).
+(claim sees? (→ (→ Observation Bool) Event Bool))
+(define (sees? t? n)
+  (match n
+    ((seen (observation o)) (t? o))
+    (_                      false)))
+
 (claim observe (→ Observation (Remote Bool)))
 (define (observe o) (ask (observation o)))
 
@@ -188,12 +211,15 @@
 
 ; Order properties: histories, Before and Precedes are the common plan's (bottega/lib/plan.rkt).
 ; Disegno's predicates on what a history holds:
-(claim test? (→ Observation Bool))        ; a test, in the container or on the world
-(define (test? n)
+(claim test!? (→ Observation Bool))       ; a test, in the container or on the world
+(define (test!? n)
   (match n
     ((passes! _)  true)
     ((probe! _ _) true)
     (_            false)))
+
+(claim test? (→ Event Bool))              ; an event where a test answered yes
+(define test? (sees? test!?))
 
 (claim publish!? (→ Effect Bool))
 (define (publish!? n)

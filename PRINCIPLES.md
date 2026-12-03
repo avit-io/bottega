@@ -132,11 +132,15 @@ Ogni mondo contribuisce solo due cose:
   descrizione al mondo e dicono che cosa torna, come `process : Proc → Req Out` o
   `observation : Observation → Req Bool`. Un piano le chiede con `ask : Req A → Cmd A`.
 
-La tabella è un solo `data`, chiuso, come la tabella delle primitive di un Lisp. Non può essere
-`ask : ∀ D. D → Cmd A`, con il tipo della descrizione nascosto: una teoria su un piano non
-potrebbe guardare dentro una richiesta (il checker non può dividere un tipo nascosto), e il tipo
-della risposta lo sceglierebbe chi chiama. Il prezzo è che un mondo nuovo aggiunge le sue righe
-lì, in `bottega/lib/plan.rkt`.
+La tabella è un solo `data`, **aperto**: `(data Req : … #:open)` in `bottega/lib/plan.rkt`, che
+non conosce nessun mondo, e ogni mondo aggiunge le sue righe dove vive, con `(extend Req …)`
+(`banco/lib/proc.rkt`, `disegno/lib/dagger.rkt`, `ponteggio/lib/place.rkt`, `affresco/lib/page.rkt`).
+Non può essere `ask : ∀ D. D → Cmd A`, con il tipo della descrizione nascosto: una teoria su un
+piano non potrebbe guardare dentro una richiesta (il checker non può dividere un tipo nascosto), e
+il tipo della risposta lo sceglierebbe chi chiama. Con il `data` aperto le righe restano
+costruttori: un teorema guarda dentro una richiesta di un mondo che conosce, `(did (effect e))`.
+Il prezzo dell'apertura sta nel nucleo, ed è uno solo: un `match` su un `data` aperto ha sempre un
+caso `_`, per le righe degli altri mondi, e un `data` aperto non è mai vuoto (`()` non vale).
 
 Un piano può contenere richieste a mondi diversi, come in `(then (test (host ".")) (git "push"))`.
 

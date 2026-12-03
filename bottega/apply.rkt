@@ -262,9 +262,10 @@
 
 ;; The plan's names, by the builtin keys bottega/lib/plan binds (plan-ret, plan-done, …): whatever
 ;; the module that runs the plan calls its own names, a done of its own does not hide the plan's.
+;; The lines of Req are the worlds' (extend Req …): a world binds plan-<line> where it adds the line,
+;; and ask finds a handler's line by that key.
 (define plan-names '(Cmd Req ret bind fmap then branch or-else fail attempt ask read-as read-term
-                     done failed exited missing unreadable refused
-                     process chdir environment variable matches arguments keep contents effect observation place page))
+                     done failed exited missing unreadable refused))
 (define (with-plan thunk)
   (parameterize ([current-plan (for/hasheq ([n plan-names])
                                  (values n (builtin (string->symbol (format "plan-~a" n)))))])
@@ -277,6 +278,7 @@
 
 (define handlers (make-hasheq))                 ; Req constructor name → (cons live dry)
 (define (register-request! name live [dry #f]) (hash-set! handlers name (cons live dry)))
+(define (line-key name) (string->symbol (format "plan-~a" name)))
 
 (define dry? (make-parameter #f))
 (define current-trace (make-parameter void))
@@ -340,7 +342,8 @@
 ;; the world.
 (define (ask r A tty?)
   (define n (display-name (head r)))
-  (define h (for/first ([(name h) handlers] #:when (eq? (head r) (P name))) h))
+  (define key (builtin-key (head r)))           ; plan-<line>, bound by the world that adds the line
+  (define h (and key (for/first ([(name h) handlers] #:when (eq? key (line-key name))) h)))
   (define answer (and h (if (dry?) (cdr h) (car h))))
   (cond
     [(not answer) (cons 'failed (failure 'missing (format "nobody answers ~a~a" n (if (dry?) " without running" ""))))]

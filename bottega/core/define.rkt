@@ -19,7 +19,9 @@
       [(d-define _ _ _ _ _) (check-define d)]
       [(d-extern loc _ _ _) (at loc (check-extern d))]
       [(d-builtin loc key name) (at loc (check-builtin key name))]
-      [(d-coercion loc name) (at loc (check-coercion name))])
+      [(d-coercion loc name) (at loc (check-coercion name))]
+      [(d-open loc name) (at loc (mark-open! (resolve name)))]
+      [(d-extend loc _ _) (at loc (check-extend d))])
     (for ([n (unbox declared)]) (generalize! n))))
 
 (define (generalize! n)
@@ -65,6 +67,25 @@
     (check-constructor name level params (car k) tl))
   (for ([k constructors] [ct types]) (define-global! (car k) (global 'con (evaluate '() ct) name)))
   (set-global-info! (lookup name) (map car constructors)))
+
+;; (extend D (k : T) …): constructors of an open data D, from another module. They are checked
+;; as D's own (levels, positivity, the result is D), without parameters: an open data has only
+;; indices, and its level is the one written.
+(define (check-extend d)
+  (match-define (d-extend _ name* constructors*) d)
+  (define name (or (resolve name*) (oops "extend: ~a is not a data" name*)))
+  (unless (global-kind? name 'data) (oops "extend: ~a is not a data" name*))
+  (unless (open-data? name) (oops "extend: ~a is not open; write (data ~a : … #:open …)" name* name*))
+  (define dv (global-type (lookup name)))
+  (define level (data-level dv))
+  (define constructors (for/list ([k constructors*]) (cons (fresh-name! (car k)) (cdr k))))
+  (define types (for/list ([k constructors]) (elaborate-signature (cdr k))))
+  (define teles (for/list ([k constructors] [ct types]) (constructor-telescope name (car k) ct)))
+  (for ([k constructors] [ct types] [tl teles])
+    (own-levels! (car k) '() ct tl)
+    (check-constructor name level '() (car k) tl))
+  (for ([k constructors] [ct types]) (define-global! (car k) (global 'con (evaluate '() ct) name)))
+  (set-global-info! (lookup name) (append (global-info (lookup name)) (map car constructors))))
 
 ;; A bare Type as a data's result is the level of what its parameters hold: a variable, above
 ;; the fields that hold them (check-constructor).
@@ -318,6 +339,8 @@
 (define (check-absurd ty)
   (match (force ty)
     [(and v (vglob n _)) #:when (global-kind? n 'data)
+     (when (open-data? n)                        ; another module may add a possible constructor
+       (oops "() is not absurd: ~a is open, other modules add constructors to it" (term->sexp '() (reify 0 v))))
      (for ([k (global-info (lookup n))])
        (define saved-pmetas (pmetas))
        (define saved (for/list ([m saved-pmetas]) (cons m (meta-solution m))))
@@ -426,7 +449,15 @@
     (check-patterns ty cand)
     #t))
 
+;; The constructors another module may add to an open data: a case that only a variable takes.
+(define current-others (make-parameter #f))
+(define (other? x) (and (current-others) (hash-ref (current-others) x #f)))
+
 (define (cover f ty clause-patterns)
+  (parameterize ([current-others (make-hasheq)])
+    (cover* f ty clause-patterns)))
+
+(define (cover* f ty clause-patterns)
   (let loop ([todo (list (map (λ (_) (fresh-variable)) (car clause-patterns)))])
     (unless (null? todo)
       (define cand (car todo))
@@ -438,6 +469,8 @@
            (cond [(eq? r 'yes) (loop (cdr todo))]
                  [r (loop (append (split f r cand) (cdr todo)))]
                  [(empty-split? f ty cand) (loop (cdr todo))]
+                 [(ormap other? (flatten cand))
+                  (oops "~a: missing case ~a: the data is open, other modules add constructors to it" f (show-case f cand))]
                  [else (oops "~a: missing case ~a" f (show-case f cand))])])))))
 
 ;; A case no clause takes is covered anyway if one of its variables, split by constructors,
@@ -449,17 +482,18 @@
                       [unify-failure? (λ (_) #f)])
         (check-patterns ty c)
         #f)))
-  (for/or ([x (filter fresh-variable? (flatten cand))])
+  (for/or ([x (filter (λ (x) (and (fresh-variable? x) (not (other? x)))) (flatten cand))])
     (parameterize ([current-clause (fresh-clause)])
       (check-patterns ty cand)
       (define m (findf (λ (m) (eq? (meta-name m) x)) (pmetas)))
       (define t (and m (force (meta-type m))))
-      (and (vglob? t) (global-kind? (vglob-name t) 'data)
+      (and (vglob? t) (global-kind? (vglob-name t) 'data) (not (open-data? (vglob-name t)))
            (andmap impossible? (split f x cand))))))
 
 ;; A clause's patterns against a candidate: 'yes, 'no, or the candidate's variable to split.
 (define (match-case q c)
   (cond [(or (symbol? q) (null? q)) 'yes]       ; () covers: the position is empty (verified)
+        [(other? c) 'no]                         ; a constructor not known here: only a variable takes it
         [(symbol? c) c]
         [(not (eq? (car q) (car c))) 'no]
         [else (match-cases (cdr q) (cdr c))]))
@@ -476,9 +510,13 @@
   (define m (findf (λ (m) (eq? (meta-name m) x)) (pmetas)))
   (define ty (force (meta-type m)))
   (unless (and (vglob? ty) (global-kind? (vglob-name ty) 'data)) (oops "~a: cannot split ~a" f x))
-  (for/list ([k (global-info (lookup (vglob-name ty)))])
-    (define new (cons k (map (λ (_) (fresh-variable)) (explicit-args k))))
-    (let subst ([t cand]) (cond [(eq? t x) new] [(pair? t) (map subst t)] [else t]))))
+  (define (subst-x new) (let subst ([t cand]) (cond [(eq? t x) new] [(pair? t) (map subst t)] [else t])))
+  (append
+   (for/list ([k (global-info (lookup (vglob-name ty)))])
+     (subst-x (cons k (map (λ (_) (fresh-variable)) (explicit-args k)))))
+   (if (open-data? (vglob-name ty))
+       (let ([o (fresh-variable)]) (hash-set! (current-others) o #t) (list (subst-x o)))
+       '())))
 
 ;; ============================================================================================
 ;; termination: in every recursive call a fixed argument is a strict subterm
