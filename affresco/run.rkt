@@ -24,7 +24,7 @@
          (only-in web-server/servlet-dispatch dispatch/servlet)
          bottega/check bottega/runner bottega/apply bottega/core/state bottega/core/term bottega/core/eval
          banco/world disegno/run ponteggio/world ocra)
-(provide main-program new-session step! fire! session-page session-every diff patch)
+(provide main-program new-session step! fire! session-page session-every diff patch serve-page)
 
 (define (main-program file)
   (run-main file #:usage "app.rkt check | plan | run PORT"
@@ -155,7 +155,7 @@
 (define (locked f) (call-with-semaphore lock f))
 
 ;; open: the program a page request carries, (page (page-of p)), served until it has a result.
-(register-request! 'page
+(define serve-page
   (λ (r _tty?)
     (define p (car (explicit (car (explicit r)))))
     (define finish (make-async-channel))
@@ -169,6 +169,7 @@
     (define v (async-channel-get finish))
     (stop)
     (cons 'done v)))
+(register-request! 'page serve-page)
 
 (define (serve port)
   (printf "affresco: http://localhost:~a\n" port)

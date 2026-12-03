@@ -10,7 +10,7 @@
 ;; The line is coloured by what each word does (the operator, a type, a literal), in Ocra's ANSI slots.
 
 (require racket/match racket/list racket/string racket/port racket/pretty racket/random racket/format bottega/apply
-         disegno/run ponteggio/world banco/world (only-in affresco/run)   ; the worlds: their handlers
+         disegno/run ponteggio/world banco/world   ; the worlds: their handlers
          bottega/check bottega/core/state bottega/core/surface bottega/core/elab
          bottega/core/eval bottega/core/print bottega/core/term bottega/core/kernel json
          (only-in ocra colors ansi-roles) expeditor (only-in expeditor/private/param current-expeditor-completer)
@@ -42,6 +42,9 @@
 (define names (make-parameter #f))          ; banco's world's names, as the checker knows them
 
 ;; The environment of the prompt: the plan, and every world's vocabulary.
+;; affresco's handler, loaded at the first page: its web server is half of banco's start.
+(register-request! 'page (λ (r tty?) ((dynamic-require 'affresco/run 'serve-page) r tty?)))
+
 (define vocabulary '(bottega/lib/plan banco/lib/proc banco/lib/cmd banco/lib/posix banco/lib/prompt disegno/lib/dagger ponteggio/lib/place))
 
 (define (call-with-session thunk)
