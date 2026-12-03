@@ -9,7 +9,7 @@
 (provide (struct-out ctx) empty-ctx bind-var define-local show
          infer check check-type coerce-into elaborate-signature zonked has-meta?
          explicit-args spine-of
-         todos (struct-out todo-pending) flush-todos!
+         todos (struct-out todo-pending) flush-todos! goal-probe (struct-out goal-found) fits?
          defining install-definer! install-clause-result!)
 
 ;; --- the context ---
@@ -648,12 +648,27 @@
 
 ;; --- TODO, as in Pie: a hole in a define's body ---
 
+;; Completion asks for the goal at a TODO (banco's Tab, banco/ARCHITECTURE.md R2): with goal-probe
+;; on, the first hole raises its context and type, and elaboration stops there.
+(define goal-probe (make-parameter #f))
+(struct goal-found (ctx type))
+
+;; Whether thunk elaborates, leaving no trace: metavariables and levels as they were (Tab tries
+;; each name against the goal).
+(define (fits? thunk)
+  (define levels (levels-snapshot))
+  (define metas (metas-snapshot))
+  (begin0 (with-handlers ([unify-failure? (λ (_) #f)] [exn:fail:bottega? (λ (_) #f)]) (thunk) #t)
+    (levels-restore! levels)
+    (metas-restore! metas)))
+
 ;; The checker collects the goal and context of every hole of the define and rejects it with
 ;; them: a hole is never a postulate. The message is written at the end, when unification has
 ;; solved what it could.
 (define todos (make-parameter #f))              ; box of message thunks, for the define being checked
 
 (define (hole! c ty)
+  (when (goal-probe) (raise (goal-found c ty)))
   (unless (todos) (oops "TODO goes in the body of a define"))
   (define p (here))
   (set-box! (todos) (cons (λ () (todo-message p c ty)) (unbox (todos))))
