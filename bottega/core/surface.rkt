@@ -9,7 +9,7 @@
 ;; Syntax objects come in, ast.rkt nodes go out; positions are kept on every node.
 
 (require racket/list racket/string syntax/parse "ast.rkt" "state.rkt")
-(provide parse-program parse-expr syntax-loc)
+(provide parse-program parse-expr syntax-loc (struct-out exn:fail:bottega:no-claim))
 
 (define (syntax-loc s)
   (srcloc (syntax-source s) (syntax-line s) (syntax-column s) (syntax-position s) (syntax-span s)))
@@ -203,9 +203,20 @@
     [(import m ...+) (at loc (oops "import is gone: (require bottega/lib/~a)" (car (syntax->datum #'(m ...)))))]
     [_ (at loc (oops "unknown declaration: ~s" (syntax->datum stx)))]))
 
+;; A define without its claim: the body goes with the error, so the checker, which has the scope,
+;; can say the claim to write (check.rkt). It never writes it: the line is the term written.
+(struct exn:fail:bottega:no-claim exn:fail:bottega (name body))
+
 (define (make-define loc claims name doc clauses)
   (define c (or (hash-ref claims name #f)
-                (at loc (oops "~a: the claim is missing, (claim ~a type)" name name))))
+                (at loc
+                  (with-handlers ([exn:fail:bottega?
+                                   (λ (e) (raise (exn:fail:bottega:no-claim
+                                                  (exn-message e) (exn-continuation-marks e) (exn:fail:bottega-where e)
+                                                  name
+                                                  (and (= (length clauses) 1) (null? (clause-patterns (car clauses)))
+                                                       (clause-body (car clauses))))))])
+                    (oops "~a: the claim is missing, (claim ~a type)" name name)))))
   (hash-remove! claims name)
   (d-define (car c) name (cdr c) clauses (and doc (syntax-e doc))))
 

@@ -315,3 +315,8 @@
 ;; an unknown name says the names in scope a slip away from it
 (check-true (says? (session "(gti \"status\")") "unknown name: gti; did you mean git?"))
 (check-true (says? (session "(lenght (list 1))") "did you mean length?"))
+
+;; a define without its claim is refused, as in a file; the error says the claim to write
+(check-true (says? (session "(define x 1)") "x: the claim is missing; write (claim x Nat)"))
+(check-true (says? (session "(define (f y) y)") "f: the claim is missing, (claim f type)"))
+(check-true (says? (session "(define x 1)" "x") "unknown name: x"))
