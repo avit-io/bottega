@@ -5,17 +5,17 @@
 ; I teoremi sono le invarianti della proiezione: che cosa resta uguale passando da un ambiente
 ; all'altro, e che cosa una piattaforma non ammette. Si provano compilando, per ogni ambiente.
 ;
-;   racket cookbook/prospettiva/service.rkt plan qa         il YAML di qa
+;   racket cookbook/prospettiva/service.rkt plan staging         il YAML di staging
 ;   racket cookbook/prospettiva/service.rkt run out         out/<ambiente>/values.yaml
 ;   nix build .#example                                     lo stesso, come derivazione
 
 (require bottega/lib/text bottega/lib/net bottega/lib/aws)
 
-(data Env (dev) (test) (qa) (prod))
+(data Env (dev) (test) (staging) (prod))
 
-; Dove gira: un cluster con il chart nuovo, che rispetta containerPort, o uno legacy, dove la
-; porta 80 è scritta nei manifest.
-(data Platform (chart) (legacy))
+; Dove gira: un cluster che rispetta containerPort, o uno vecchio, dove la
+; porta 80 è fissa nel bilanciatore.
+(data Platform (current) (fixed))
 
 (record Cluster
   (name String)
@@ -50,16 +50,16 @@
 (claim cluster-of (→ Env Cluster))
 (define (cluster-of e)
   (match e
-    (dev  (cluster "eks-blue" chart))
-    (test (cluster "eks-blue" chart))
-    (qa   (cluster "eks-legacy" legacy))
-    (prod (cluster "eks-legacy" legacy))))
+    (dev  (cluster "main" current))
+    (test (cluster "main" current))
+    (staging (cluster "old" fixed))
+    (prod (cluster "old" fixed))))
 
-(claim port-of (→ Platform Port))                  ; il runtime nonroot vuole una porta alta
+(claim port-of (→ Platform Port))                  ; dove si può, una porta alta
 (define (port-of p)
   (match p
-    (chart  8080)
-    (legacy 80)))
+    (current 8080)
+    (fixed 80)))
 
 (claim replicas-of (→ Env Replicas))
 (define (replicas-of e)
@@ -67,11 +67,11 @@
     (prod (replicas 3 10 auto))
     (_    (replicas 1 3 auto))))
 
-(claim probe-of (→ Platform Probe))              ; il legacy non ha /healthz
+(claim probe-of (→ Platform Probe))              ; il vecchio non ha /healthz
 (define (probe-of p)
   (match p
-    (chart  (http "/healthz" (port-of chart)))
-    (legacy (tcp (port-of legacy)))))
+    (current (http "/healthz" (port-of current)))
+    (fixed   (tcp (port-of fixed)))))
 
 (claim hostname-of (→ Env (Maybe String)))        ; dev si raggiunge solo da dentro
 (define (hostname-of e)
@@ -87,13 +87,13 @@
 
 ; --- le invarianti della proiezione ---
 
-; Su un cluster legacy la porta è 80, in ogni ambiente.
-(claim legacy-80 (Π ((e Env))
-                   (So (or (same? (Platform.name (Cluster.platform (Values.cluster (main e)))) "chart")
+; Su un cluster vecchio la porta è 80, in ogni ambiente.
+(claim fixed-80 (Π ((e Env))
+                   (So (or (same? (Platform.name (Cluster.platform (Values.cluster (main e)))) "current")
                            (nat=? (Port.n (Values.containerPort (main e))) 80)))))
-(define (legacy-80 e)
-  (match e (dev auto) (test auto) (qa auto) (prod auto)))
+(define (fixed-80 e)
+  (match e (dev auto) (test auto) (staging auto) (prod auto)))
 
-; qa è una prova di prod salvo la taglia: stesso cluster, quindi stessa porta.
-(claim qa≈prod (≡ (Values.containerPort (main qa)) (Values.containerPort (main prod))))
-(define qa≈prod auto)
+; staging è una prova di prod salvo la taglia: stesso cluster, quindi stessa porta.
+(claim staging≈prod (≡ (Values.containerPort (main staging)) (Values.containerPort (main prod))))
+(define staging≈prod auto)

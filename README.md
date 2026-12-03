@@ -312,7 +312,7 @@ nix run .#banco -- cookbook/banco/02-pipe.banco    # uno script: tutto controlla
 racket cookbook/02-go-build.rkt plan                          # disegno: il piano, in GraphQL
 dagger api with-session racket cookbook/02-go-build.rkt run   # l'opera, su Dagger
 
-racket cookbook/prospettiva/service.rkt plan qa    # prospettiva: una proiezione, in YAML
+racket cookbook/prospettiva/service.rkt plan staging    # prospettiva: una proiezione, in YAML
 nix build .#example                                # tutte, come derivazione
 
 racket cookbook/affresco/counter.rkt run 8080      # affresco: un programma, su localhost:8080

@@ -159,8 +159,8 @@
 (accepts "(claim one-is-not-zero (¬ (≡ 1 0)))\n(define one-is-not-zero auto)")
 
 ;; an enumeration gets D.name, the constructor's name, where String exists
-(accepts "(require bottega/lib/text)\n(data Env (dev) qa)
-(claim qa-name (≡ (Env.name qa) \"qa\"))\n(define qa-name refl)")
+(accepts "(require bottega/lib/text)\n(data Env (dev) staging)
+(claim staging-name (≡ (Env.name staging) \"staging\"))\n(define staging-name refl)")
 
 ;; --- records: projections, and invariants checked by auto ---
 

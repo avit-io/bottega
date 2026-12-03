@@ -8,7 +8,7 @@
 (define-runtime-path root "..")
 (define model (build-path root "cookbook" "prospettiva" "service.rkt"))
 
-(check-equal? (render-text model "qa") (file->string (build-path root "tests" "golden" "prospettiva-service-qa.yaml")))
+(check-equal? (render-text model "staging") (file->string (build-path root "tests" "golden" "prospettiva-service-staging.yaml")))
 
 ;; The example with one change: the model must be rejected, with this message.
 (define (rejects-change from to expected)
@@ -20,10 +20,10 @@
                 #f))
   (check-true (and msg (string-contains? msg expected) #t) (format "~a → ~a: expected «~a», got ~s" from to expected msg)))
 
-;; a legacy cluster with the nonroot port: legacy-80 no longer holds
-(rejects-change "(legacy 80)" "(legacy 8080)" "auto: the proposition reduces to ⊥")
-;; qa moved to the new cluster: it no longer has prod's port
-(rejects-change "(qa   (cluster \"eks-legacy\" legacy))" "(qa   (cluster \"eks-blue\" chart))" "expected (≡ 8080 80)")
+;; an old cluster with the high port: fixed-80 no longer holds
+(rejects-change "(fixed 80)" "(fixed 8080)" "auto: the proposition reduces to ⊥")
+;; staging moved to the new cluster: it no longer has prod's port
+(rejects-change "(staging (cluster \"old\" fixed))" "(staging (cluster \"main\" current))" "expected (≡ 8080 80)")
 ;; a region that does not exist is a type error while typing
 (rejects-change "\"eu-west-1\" (port-of" "\"eu-west-9\" (port-of" "is not a valid Region")
 
