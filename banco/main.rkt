@@ -97,6 +97,7 @@
 
 (define (declared d)
   (match d
+    [(list* 'require spec _) (spec-module spec)]          ; (require (prefix-in os: m)) names m
     [(list* _ (cons name _) _) name]
     [(list* _ (? symbol? name) _) name]
     [_ (car d)]))
@@ -484,7 +485,8 @@
 ;; A tool the place does not declare is not a name. From the term come the names the prompt does not
 ;; have (the-place, Place.tools, converged…); one it has stays the prompt's: Service and Secret are
 ;; Dagger's too, enter is the request's, and a require of the whole term would leave them ambiguous.
-;; ponytail: the new names taken by hand, as an except-in would; bottega's require takes them all.
+;; ponytail: the new names taken by hand: the clashing ones depend on the prompt's scope, so they
+;; are not a list an (except-in …) could spell out.
 ;; → the tools' defines, read before the init and saved with it (the term's names are not: outside
 ;; the place a line that names the-place does not check).
 (define (place-forms)

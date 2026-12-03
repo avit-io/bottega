@@ -9,7 +9,7 @@
          "core/state.rkt" "core/surface.rkt" "core/define.rkt" "core/ast.rkt" "core/eval.rkt" "core/print.rkt"
          (only-in "core/elab.rkt" infer show empty-ctx) (only-in "core/level.rkt" levels-snapshot levels-restore!))
 (provide check-module check-file check-string call-with-checked-file call-with-prelude check-forms
-         split-requires prelude?)
+         split-requires spec-module prelude?)
 
 (define-runtime-path lib-dir "lib")
 (define-runtime-path prelude-path "lib/prelude.rkt")
@@ -50,6 +50,25 @@
     (partition (λ (f) (let ([d (syntax->datum f)]) (and (pair? d) (eq? (car d) 'require)))) forms))
   (values (append-map (λ (r) (cdr (syntax->list r))) requires) declarations))
 
+;; A require spec: a module, or a part of what it shows, as in Racket: (only-in m x …),
+;; (except-in m x …), (prefix-in p: m). Two libraries may well define the same name.
+;; ponytail: not nested ((prefix-in p: (only-in m x)) is not read); when someone needs it.
+(define (spec-module d)
+  (match d
+    [(list* (or 'only-in 'except-in) m _) m]
+    [(list 'prefix-in _ m) m]
+    [_ d]))
+
+;; The part of a module's scope its spec lets in.
+(define (spec-scope d s)
+  (define (known! xs)
+    (for ([x xs]) (unless (hash-ref s x #f) (oops "require: ~a has no ~a" (spec-module d) x))))
+  (match d
+    [(list* 'only-in _ xs)   (known! xs) (for/hasheq ([x xs]) (values x (hash-ref s x)))]
+    [(list* 'except-in _ xs) (known! xs) (for/hasheq ([(x n) s] #:unless (memq x xs)) (values x n))]
+    [(list 'prefix-in p _)   (for/hasheq ([(x n) s]) (values (string->symbol (format "~a~a" p x)) n))]
+    [_ s]))
+
 ;; --- checking ---
 
 ;; path: the module's file, or #f (a string: relative requires resolve from the current directory).
@@ -73,9 +92,9 @@
   (for ([s specs])
     (at (syntax-loc s)
       (define file (with-handlers ([exn:fail? (λ (_) #f)])
-                     (resolve-module-path (syntax->datum s) (and path (normal path)))))
-      (unless (and file (file-exists? file)) (oops "require: module ~s not found" (syntax->datum s)))
-      (import-scope! (load-dependency! file loaded))))
+                     (resolve-module-path (spec-module (syntax->datum s)) (and path (normal path)))))
+      (unless (and file (file-exists? file)) (oops "require: module ~s not found" (spec-module (syntax->datum s))))
+      (import-scope! (spec-scope (syntax->datum s) (load-dependency! file loaded)))))
   (parameterize ([privileged (in-library? path)]
                  [current-origin (if path (path->string (file-name-from-path path)) "<string>")])
     (for/list ([d (with-handlers ([exn:fail:bottega:no-claim? suggest-claim]) (parse-program declarations))])

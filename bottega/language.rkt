@@ -16,7 +16,8 @@
        ;; the prelude is implicit; requiring it too makes a change to it recompile every module
        (let-values ([(specs _) (split-requires forms)])
          ;; the hover tooltips ride on an expression of the body, where check-syntax finds them
-         (with-syntax ([(spec ...) (if (prelude? source) specs (cons #'bottega/lib/prelude specs))]
+         (with-syntax ([(spec ...) (let ([paths (map (λ (s) (datum->syntax s (spec-module (syntax->datum s)) s)) specs)])   ; Racket sees the module: names are bottega's
+                                      (if (prelude? source) paths (cons #'bottega/lib/prelude paths)))]
                        [hover (syntax-property #'(void) 'mouse-over-tooltips tooltips)]
                        [file (and (path? source) (path->string source))])
            ;; a module with a main is a program: running it hands it to whom main's type says

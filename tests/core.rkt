@@ -96,6 +96,14 @@
 
 (rejects "(require bottega/lib/nowhere)" "module bottega/lib/nowhere not found")
 (rejects "(require racket/list)" "not a bottega module")
+;; two libraries define the same name: as in Racket, the require says which one is meant
+(define two-services "(require bottega/lib/text bottega/lib/net disegno/lib/engine ~a)\n(claim s ~a)\n(define s (~a \"eco\" \"sleep\" 8080))")
+(rejects (format two-services "bottegaos/lib" "Service" "service") "Service is ambiguous: engine.rkt, lib.rkt")
+(accepts (format two-services "(prefix-in os: bottegaos/lib)" "os:Service" "os:service"))
+(accepts (format two-services "(only-in bottegaos/lib service) (prefix-in os: bottegaos/lib)" "os:Service" "service"))
+(accepts "(require bottega/lib/text bottega/lib/net bottegaos/lib (except-in disegno/lib/engine Service))\n(claim s Service)\n(define s (service \"eco\" \"sleep\" 8080))")
+(rejects "(require (only-in bottega/lib/text nowhere))" "require: bottega/lib/text has no nowhere")
+(rejects "(require (only-in bottega/lib/net Port))\n(claim c Cidr)\n(define c \"10.0.0.0/8\")" "Cidr")
 (rejects "(import text)" "import is gone: (require bottega/lib/text)")
 
 (rejects "(extern lie : ⊥ nope)" "reserved to the standard library")
