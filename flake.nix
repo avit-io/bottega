@@ -179,9 +179,18 @@
           ${bottega}/bin/raco make $out/share/app/${program}
           makeWrapper ${bottega}/bin/racket $out/bin/${name} --add-flags "$out/share/app/${program} run"
         '';
+      # The site, docs/: Scribble, styled by Ocra. Every example is a banco session that bottega checks
+      # and computes while the site is built (docs/doc.rkt), so a broken example breaks the build.
+      site = pkgs.runCommand "bottega-site" { nativeBuildInputs = [ pkgs.racket ]; } ''
+        export HOME=$TMPDIR PLTCOLLECTS="${bottega}/share/bottega:"
+        cp -r ${self}/docs docs && chmod -R u+w docs
+        racket ${bottega}/share/bottega/ocra/main.rkt css > ocra.css
+        scribble --htmls ++style ocra.css ++style docs/site.css --dest out docs/bottega.scrbl
+        cp -r out/bottega $out
+      '';
     in {
       packages.${system} = {
-        inherit dagger bottega;
+        inherit dagger bottega site;
         ponteggio = projector;                         # nix run .#ponteggio -- [enter] DIR: compose an issue, enter it
         banco = banco { };                             # nix run .#banco: the prompt, with an empty home
         default = bottega;
@@ -195,6 +204,7 @@
       checks.${system} = {
         example = self.packages.${system}.example;
         counter = self.packages.${system}.counter;
+        site = self.packages.${system}.site;             # the documentation's examples still check
         devshell = self.devShells.${system}.default;    # bottega's own ponteggio.rkt, projected
         tests = pkgs.runCommand "bottega-tests" { nativeBuildInputs = [ pkgs.git ]; } ''
           export HOME=$TMPDIR
