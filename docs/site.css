@@ -33,14 +33,12 @@ pre.bottega-example, .SVerbatim {
 .bottega-example .ink-muted   { color: var(--ink-muted); }
 .bottega-example .cinabro     { color: var(--cinabro); }
 
-/* A second colour beside the ochre: a light Prussian blue, for what leads (the side menu, the bars,
+/* A second colour beside the ochre: Ocra's surface-lead, a light Prussian blue, for what leads (the side menu, the bars,
    the headings' rule). The blue of the code's calls, --syn-apply, gives its edge. */
-:root { --prussia: #d5dfe7; --prussia-strong: #b3c6d6; }
-@media (prefers-color-scheme: dark) { :root { --prussia: #1d2a35; --prussia-strong: #2c4252; } }
-.tocset, .navsettop, .navsetbottom, .nonavigation, .navleft, .navright, .nosearchform { background: var(--prussia); }
+.tocset, .navsettop, .navsetbottom, .nonavigation, .navleft, .navright, .nosearchform { background: var(--surface-lead); }
 .tocset { border-right: 3px solid var(--syn-apply); }
 .tocview, .tocsub, .tocviewlist, .tocsublist, .tocviewsublist { background: transparent; }
 .tocviewtitle, .tocviewtitle a, .tocsubtitle { color: var(--syn-apply); }
-.tocset .tocviewselflink, .tocset .tocviewselflink:visited { background: var(--prussia-strong); color: var(--ink); }
-h2, h3 { border-bottom: 2px solid var(--prussia-strong); padding-bottom: var(--space-1); }
-.boxed tr:first-child td { background: var(--prussia); }
+.tocset .tocviewselflink, .tocset .tocviewselflink:visited { background: var(--surface-lead-strong); color: var(--ink); }
+h2, h3 { border-bottom: 2px solid var(--surface-lead-strong); padding-bottom: var(--space-1); }
+.boxed tr:first-child td { background: var(--surface-lead); }

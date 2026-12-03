@@ -45,6 +45,8 @@
     (syn-special    "#86490a" "#e0bd6a" "Code: escapes, labels, warnings (ocra bruciata).")
     (syn-member     "#6a4a2a" "#bfa887" "Code: fields and properties, a warm umber.")
     (search         "#cbd2bd" "#3b4632" "Search matches: a pale green field, so search and selection never look alike.")
+    (surface-lead   "#d5dfe7" "#1d2a35" "What leads, beside the page: a side menu, a bar, a table's head. A light blu di Prussia, the second colour.")
+    (surface-lead-strong "#b3c6d6" "#2c4252" "The current place on a lead surface, and the rule under a heading.")
     (syn-comment    "#62553a" "#a6977a" "Code: comments, not evaluated, italic.")
     (syn-paren      "#655535" "#a0957a" "Code: parentheses, dimmed as Lisp likes them, still 4.5:1 on every surface.")
     (ocra           "#d6b866" "#d6b866" "The pigment: fields of colour, never text on the light theme.")
@@ -330,6 +332,8 @@ CSS
     (check-true (>= (ratio (color 'on-primary theme) (color 'primary theme)) 4.5) "on-primary")
     (check-true (>= (ratio (color 'ink theme) (color 'selection theme)) 4.5) "ink on selection")
     (check-true (>= (ratio (color 'ink theme) (color 'search theme)) 4.5) "ink on search")
+    (for ([t '(ink ink-muted syn-apply)]) (check-true (>= (ratio (color t theme) (color 'surface-lead theme)) 4.5) (format "~a on surface-lead" t)))
+    (check-true (>= (ratio (color 'ink theme) (color 'surface-lead-strong theme)) 4.5) "ink on surface-lead-strong")
     ;; ANSI 1..15 on the ground: black is the ground by convention on the dark theme
     (for ([h (cdr (ansi-of theme))] [i (in-naturals 1)])
       (check-true (>= (ratio h (color 'surface theme)) 4.5) (format "ansi ~a" i))))
