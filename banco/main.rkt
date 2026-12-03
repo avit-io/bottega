@@ -11,7 +11,7 @@
 
 (require racket/match racket/list racket/string racket/port racket/pretty racket/random racket/format bottega/apply
          disegno/run ponteggio/world banco/world   ; the worlds: their handlers
-         bottega/check bottega/core/state bottega/core/surface bottega/core/elab
+         bottega/check bottega/core/state bottega/core/surface bottega/core/elab bottega/core/ast
          bottega/core/eval bottega/core/print bottega/core/term bottega/core/kernel json
          (only-in ocra colors ansi-roles) expeditor (only-in expeditor/private/param current-expeditor-completer)
          (only-in (submod expeditor configure) expeditor-bind-key! expeditor-set-syntax-color! ee-id-completion/indent
@@ -294,8 +294,10 @@
 
 ;; Tab by type (ARCHITECTURE.md R2): a TODO where the word being written is, and the checker says
 ;; the goal there; the candidates are the names, in scope or bound in the line, that check against
-;; it (a coercion counts: a String is a piece of argv). → the rests of the candidates that start as
-;; the word, sorted; #f if the line has no goal there (not an expression, or the type there is not known).
+;; it (a coercion counts: a String is a piece of argv), then the functions that check applied to
+;; one, two or three arguments, written "(f ", once a word is begun (with none, a polymorphic
+;; function fits anywhere, and the list says nothing). → what replaces the word: the names, sorted, then the
+;; functions, sorted; #f if the line has no goal there (not an expression, or the type there is not known).
 (define (type-completions before after)
   (define word (car (regexp-match #px"[^\\s()\\[\\]\"';]*$" before)))
   (define forms (read-closed (string-append (substring before 0 (- (string-length before) (string-length word))) "TODO " after)))
@@ -304,18 +306,25 @@
          (with-handlers ([goal-found? values] [exn:fail? (λ (_) #f)])
            (parameterize ([goal-probe #t]) (infer empty-ctx (parse-expr (car forms))) #f))))
   (and found
-       (let ([c (goal-found-ctx found)] [goal (goal-found-type found)])
-         (sort (remove-duplicates
-                (for/list ([x (append (ctx-names c) (hash-keys (current-scope)))]
-                           #:when (string-prefix? (symbol->string x) word)
-                           #:unless (regexp-match? #rx"^%" (symbol->string x))
-                           #:when (fits? (λ () (check c (s-name #f x) goal))))
-                  (substring (symbol->string x) (string-length word))))
-               string<?))))
+       (let* ([c (goal-found-ctx found)] [goal (goal-found-type found)]
+              [xs (remove-duplicates
+                   (for/list ([x (append (ctx-names c) (hash-keys (current-scope)))]
+                              #:when (string-prefix? (symbol->string x) word)
+                              #:unless (regexp-match? #rx"^%" (symbol->string x)))
+                     x))]
+              [fits-as? (λ (x k)                  ; x applied to k arguments (holes) checks against the goal
+               (fits? (λ () (parameterize ([todos (box '())])
+                              (check c (if (zero? k) (s-name #f x) (s-app #f (s-name #f x) (for/list ([_ k]) (s-hole #f)))) goal)))))]
+              [names (filter (λ (x) (fits-as? x 0)) xs)]
+              [functions (for/list ([x (if (string=? word "") '() xs)] #:unless (memq x names)
+                                    #:when (for/or ([k '(1 2 3)]) (fits-as? x k)))
+                           x)])
+         (append (sort (map symbol->string names) string<?)
+                 (sort (map (λ (x) (format "(~a " x)) functions) string<?)))))
 
 (define cycling (box '()))                        ; the completions Tab goes through, the shown one first
 
-;; Tab: a path inside a string; elsewhere the names of the goal's type, or, when the type says
+;; Tab: a path inside a string; elsewhere the names and functions of the goal's type, or, when the type says
 ;; nothing (no goal, or no name fits), every name in scope (expeditor's).
 (define (tab ee entry c)
   (define rows (regexp-split #rx"\n" (entry->string entry)))
@@ -334,12 +343,21 @@
      (put! (car (unbox cycling)))
      entry]
     [else
-     (define cs (if p (path-completions p) (or (type-completions before after) '())))
+     (define word (car (regexp-match #px"[^\\s()\\[\\]\"';]*$" before)))
+     (define full (if p '() (or (type-completions before after) '())))
+     (define rests? (andmap (λ (s) (string-prefix? s word)) full))   ; else a "(f " replaces the word
+     (define cs (cond [p (path-completions p)]
+                      [rests? (map (λ (s) (substring s (string-length word))) full)]
+                      [else full]))
      (define common (if (null? cs) "" (common-prefix cs)))
      (set-box! cycling '())
      (cond
        [(and (null? cs) (not p)) (ee-id-completion/indent ee entry c)]
        [(null? cs) (void)]
+       [(not rests?)
+        (move-left ee entry (string-length word))
+        (delete-forward ee entry (entry-row entry) (+ (entry-col entry) (string-length word)))
+        (set-box! cycling cs) (put! (car cs))]
        [(not (string=? common "")) (put! common)]
        [else (set-box! cycling cs) (put! (car cs))])
      entry]))
