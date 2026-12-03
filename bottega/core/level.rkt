@@ -12,7 +12,7 @@
 ;; A new constraint is checked by a shortest-path search from one of its ends (Bellman-Ford with
 ;; a queue): only the variables it reaches are visited.
 
-(require racket/match racket/list "state.rkt" "term.rkt")
+(require racket/match racket/list data/queue "state.rkt" "term.rkt")
 (provide (struct-out lvar) fresh-level level-succ level-max level≤! level=!
          new-level-store current-levels levels-snapshot levels-restore!
          term-levels rename-levels project instantiate-scheme)
@@ -34,18 +34,23 @@
 ;; Shortest distances from s: an edge y → x of weight c for every val(x) - val(y) ≤ c, and
 ;; x → zero of weight 0 (every level is ≥ 0). The graph has no negative cycle. → node → distance
 (define (distances g s)
-  (define dist (make-hash (list (cons s 0))))
-  (let loop ([queue (list s)])
-    (unless (null? queue)
-      (define n (car queue))
+  (define dist (make-hasheqv (list (cons s 0))))
+  (define queued (make-hasheqv (list (cons s #t))))
+  (define queue (make-queue))
+  (enqueue! queue s)
+  (define (relax! x d)
+    (when (< d (hash-ref dist x +inf.0))
+      (hash-set! dist x d)
+      (unless (hash-ref queued x #f) (hash-set! queued x #t) (enqueue! queue x))))
+  (let loop ()
+    (unless (queue-empty? queue)
+      (define n (dequeue! queue))
+      (hash-remove! queued n)
       (define d (hash-ref dist n))
-      (define next
-        (for/fold ([q (cdr queue)])
-                  ([(x c) (in-hash (let ([out (hash-ref g n (hash))]) (if (eq? n 'zero) out (hash-set out 'zero (min 0 (hash-ref out 'zero 0))))))])
-          (if (< (+ d c) (hash-ref dist x +inf.0))
-              (begin (hash-set! dist x (+ d c)) (if (memq x q) q (append q (list x))))
-              q)))
-      (loop next)))
+      (define out (hash-ref g n (hash)))
+      (for ([(x c) (in-hash out)]) (relax! x (+ d (if (and (eq? x 'zero) (not (eq? n 'zero))) (min 0 c) c))))
+      (unless (or (eq? n 'zero) (hash-has-key? out 'zero)) (relax! 'zero d))
+      (loop)))
   dist)
 
 (define (edge g x y) (hash-ref (hash-ref g y (hash)) x +inf.0))
