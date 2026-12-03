@@ -114,7 +114,9 @@ Quale eseguibile è un nome lo dice il mondo quando il passo parte: dentro un lu
 prima gli strumenti della issue, poi quelli della casa (`bottega.lib.banco { home = [ pkgs.git ]; }`),
 poi il `PATH`. Anche un percorso relativo, come `(host "src")`, è dalla directory in cui il passo
 gira. Il vocabolario personale si dichiara: `init = ./init.banco` è un file di
-definizioni, letto prima della prima riga. Tab completa i nomi in scope, e dentro una stringa i percorsi; si esce con `,quit` o
+definizioni, letto prima della prima riga. Tab propone i nomi che hanno il tipo chiesto dove sta il
+cursore (il `TODO` del checker), e dentro una stringa i percorsi; la riga è colorata per ruolo
+(operatore, tipo, valore). Si esce con `,quit` o
 Ctrl-D. I vocabolari degli altri mondi sono già lì, senza `require`:
 
 ```racket

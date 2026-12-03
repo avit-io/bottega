@@ -7,16 +7,20 @@
 ;; disegno, a process, the place of an issue. Each request goes to its world's handler.
 ;;   racket banco/main.rkt          the prompt, in Ocra Scura
 ;;   ,plan e   the plan of e, without running it      ,type e   its type      ,quit or Ctrl-D
-;; ponytail: the line is coloured by kind of word, in Ocra's ANSI slots; by what it does (the operator, a type) after the check.
+;; The line is coloured by what each word does (the operator, a type, a literal), in Ocra's ANSI slots.
 
 (require racket/match racket/list racket/string racket/port racket/pretty racket/os bottega/apply
          disegno/run ponteggio/world banco/world (only-in affresco/run)   ; the worlds: their handlers
          bottega/check bottega/core/state bottega/core/surface bottega/core/elab
          bottega/core/eval bottega/core/print bottega/core/term bottega/core/kernel json
          (only-in ocra colors ansi-roles) expeditor (only-in expeditor/private/param current-expeditor-completer)
-         (only-in (submod expeditor configure) expeditor-bind-key! expeditor-set-syntax-color! ee-id-completion/indent)
-         (only-in expeditor/private/ee entry->string entry-row entry-col eestate-last-op insert-string-before move-left delete-forward) racket/file racket/path (rename-in file/glob [glob file-glob]))
-(provide call-with-session eval-line show-line check-session replay prompt read-forms open-string path-completions)
+         (only-in (submod expeditor configure) expeditor-bind-key! expeditor-set-syntax-color! ee-id-completion/indent
+                  ee-insert-self/paren ee-backward-delete-char ee-delete-char ee-eof/delete-char ee-yank-kill-buffer)
+         (only-in expeditor/private/ee entry->string entry-row entry-col eestate-last-op insert-string-before move-left delete-forward
+                  update-entry-colors)
+         (only-in bottega/core/ast s-name) racket/file racket/path (rename-in file/glob [glob file-glob]))
+(provide call-with-session eval-line show-line check-session replay prompt read-forms open-string path-completions
+         type-completions roles)
 
 ;; --- Ocra Scura, from the one source ---
 
@@ -170,8 +174,7 @@
 ;; sessions in ~/.banco_history, Racket colours, matching parentheses. Elsewhere (a pipe) it is read plainly.
 (define history-file (build-path (find-system-path 'home-dir) ".banco_history"))
 
-;; Tab completes a name in scope. The editor hands over the prefix only, not the line, so it cannot
-;; yet ask the checker for the type of the hole (TODO.md).
+;; expeditor's completion: every name in scope. Tab falls back to it where the type says nothing.
 (define (complete prefix)
   (values (hash-keys (current-scope)) '()))
 
@@ -209,17 +212,50 @@
           (loop (add1 i))
           (substring c 0 i)))))
 
+;; The forms of a line being written, closed: the string and the lists still open. → #f if it does not read.
+(define (read-closed s)
+  (let retry ([s (if (open-string s) (string-append s "\"") s)] [k 0])
+    (with-handlers ([exn:fail:read:eof? (λ (_) (and (< k 64) (retry (string-append s ")") (add1 k))))]
+                    [exn:fail:read? (λ (_) #f)])
+      (define in (open-input-string s))
+      (port-count-lines! in)
+      (let loop () (define x (read-syntax 'line in)) (if (eof-object? x) '() (cons x (loop)))))))
+
+;; Tab by type (ARCHITECTURE.md R2): a TODO where the word being written is, and the checker says
+;; the goal there; the candidates are the names, in scope or bound in the line, that check against
+;; it (a coercion counts: a String is a piece of argv). → the rests of the candidates that start as
+;; the word, sorted; #f if the line has no goal there (not an expression, or the type there is not known).
+(define (type-completions before after)
+  (define word (car (regexp-match #px"[^\\s()\\[\\]\"';]*$" before)))
+  (define forms (read-closed (string-append (substring before 0 (- (string-length before) (string-length word))) "TODO " after)))
+  (define found
+    (and (pair? forms)
+         (with-handlers ([goal-found? values] [exn:fail? (λ (_) #f)])
+           (parameterize ([goal-probe #t]) (infer empty-ctx (parse-expr (car forms))) #f))))
+  (and found
+       (let ([c (goal-found-ctx found)] [goal (goal-found-type found)])
+         (sort (remove-duplicates
+                (for/list ([x (append (ctx-names c) (hash-keys (current-scope)))]
+                           #:when (string-prefix? (symbol->string x) word)
+                           #:unless (regexp-match? #rx"^%" (symbol->string x))
+                           #:when (fits? (λ () (check c (s-name #f x) goal))))
+                  (substring (symbol->string x) (string-length word))))
+               string<?))))
+
 (define cycling (box '()))                        ; the completions Tab goes through, the shown one first
 
+;; Tab: a path inside a string; elsewhere the names of the goal's type, or, when the type says
+;; nothing (no goal, or no name fits), every name in scope (expeditor's).
 (define (tab ee entry c)
   (define rows (regexp-split #rx"\n" (entry->string entry)))
-  (define before (string-append (string-join (take rows (entry-row entry)) "\n") (if (zero? (entry-row entry)) "" "\n")
-                                (substring (list-ref rows (entry-row entry)) 0 (entry-col entry))))
+  (define row (entry-row entry))
+  (define before (string-append (string-join (take rows row) "\n") (if (zero? row) "" "\n")
+                                (substring (list-ref rows row) 0 (entry-col entry))))
+  (define after (string-join (cons (substring (list-ref rows row) (entry-col entry)) (drop rows (add1 row))) "\n"))
   (define p (open-string before))
   (define (put! s) (insert-string-before ee entry s))
   (cond
-    [(not p) (ee-id-completion/indent ee entry c)]
-    [(and (eq? (eestate-last-op ee) tab) (pair? (unbox cycling)) (pair? (cdr (unbox cycling))))
+    [(and (eq? (eestate-last-op ee) tab-key) (pair? (unbox cycling)) (pair? (cdr (unbox cycling))))
      (define shown (car (unbox cycling)))
      (move-left ee entry (string-length shown))
      (delete-forward ee entry (entry-row entry) (+ (entry-col entry) (string-length shown)))
@@ -227,14 +263,76 @@
      (put! (car (unbox cycling)))
      entry]
     [else
-     (define cs (path-completions p))
+     (define cs (if p (path-completions p) (or (type-completions before after) '())))
      (define common (if (null? cs) "" (common-prefix cs)))
      (set-box! cycling '())
      (cond
+       [(and (null? cs) (not p)) (ee-id-completion/indent ee entry c)]
        [(null? cs) (void)]
        [(not (string=? common "")) (put! common)]
        [else (set-box! cycling cs) (put! (car cs))])
      entry]))
+
+;; --- the line's colours, by role ---
+;; What each word does, from the scope the line is checked in, in Ocra's ANSI slots (ansi-roles):
+;; the operator of a call syn-apply, a type syn-type, a literal syn-value, TODO syn-special,
+;; parentheses and comments syn-paren (one slot), a name and a special form ink.
+;; → a vector of expeditor colours, one per character; #f if the line does not read.
+;; ponytail: a name not in scope stays ink, not cinabro: a short name (T.f written f) and a λ's
+;; variable are not in the scope, and only the elaborator knows them.
+(define binding-forms '(define λ lambda let let* data record))
+(define keywords (append binding-forms '(claim require the match match* cond else pipe auto)))
+
+(define (slot role) (cadr (assq role ansi-roles)))
+
+(define (type-name? x)                            ; a name whose values are types: Nat, List, Cmd
+  (define g (let ([n (scope-ref x)]) (and (symbol? n) (lookup n))))
+  (or (memq x '(Type Π ∀ →))
+      (and g (let loop ([t (reify 0 (global-type g))])
+               (match t [(tpi _ _ _ cod) (loop cod)] [(ttype _) #t] [_ #f])))))
+
+(define (roles s)
+  (define forms (read-closed s))
+  (define v (make-vector (string-length s) (slot 'syn-paren)))
+  (define (paint! stx color)
+    (define p (syntax-position stx))
+    (when (and p (syntax-span stx))
+      (for ([i (in-range (sub1 p) (min (string-length s) (+ p -1 (syntax-span stx))))]) (vector-set! v i color))))
+  (define (name x head?)
+    (cond [(eq? x 'TODO) (slot 'syn-special)]
+          [(memq x keywords) -1]
+          [(type-name? x) (slot 'syn-type)]
+          [head? (slot 'syn-apply)]
+          [(regexp-match? #rx"^/." (symbol->string x)) (slot 'syn-value)]   ; a path literal
+          [else -1]))
+  (define (walk stx head? binders?)
+    (define e (syntax-e stx))
+    (cond
+      [(symbol? e) (paint! stx (if binders? -1 (name e head?)))]
+      [(and (pair? e) (eq? (syntax-e (car e)) 'quote)) (paint! stx (slot 'syn-value))]
+      [(pair? e)
+       (define l (or (syntax->list stx) '()))
+       (define binding? (and (pair? l) (memq (syntax-e (car l)) binding-forms)))
+       (for ([x l] [i (in-naturals)])
+         (walk x (and (zero? i) (not binders?)) (or binders? (and binding? (= i 1)))))]
+      [(or (string? e) (number? e) (boolean? e) (char? e)) (paint! stx (slot 'syn-value))]
+      [else (void)]))
+  (and forms (for ([f forms]) (walk f #f #f)) v))
+
+(define (recolor! ee entry)
+  (define v (and (current-expeditor-color-enabled) (roles (entry->string entry))))
+  (when v (update-entry-colors ee entry v)))
+
+;; The keys that change the line repaint it by role, after expeditor's own lexical colour.
+(define ((and-recolor cmd) ee entry c) (begin0 (cmd ee entry c) (recolor! ee entry)))
+(define (bind-recoloring!)
+  (for ([c " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"])
+    (expeditor-bind-key! c (and-recolor ee-insert-self/paren)))
+  (for ([k+cmd (list (cons #\rubout ee-backward-delete-char) (cons "^H" ee-backward-delete-char)
+                     (cons "\\e[3~" ee-delete-char) (cons "^D" ee-eof/delete-char) (cons "^Y" ee-yank-kill-buffer))])
+    (expeditor-bind-key! (car k+cmd) (and-recolor (cdr k+cmd))))
+  (expeditor-bind-key! "\t" tab-key))
+(define tab-key (and-recolor tab))                 ; Tab is the last op while it cycles
 
 (define (with-reader k)
   (define in (current-input-port))
@@ -250,7 +348,7 @@
        (expeditor-set-syntax-color! (car r) (vector-ref slots (cadr (assq (cadr r) ansi-roles)))))
      (expeditor-set-syntax-color! 'identifier 'default)
      (current-expeditor-completer complete)
-     (expeditor-bind-key! "\t" tab)
+     (bind-recoloring!)
      ;; ponytail: a plain prompt; expeditor pads the rows after the first with the prompt's raw
      ;; length, escapes included (ee.rkt, phantom-prompt), and the line breaks. Colour it when fixed there.
      (define (plain s) (regexp-replace* #rx"\033\\[[0-9;]*m" s ""))

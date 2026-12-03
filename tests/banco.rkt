@@ -171,6 +171,17 @@
                                             string<?))
   (check-true (says? (session "(bind (glob \"*.go\") (λ (fs) (run (exec \"echo\" (++ (list \"x\") fs)))))") "x main.go"))
   (check-true (says? (session "(run (exec \"echo\" (list (glob \"*.go\"))))") "expected String")))
+;; Tab elsewhere: the names that check against the goal at the cursor, a λ's own included (a
+;; coercion counts); no goal (the operator's place), #f, and Tab offers every name.
+(call-with-session
+ (λ ()
+   (check-equal? (type-completions "(bind (glob \"*\") (λ (files) (wc \"-l\" fi" "") '("les"))
+   (check-equal? (type-completions "(the Nat (+ 1 " "))") '("zero"))
+   (check-false (type-completions "(wc (" ""))
+   ;; the line's colours by role: operator, type, literal (path too), parens; names and keywords ink
+   (define v (roles "(wc (the Nat x) /tmp)"))
+   (define (at i) (vector-ref v i))
+   (check-equal? (map at '(0 1 5 9 13 16 20)) (list 7 4 -1 6 -1 2 7))))
 (check-true (says? (session "(then (setenv \"BANCO_TEST\" \"visto\") (run (exec \"sh\" (list \"-c\" \"echo $BANCO_TEST\"))))") "visto"))
 (check-true (says? (session "(setenv \"A=B\" \"x\")") "not a variable name"))
 

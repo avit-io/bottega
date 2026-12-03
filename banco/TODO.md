@@ -55,18 +55,21 @@ Le cose che mancano per usarlo ogni giorno, nell'ordine in cui le farei. Il perc
       (`bottega/lib/argv.rkt`, comune con disegno): una parola, un percorso, o le parole di una
       lista, `(wc "-l" fs)`. Un `λ` si elabora dopo gli argomenti che dicono il tipo del suo
       argomento, così `(for-each (λ (f) (wc "-l" f)) fs)` vede `f : String`.
-- [ ] **Completamento con Tab, per tipo.** Si mette un `TODO` dove sta il cursore e si chiede al
-      checker l'obiettivo; le proposte sono i nomi che hanno il tipo giusto (R2). L'editor di riga
-      (expeditor) passa al completatore solo il prefisso: il Tab nostro (quello dei percorsi)
-      vede la riga, e può fare anche questo.
+- [x] **Completamento con Tab, per tipo.** Un `TODO` al posto della parola che si scrive, e il
+      checker dice l'obiettivo (`goal-probe`, R2); le proposte sono i nomi, in scope o legati nella
+      riga, che si controllano contro di esso (una coercione vale: una `String` è un pezzo di argv).
+      Dove il tipo non dice niente (al posto dell'operatore, o nessun nome va) Tab propone tutti i nomi.
+      Non propone ancora le funzioni che, applicate, danno il tipo.
 - [x] **`,plan e` e `,type e`.** Sono un'entrata sola: `e` si legge dalla stessa riga, e
       l'editor non lo chiede più.
 - [x] **Colore della riga, forma leggera.** Per tipo di parola, negli slot ANSI che Ocra dà ai
       suoi ruoli (`ansi-roles`): letterali `syn-value`, parentesi e commenti `syn-paren`, errori
       `cinabro`, nomi inchiostro.
-- [ ] **Colore della riga per ruolo.** Per ciò che fa, dopo il controllo: l'operatore
-      `syn-apply`, i tipi `syn-type` (P10). expeditor colora solo per lessico e con 16 colori:
-      serve un colore nostro della riga, come il Tab.
+- [x] **Colore della riga per ruolo.** Per ciò che fa, dallo scope della sessione: l'operatore
+      `syn-apply`, i tipi `syn-type` (P10), i letterali e i percorsi `syn-value`, `TODO`
+      `syn-special`. I tasti che cambiano la riga la ridipingono dopo il colore lessicale di expeditor.
+      Un nome fuori scope resta inchiostro, non cinabro: i nomi corti (`T.f` scritto `f`) e le
+      variabili di un `λ` li conosce solo l'elaboratore.
 
 ## Il luogo
 

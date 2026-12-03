@@ -9,7 +9,7 @@
          builtin-key-kind builtin builtin? builtin-key bind-builtin!
          coercions add-coercion!
          privileged
-         new-meta! meta-solution meta-name meta-type solve-meta!
+         new-meta! meta-solution meta-name meta-type solve-meta! metas-snapshot metas-restore!
          record-signature! signature-of
          current-schemes current-declared
          fresh-number!
@@ -154,6 +154,8 @@
 (define (meta-name id) (hole-name (hash-ref (current-metas) id)))
 (define (meta-type id) (hole-type (hash-ref (current-metas) id)))
 (define (solve-meta! id v) (set-hole-solution! (hash-ref (current-metas) id) v))
+(define (metas-snapshot) (for/list ([h (in-hash-values (current-metas))]) (cons h (hole-solution h))))
+(define (metas-restore! s) (for ([p s]) (set-hole-solution! (car p) (cdr p))))
 
 ;; --- signatures, as written ------------------------------------------------------------------
 
