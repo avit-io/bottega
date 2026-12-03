@@ -6,7 +6,8 @@
 ;; ponytail: the first error stops the module.
 
 (require racket/runtime-path racket/path racket/string racket/list racket/match syntax/modresolve
-         "core/state.rkt" "core/surface.rkt" "core/define.rkt" "core/ast.rkt" "core/eval.rkt" "core/print.rkt")
+         "core/state.rkt" "core/surface.rkt" "core/define.rkt" "core/ast.rkt" "core/eval.rkt" "core/print.rkt"
+         (only-in "core/elab.rkt" infer show empty-ctx) (only-in "core/level.rkt" levels-snapshot levels-restore!))
 (provide check-module check-file check-string call-with-checked-file call-with-prelude check-forms
          split-requires prelude?)
 
@@ -77,9 +78,28 @@
       (import-scope! (load-dependency! file loaded))))
   (parameterize ([privileged (in-library? path)]
                  [current-origin (if path (path->string (file-name-from-path path)) "<string>")])
-    (for/list ([d (parse-program declarations)])
+    (for/list ([d (with-handlers ([exn:fail:bottega:no-claim? suggest-claim]) (parse-program declarations))])
       (check-declaration d)
       (tooltip d))))
+
+;; A define without its claim: if the body's type can be inferred, the error says the claim to
+;; write, (claim x Nat). Only said: the declaration is refused as before, and nothing is kept of
+;; the attempt (its level constraints are put back).
+(define (suggest-claim e)
+  (define body (exn:fail:bottega:no-claim-body e))
+  (define levels (levels-snapshot))
+  (define type
+    (and body (with-handlers ([exn:fail? (λ (_) #f)])
+                (let-values ([(_ ty) (infer empty-ctx body)]) (show empty-ctx ty)))))
+  (levels-restore! levels)
+  (define (unsolved? d)                         ; a metavariable left, ?12: not a claim one can write
+    (cond [(symbol? d) (regexp-match? #rx"^\\?" (symbol->string d))]
+          [(pair? d) (or (unsolved? (car d)) (unsolved? (cdr d)))]
+          [else #f]))
+  (if (and type (not (unsolved? type)))
+      (let ([name (exn:fail:bottega:no-claim-name e)])
+        (at (exn:fail:bottega-where e) (oops "~a: the claim is missing; write (claim ~a ~s)" name name type)))
+      (raise e)))
 
 ;; What the editor shows on hover over a declaration: the type of the name it declares.
 ;; → (vector syntax start end text), positions from 0, as DrRacket's check-syntax wants; or #f.
