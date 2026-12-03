@@ -1,6 +1,7 @@
 # BottegaOS: un sistema omoiconico
 
-Stato: **idea, con la fattibilità provata** (2026-12-03), non implementata. Sostituisce la
+Stato: **il giro è fatto su un pezzo solo**, i servizi utente (2026-12-03), e provato in una VM; il
+resto è idea (§5). Sostituisce la
 revisione 2, che metteva al centro il luogo di ponteggio e il cronista: erano idee del lavoro, non
 del sistema, e stanno in `IDEA.md`, sopra BottegaOS.
 
@@ -32,8 +33,8 @@ Se riflessione e proiezione non arrivano, quello che resta è banco su NixOS: ut
 |---|---|
 | ciò che vedi si rilegge | vero per ciò che bottega produce e per ciò che qualcuno ha tipato al bordo (B8); il resto del sistema parla a byte. `Page` è opaca |
 | un programma si guarda prima di eseguirlo | fino al primo `bind` su dati: dopo, «per ogni risposta» (B2) |
-| il sistema si riflette | non c'è; provato su un pezzo (§4) |
-| i tipi parlano del sistema | sui piani e sui modelli sì; sul sistema vivo, provato su un pezzo (§4) |
+| il sistema si riflette | un pezzo: i servizi utente dichiarati che non girano (§5, passo 2) |
+| i tipi parlano del sistema | sui piani e sui modelli sì; sul sistema vivo, su un pezzo: nomi e porte dei servizi utente |
 
 ## 3. Nativo e facile
 
@@ -48,7 +49,7 @@ Se riflessione e proiezione non arrivano, quello che resta è banco su NixOS: ut
 
 | pezzo | prova | esito | costo |
 |---|---|---|---|
-| tabella aperta | `(data Req : … #:open)` e `(extend Req …)` nel nucleo; ogni mondo porta le sue righe; ramo `prova/tabella-aperta` | 971 test verdi, cookbook invariato, `plan.rkt` non conosce nessun mondo | un `match` su un `data` aperto ha sempre `_`; un `data` aperto non è mai vuoto |
+| tabella aperta | `(data Req : … #:open)` e `(extend Req …)` nel nucleo; ogni mondo porta le sue righe | 971 test verdi, cookbook invariato, `plan.rkt` non conosce nessun mondo | un `match` su un `data` aperto ha sempre `_`; un `data` aperto non è mai vuoto |
 | riflessione | i servizi utente di systemd (`systemctl --user list-units --output=json`) letti con `read-as` come `List Unit` e confrontati con i dichiarati | trova il solo servizio mancante, 2,3 s | ogni pezzo chiede un tipo e una fonte strutturata; `ss`, per le porte, ha solo testo |
 | proiezione | un `Machine` con il teorema «due servizi non sulla stessa porta» → JSON (`value-json`) → `systemd.user.services` in un `nixosSystem` valutato | due porte uguali: il kernel rifiuta | il canale è quello di `lib.ponteggio` |
 | VM | un `nixosTest` minimo | passa | WSL qui non ha KVM: 4,5 minuti di avvio emulato, 8 in tutto |
