@@ -75,4 +75,5 @@
 (struct d-builtin node (key name) #:transparent)
 (struct d-coercion node (name) #:transparent)       ; (coercion run)
 (struct d-open node (name) #:transparent)           ; (data D : T #:open …): other modules extend D
+(struct d-prop node (name) #:transparent)           ; (data D : (→ A Prop) …): D is a proposition
 (struct d-extend node (name constructors) #:transparent)   ; (extend D (k : T) …): constructors of an open D

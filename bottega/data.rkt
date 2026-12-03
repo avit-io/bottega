@@ -6,13 +6,12 @@
 ;;   a list            a sequence
 ;;   Nat, String, Bool themselves
 ;;   a refined literal (Port, Region, Arn, a path) its text, read back by the elaborator, proofs by auto
-;;   a proof           left out when auto gives it (tt, refl); a missing field that is a proposition
-;;                     (an equality, ⊤, ⊥, or a computed type like (So (≤? min max))) is auto again
+;;   a proof           left out: a field whose type is a proposition (eval.rkt: an equality, ⊤, ⊥, a
+;;                     data written with Prop, a pair of them); read back, the missing field is auto
 ;; Nothing is guessed: no case folding, no camelCase for kebab-case. The shape of a tool's output
 ;; (a Pod) is a declaration of whoever uses it, with the tool's names.
 ;; Writing (term->data) gives data for a projection (prospettiva's YAML, Nix's JSON); reading
 ;; (json->term) gives a term, (the A …), that the elaborator checks and the kernel checks again.
-;; ponytail: proofs are erased when they are tt or refl (what auto gives); other proofs are refused.
 ;; Data with more than one constructor with fields is written untagged, and read by its shape:
 ;; the one constructor whose required fields are all there and whose fields hold all the keys.
 ;; If the shape does not tell the cases apart, it is not read. Tag them when a tool needs it.
@@ -34,10 +33,20 @@
 
 (define (constructor-name k) (symbol->string (display-name k)))
 
+;; The explicit fields of the value t, a constructor k applied: (name type term), each type at the
+;; fields before it, so (ok (≤ lo hi)) is (≤ 1 2) here and proposition? can tell.
+(define (fields-at k t)
+  (define all (let loop ([t t] [as (quote ())]) (match t [(tapp f a _) (loop f (cons a as))] [_ as])))
+  (let loop ([kt (force (global-type (lookup k)))] [as all])
+    (match* (kt as)
+      [((vpi x vis dom _ _) (cons a rest))
+       (define more (loop (force (pi-codomain kt (evaluate (quote ()) a))) rest))
+       (if (eq? vis (quote e)) (cons (list x dom a) more) more)]
+      [(_ _) (quote ())])))
+
 ;; --- writing: a normal form → data ---
 
 (struct mapping (pairs))                          ; a record: ((field . data) …), in order
-(define erased (string->uninterned-symbol "proof"))
 (define absent (string->uninterned-symbol "nothing"))
 
 (define (spine t)                                 ; → (values head explicit-arguments)
@@ -47,7 +56,9 @@
       [(tapp f _ _) (loop f args)]
       [_ (values t args)])))
 
-(define (term->data t)
+;; T: the type of t, where the caller knows it: a proof alone is refused, not written as if it were data.
+(define (term->data t [T #f])
+  (when (and T (proposition? T)) (oops "a proof is not data: ~s" (term->sexp (quote ()) t)))
   (define-values (head args) (spine t))
   (define (is? key) (match head [(tglob n) (builtin? n key)] [_ #f]))
   (define lit (literal-of t))
@@ -56,7 +67,6 @@
         [lit (if (symbol? lit) (symbol->string lit) lit)]
         [(is? 'true) #t]
         [(is? 'false) #f]
-        [(or (is? 'tt) (is? 'refl)) erased]
         [(is? 'nothing) absent]
         [(is? 'just) (term->data (car args))]
         [(is? 'nil) '()]
@@ -65,10 +75,11 @@
          (define k (tglob-name head))
          (if (null? args)
              (constructor-name k)                   ; an enumeration
-             (mapping (for*/list ([(f a) (in-parallel (map car (fields k)) args)]
-                                  [d (in-value (term->data a))]
-                                  #:unless (or (eq? d erased) (eq? d absent)))
-                        (cons f d))))]
+             (mapping (for*/list ([f (fields-at k t)]
+                                  #:unless (proposition? (cadr f))   ; a proof is not data
+                                  [d (in-value (term->data (caddr f)))]
+                                  #:unless (eq? d absent))
+                        (cons (car f) d))))]
         [else (oops "cannot become data: ~s" (term->sexp '() t))]))
 
 ;; Data as JSON (Nix reads it with builtins.fromJSON; a tool writes it).
@@ -85,11 +96,11 @@
         (define key (string->symbol (symbol->string (car f))))
         (cond
           [(hash-has-key? j key) (json->term (cdr f) (hash-ref j key) (cons (car f) path))]
-          [(optional? (cdr f)) (if (proposition? (cdr f)) 'auto (display-name (builtin 'nothing)))]
+          [(optional? (cdr f)) (if (maybe-proposition? (cdr f)) 'auto (display-name (builtin 'nothing)))]
           [else (raise (unreadable (format "~a: the field ~a is missing" (where path) (car f))))]))))
 
 ;; A field the data may leave out: a Maybe, or a proof.
-(define (optional? T) (or (eq? (head T) (maybe-data)) (proposition? T)))
+(define (optional? T) (or (eq? (head T) (maybe-data)) (maybe-proposition? T)))
 
 (define (shape-fits? k j)
   (define names (for/list ([f (fields k)]) (string->symbol (symbol->string (car f)))))
@@ -109,11 +120,11 @@
 (define (explicit v) (match (force v) [(vglob _ sp) (for/list ([a sp] #:when (eq? (cdr a) 'e)) (car a))]))
 (define (maybe-data) (global-info (lookup (builtin 'just))))
 
-;; What the writer erases: an equality, ⊤, ⊥, or a type computed by a define (So …), whose value
-;; depends on the other fields. A data that holds data is never one.
-(define (proposition? T)
-  (define h (head T))
-  (and h (or (memq (builtin-key h) '(eq unit empty)) (global-kind? h 'def))))
+;; Reading does not have the fields' values yet, so a type computed from them, (So (≤? min max)),
+;; is not known to be a proposition (proposition?, eval.rkt): the key may be missing, auto is
+;; tried, and the elaborator refuses it if it was data after all.
+(define (maybe-proposition? T)
+  (or (proposition? T) (let ([h (head T)]) (and h (global-kind? h 'def)))))
 
 (define (json->term A j path)
   (define a (force A))

@@ -5,7 +5,7 @@
 
 (require racket/match racket/list "state.rkt" "term.rkt" "primitives.rkt" "level.rkt")
 (provide evaluate apply-value apply-spine force reify
-         pi-codomain meta-value instance-type
+         pi-codomain meta-value instance-type proposition?
          accelerate fast-operations
          (struct-out unify-failure) fail-unify)
 
@@ -165,3 +165,21 @@
     [(vtype n) (ttype n)]
     [(vstr s) (tstr s)]
     [(vnum n) (tnum n)]))
+
+;; --- propositions ---
+
+;; Whether the type v, at level l, is a proposition: its values are proofs, so a projection leaves
+;; them out (data.rkt) and auto fills them in (elab.rkt). It is one: an equality, ⊤, ⊥; a data
+;; written with Prop; a pair of propositions (×, Σ); a function into one (¬ A, a ∀). A type still
+;; to compute, (So (p x)) with x unknown, is not known to be one.
+(define (proposition? v [l 0])
+  (match (force v)
+    [(vglob n sp)
+     (cond [(memq (builtin-key n) '(eq unit empty)) #t]
+           [(prop-data? n) #t]
+           [(and (builtin? n 'sigma) (= (length sp) 2))
+            (and (proposition? (car (car sp)) l)
+                 (proposition? (apply-value (car (cadr sp)) (vvar l) 'e) (+ l 1)))]
+           [else #f])]
+    [(and p (vpi _ _ _ _ _)) (proposition? (pi-codomain p (vvar l)) (+ l 1))]
+    [_ #f]))

@@ -36,7 +36,7 @@
 (claim in? (→ Ip Cidr Bool))
 (define (in? a c) (within? (interval (Ip.n a) (add1 (Ip.n a))) (cidr-range c)))
 
-(data Cidr-apart : (→ Cidr Cidr Type)
+(data Cidr-apart : (→ Cidr Cidr Prop)
   (cidr-apart : (Π ((a Cidr) (b Cidr)) (→ (So (apart? (cidr-range a) (cidr-range b))) (Cidr-apart a b)))))
 
 (claim Disjoint-subnets (→ (List Cidr) Type))
@@ -51,5 +51,5 @@
 (claim port-range (→ Port Port Interval))  ; [a, b] as a half-open interval
 (define (port-range a b) (interval (Port.n a) (add1 (Port.n b))))
 
-(data port≠ : (→ Port Port Type)
+(data port≠ : (→ Port Port Prop)
   (port-distinct : (Π ((a Port) (b Port)) (→ (So (not (nat=? (Port.n a) (Port.n b)))) (port≠ a b)))))

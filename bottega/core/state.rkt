@@ -14,7 +14,7 @@
          record-signature! signature-of
          current-schemes current-declared
          fresh-number!
-         open-data? mark-open!
+         open-data? mark-open! prop-data? mark-prop!
          with-fresh-state)
 
 ;; --- errors ---------------------------------------------------------------------------------
@@ -64,6 +64,13 @@
 (define current-open (make-parameter (make-hasheq)))
 (define (open-data? name) (hash-ref (current-open) name #f))
 (define (mark-open! name) (hash-set! (current-open) name #t))
+
+;; A data written with Prop where its signature ends, (data ≤ : (→ Nat Nat Prop) …): its values are
+;; proofs. Prop is Type with this mark: no proof irrelevance, no universe of its own. What is a
+;; proposition is said in one place, proposition? (eval.rkt).
+(define current-props (make-parameter (make-hasheq)))
+(define (prop-data? name) (hash-ref (current-props) name #f))
+(define (mark-prop! name) (hash-set! (current-props) name #t))
 
 ;; --- names: every module has its own ---------------------------------------------------------
 
@@ -203,6 +210,7 @@
 (define (with-fresh-state thunk)
   (parameterize ([current-globals (make-hasheq)]
                  [current-open (make-hasheq)]
+                 [current-props (make-hasheq)]
                  [current-builtins (make-hasheq)]
                  [current-builtin-of (make-hasheq)]
                  [current-coercions (box '())]

@@ -189,15 +189,13 @@
      (list (make-define loc claims (syntax-e #'name) (attribute doc)
                         (list (clause (syntax-loc #'body) '() (parse-expr #'body)))))]
     [(data name:id : type #:open (k:id : kt) ...)          ; open: other modules extend it
-     (list (d-data loc (syntax-e #'name) (parse-expr #'type)
-                   (map (λ (k t) (cons k (parse-expr t))) (syntax->datum #'(k ...)) (syntax->list #'(kt ...))))
-           (d-open loc (syntax-e #'name)))]
+     (append (data-declarations loc #'name #'type #'(k ...) #'(kt ...))
+             (list (d-open loc (syntax-e #'name))))]
     [(extend name:id (k:id : kt) ...)
      (list (d-extend loc (syntax-e #'name)
                      (map (λ (k t) (cons k (parse-expr t))) (syntax->datum #'(k ...)) (syntax->list #'(kt ...)))))]
     [(data name:id : type (k:id : kt) ...)
-     (list (d-data loc (syntax-e #'name) (parse-expr #'type)
-                   (map (λ (k t) (cons k (parse-expr t))) (syntax->datum #'(k ...)) (syntax->list #'(kt ...)))))]
+     (data-declarations loc #'name #'type #'(k ...) #'(kt ...))]
     [(data name:id k ...)
      (cons (d-data loc (syntax-e #'name) (s-type #f #f)
                    (map (λ (k) (short-constructor #'name k)) (syntax->list #'(k ...))))
@@ -209,6 +207,23 @@
     [(coercion name:id) (list (d-coercion loc (syntax-e #'name)))]
     [(import m ...+) (at loc (oops "import is gone: (require bottega/lib/~a)" (car (syntax->datum #'(m ...)))))]
     [_ (at loc (oops "unknown declaration: ~s" (syntax->datum stx)))]))
+
+;; (data D : T (k : kt) …). A signature that ends in Prop is the same with Type there, and D is
+;; marked a proposition (state.rkt).
+(define (data-declarations loc name type ks kts)
+  (define-values (sig prop?) (prop-signature type))
+  (cons (d-data loc (syntax-e name) (parse-expr sig)
+                (map (λ (k t) (cons k (parse-expr t))) (syntax->datum ks) (syntax->list kts)))
+        (if prop? (list (d-prop loc (syntax-e name))) (quote ()))))
+
+(define (prop-signature stx)
+  (syntax-case stx ()
+    [x (eq? (syntax-e #'x) 'Prop) (values (datum->syntax stx 'Type stx) #t)]
+    [(head part ... result)
+     (memq (syntax-e #'head) '(→ Π ∀))
+     (let-values ([(r p?) (prop-signature #'result)])
+       (values (datum->syntax stx (append (syntax->list #'(head part ...)) (list r)) stx) p?))]
+    [_ (values stx #f)]))
 
 ;; A define without its claim: the body goes with the error, so the checker, which has the scope,
 ;; can say the claim to write (check.rkt). It never writes it: the line is the term written.

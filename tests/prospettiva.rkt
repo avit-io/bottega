@@ -45,3 +45,32 @@
       (define e `(the Values ,(json->term Values j '())))
       (define-values (t _) (infer empty-ctx (parse-expr (datum->syntax #f e))))
       (check-equal? (reify 0 (evaluate '() (zonked 0 '() t))) written (format "~a, back and forth" k)))))
+
+;; --- a proof is not data: a field whose type is a proposition is left out, whatever its proof ---
+
+(require racket/port)
+(define (json-of src name)
+  (define f (make-temporary-file "bottega-~a.rkt"))
+  (with-output-to-file f #:exists 'truncate (λ () (display src)))
+  (begin0 (with-handlers ([exn:fail? exn-message]) (value-json f name)) (delete-file f)))
+
+(define props "#lang bottega
+(require bottega/lib/text)
+(data le : (→ Nat Nat Prop)
+  (le-z : (Π ((n Nat)) (le 0 n)))
+  (le-s : (Π ((a Nat) (b Nat)) (→ (le a b) (le (add1 a) (add1 b))))))
+(record Range (lo Nat) (hi Nat) (ok (le lo hi)) (small (So (≤? hi 9))) (apart (¬ (≡ lo hi))))
+(claim r Range)
+(define r (range 1 2 auto auto auto))
+; a field whose type is computed from another, and is data: it stays
+(claim Payload (→ Bool Type))
+(define (Payload b) (if b Nat String))
+(record Tagged (number? Bool) (payload (Payload number?)))
+(claim t Tagged)
+(define t (tagged true 7))
+(claim p (le 0 1))
+(define p auto)
+")
+(check-equal? (json-of props 'r) "{\"hi\":2,\"lo\":1}")
+(check-equal? (json-of props 't) "{\"number?\":true,\"payload\":7}")
+(check-true (regexp-match? #rx"a proof is not data" (json-of props 'p)))

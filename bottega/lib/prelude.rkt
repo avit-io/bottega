@@ -153,7 +153,7 @@
     (false b)))
 
 ; Order as an inductive relation: the difference is computed on the proof, as for paths.
-(data ≤ : (→ Nat Nat Type)
+(data ≤ : (→ Nat Nat Prop)
   (≤-zero : (≤ zero n))
   (≤-succ : (→ (≤ m n) (≤ (add1 m) (add1 n)))))
 
@@ -247,7 +247,7 @@
 (builtin just just)
 
 ; (Holds p x): p holds on x. It is data and not (So (p x)), so if auto fails it says on which x.
-(data Holds : (→ (→ A Bool) A Type)
+(data Holds : (→ (→ A Bool) A Prop)
   (holds : (Π ((p (→ A Bool)) (x A)) (→ (So (p x)) (Holds p x)))))
 
 

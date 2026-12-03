@@ -14,7 +14,7 @@
   (exec String)                     ; il comando, con PORT nell'ambiente
   (port Port))
 
-(data name≠ : (→ String String Type)
+(data name≠ : (→ String String Prop)
   (name-distinct : (Π ((a String) (b String)) (→ (So (distinct? a b)) (name≠ a b)))))
 
 (claim Distinct-names (→ (List Service) Type))

@@ -135,12 +135,16 @@ vocabolari di banco, disegno, ponteggio e affresco sono già in scope.
 - **Librerie curate**: `extern` e `builtin` stanno solo nella cartella `lib` di un mondo
   (`bottega/lib`, `disegno/lib`, `banco/lib`…); un programma le richiede con `require`.
 - **Ogni modulo ha i suoi nomi**: vede quello che richiede, e una sua definizione nasconde quella
-  importata (`account` può essere la tua funzione anche se `aws` ha il costruttore `account`). Un
+  importata (`account` può essere la tua funzione anche se `aws` ha il costruttore `account`). I nomi
+  del nucleo no: `≡`, `refl`, `So`, `if` e gli altri del prelude non si ridefiniscono. Un
   nome che due moduli richiesti definiscono in modo diverso è ambiguo dove lo si usa, e il
   `require` dice quale si intende, come in Racket: `(prefix-in os: bottegaos/lib)`,
   `(only-in m x …)`, `(except-in m x …)`.
 - **Un `data` può essere aperto**: `(data Req : … #:open)`, e un altro modulo gli aggiunge
   costruttori con `(extend Req …)`. Un `match` su un `data` aperto ha sempre il caso `_`.
+- **Un `data` dice se è una proposizione**: `(data ≤ : (→ Nat Nat Prop) …)`. Oggi `Prop` è `Type`
+  con una marca: i suoi valori sono prove, quindi una proiezione verso JSON o YAML li lascia fuori.
+  Lo sono anche `≡`, `⊤`, `⊥`, una coppia di proposizioni e una funzione che ne restituisce una.
 
 Per imparare il linguaggio c'è il libro in `book/`, nove capitoli sui tipi dipendenti, con le
 soluzioni degli esercizi.

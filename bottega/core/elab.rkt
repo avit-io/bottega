@@ -457,7 +457,7 @@
             (match kt
               [(vpi _ _ dom _ _)
                (define p (force dom))
-               (cond [(not (memq (match p [(vglob n _) (builtin-key n)] [_ #f]) '(unit eq empty))) #f]
+               (cond [(not (proposition? p (ctx-level c))) #f]
                      [(builtin-type? p 'empty)
                       (oops "«~a» is not a valid ~a" (if (s-lit? e) (s-lit-value e) (show c (evaluate (ctx-env c) t))) tname)]
                      [else (define proof (auto c p))

@@ -21,6 +21,7 @@
       [(d-builtin loc key name) (at loc (check-builtin key name))]
       [(d-coercion loc name) (at loc (check-coercion name))]
       [(d-open loc name) (at loc (mark-open! (resolve name)))]
+      [(d-prop loc name) (at loc (mark-prop! (resolve name)))]
       [(d-extend loc _ _) (at loc (check-extend d))])
     (for ([n (unbox declared)]) (generalize! n))))
 
@@ -31,7 +32,7 @@
 
 (define (show-level l) (if (lvar? l) (format "a variable~a" (if (zero? (lvar-k l)) "" (format " + ~a" (lvar-k l)))) l))
 
-(define reserved-words '(→ Type _ TODO pipe auto let λ the))
+(define reserved-words '(→ Type Prop _ TODO pipe auto let λ the))
 
 ;; A name this module defines: → its internal name (state.rkt, names).
 (define (fresh-name! n)

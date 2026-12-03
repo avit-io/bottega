@@ -137,7 +137,7 @@
 ; --- all'ingresso ---
 
 ; Nessun percorso montato due volte.
-(data Path≠ : (→ Mount Mount Type)
+(data Path≠ : (→ Mount Mount Prop)
   (path-distinct : (Π ((a Mount) (b Mount)) (→ (So (distinct? (Mount.path a) (Mount.path b))) (Path≠ a b)))))
 
 (claim Distinct-paths (→ Namespace Type))

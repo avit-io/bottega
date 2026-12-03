@@ -30,7 +30,7 @@
 
 ; (⊑ p q): p lies inside q. It is inductive, so the difference is computed on the proof and the
 ; laws are proved by induction, without comparing strings.
-(data ⊑ : (→ Abs Abs Type)
+(data ⊑ : (→ Abs Abs Prop)
   (⊑-refl : (⊑ p p))
   (⊑-step : (→ (⊑ p q) (⊑ (/ p s) q))))
 
@@ -72,7 +72,7 @@
 (claim ≠ (→ Segment Segment Type))
 (define (≠ s t) (So (distinct? (Segment.name s) (Segment.name t))))
 
-(data ⋔ : (→ Abs Abs Type)
+(data ⋔ : (→ Abs Abs Prop)
   (⋔-here  : (→ (≠ s t) (⋔ (/ p s) (/ p t))))
   (⋔-left  : (→ (⋔ p q) (⋔ (/ p s) q)))
   (⋔-right : (→ (⋔ p q) (⋔ p (/ q s)))))

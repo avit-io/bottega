@@ -29,7 +29,7 @@
 (claim apart? (→ Interval Interval Bool))
 (define (apart? a b) (or (≤? (Interval.hi a) (Interval.lo b)) (≤? (Interval.hi b) (Interval.lo a))))
 
-(data Apart : (→ Interval Interval Type)
+(data Apart : (→ Interval Interval Prop)
   (apart : (Π ((a Interval) (b Interval)) (→ (So (apart? a b)) (Apart a b)))))
 
 (claim within? (→ Interval Interval Bool))  ; a lies inside b

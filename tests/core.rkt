@@ -223,3 +223,9 @@
          "string-append: the library that defines it is not required")
 ;; a library's own names stay free: missing is plan's, and a module may have its own
 (accepts "(require bottega/lib/plan)\n(claim missing Nat)\n(define missing 1)")
+
+;; --- Prop: a data that says it is a proposition (Type with a mark) ---
+
+(accepts "(data le : (→ Nat Nat Prop)\n  (le-z : (Π ((n Nat)) (le 0 n))))\n(claim t (le 0 3))\n(define t (le-z 3))")
+(rejects "(claim Prop Type)\n(define Prop Nat)" "Prop is a reserved word")
+(rejects "(claim x Prop)\n(define x 1)" "unknown name: Prop")

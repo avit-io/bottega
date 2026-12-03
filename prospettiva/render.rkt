@@ -51,7 +51,9 @@
 (define (value-json file name)
   (let ()
     (call-with-checked-file file
-      (λ () (jsexpr->string (data->jsexpr (term->data (reify 0 (evaluate '() (tglob (resolve name)))))))))))
+      (λ ()
+        (define n (resolve name))
+        (jsexpr->string (data->jsexpr (term->data (reify 0 (evaluate '() (tglob n))) (global-type (lookup n)))))))))
 
 ;; --- the environments: main applied to every constructor of its domain ---
 
