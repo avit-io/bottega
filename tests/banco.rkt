@@ -33,7 +33,7 @@
 (define echo "(claim echo Command)\n(define echo (command \"echo\"))")
 (check-true (says? (session echo "(echo \"uno\" \"due\" \"tre\")") "uno due tre"))
 (check-true (says? (session echo "(begin (echo \"a\") (echo))") "a\n"))
-(check-true (says? (session echo "(echo 3)") "3: expected Argv, found Nat"))
+(check-true (says? (session echo "(echo 3)") "3: expected Argv (or String, Abs, (List String)), found Nat"))
 ;; an argument is a piece of argv (bottega/lib/argv): a word, a path, or the words of a list
 (check-true (says? (session echo "(echo \"a\" (list \"b\" \"c\") /tmp)") "a b c /tmp\n"))
 ;; a λ is elaborated after the arguments that say its argument's type: f is a String, from xs
@@ -311,3 +311,7 @@
   (with-output-to-file f #:exists 'truncate (λ () (display "1 2")))
   (check-true (says? (in-dir (format "(load Nat ~s)" f)) "more than one term"))
   (delete-directory/files dir))
+
+;; an unknown name says the names in scope a slip away from it
+(check-true (says? (session "(gti \"status\")") "unknown name: gti; did you mean git?"))
+(check-true (says? (session "(lenght (list 1))") "did you mean length?"))

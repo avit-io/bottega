@@ -67,7 +67,7 @@
 (define (eval-line stx #:strict [strict? #f])
   (define d (syntax->datum stx))
   (with-handlers ([exn:fail:bottega? (λ (e) (set-box! (pending) (quote ()))
-                                       (if strict? (raise e) (begin (fail-line (exn-message e)) (quote rejected))))]
+                                       (if strict? (raise e) (begin (reject-line e stx) (quote rejected))))]
                   ;; a fault of banco itself, not of the line: said, and the session goes on
                   [exn:fail? (λ (e) (if strict? (raise e) (begin (fail-line (format "internal error: ~a" (exn-message e))) 'failed)))])
 
@@ -89,6 +89,25 @@
     [_ (car d)]))
 
 (define (fail-line msg) (printf "~a ~a\n" (paint 'cinabro "✗") (paint 'cinabro msg)))
+
+;; A line the checker refused. At the terminal, where it was just written, the place is marked
+;; under it, after the indicator; elsewhere (a script, a pipe) it is file:line:column.
+;;   ❯ (git 3)
+;;   ✗      ^ 3: expected Argv (or String, Abs, (List String)), found Nat
+;; ponytail: on the entry's first line only; a later line keeps line:column.
+(define (reject-line e stx)
+  (define loc (exn:fail:bottega-where e))
+  (define msg (exn-message e))
+  (cond
+    [(and loc (terminal-port? (current-output-port)) (eq? (srcloc-source loc) 'banco)
+          (equal? (srcloc-line loc) (syntax-line stx)) (srcloc-column loc))
+     (define prefix (string-append (srcloc->string loc) ": "))
+     (define col (+ (string-length indicator) (- (srcloc-column loc) (or (syntax-column stx) 0))))
+     (define span (let ([s (or (srcloc-span loc) 1)]) (if (< 0 s 60) s 1)))
+     (printf "~a~a~a ~a\n" (paint 'cinabro "✗") (make-string (max 1 (- col 1)) #\space)
+             (paint 'cinabro (make-string span #\^))
+             (paint 'cinabro (if (string-prefix? msg prefix) (substring msg (string-length prefix)) msg)))]
+    [else (fail-line msg)]))
 
 (define (evaluate-line form)
   (define-values (v ty) (compute-step form))
