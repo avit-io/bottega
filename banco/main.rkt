@@ -109,15 +109,8 @@
     [(cons 'done v) (when type-or-silent (print-value v type-or-silent)) 'done]
     [(cons 'failed f) (fail-line (failure-text f)) 'failed]))
 
-(define (failure-text f)
-  (define as (explicit f))
-  (define (s i) (vstr-s (force (list-ref as i))))
-  (cond
-    [(eq? (head f) (P 'exited)) (format "~a: exit ~a" (s 1) (vnum-n (force (car as))))]
-    [(eq? (head f) (P 'missing)) (format "~a: no such program" (s 0))]
-    [(eq? (head f) (P 'unreadable)) (format "unreadable: ~a" (s 0))]
-    [(eq? (head f) (P 'refused)) (s 0)]
-    [else (format "~s" (show-term f))]))
+;; A failure is a value (B3), and the line ✗ is its print (B8): what (attempt …) would answer.
+(define (failure-text f) (pretty (show-term f) 2))
 
 ;; --- the session as a module (P4) ---
 ;; Every line the checker accepts goes, as it was written, into ~/.local/state/banco/<issue or session>-<date>.banco,

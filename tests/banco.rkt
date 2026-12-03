@@ -55,10 +55,10 @@
 ;; bind reads the value; then stops at the first failure; attempt makes the failure a value
 (check-true (says? (session "(stdout (run (exec \"echo\" (list \"preso\"))))") "\"preso\\n\" : String"))
 (check-false (says? (session "(then (run (exec \"ls\" (list \"/non/esiste\"))) (run (exec \"echo\" (list \"dopo\"))))") "dopo"))
-(check-true (says? (session "(then (run (exec \"ls\" (list \"/non/esiste\"))) (run (exec \"echo\" (list \"dopo\"))))") "ls /non/esiste: exit 2"))
+(check-true (says? (session "(then (run (exec \"ls\" (list \"/non/esiste\"))) (run (exec \"echo\" (list \"dopo\"))))") "✗ (exited 2 \"ls /non/esiste\")"))   ; the ✗ line is the failure's print
 (check-true (says? (session "(attempt (run (exec \"ls\" (list \"/non/esiste\"))))") "(failed (exited 2 \"ls /non/esiste\")) : (Outcome Out)"))
 (check-true (says? (session "(succeeds? (run (exec \"ls\" (list \"/non/esiste\"))))") "false : Bool"))
-(check-true (says? (session "(run (exec \"non-esiste-davvero\" nil))") "non-esiste-davvero: no such program"))
+(check-true (says? (session "(run (exec \"non-esiste-davvero\" nil))") "(missing \"non-esiste-davvero\")"))
 ;; or-else is bash's ||: the second's answer is the plan's
 (check-true (says? (session "(or-else (ls \"/non/esiste\") (echo \"ripiego\"))") "ripiego"))
 (check-true (says? (session "(or-else (echo \"primo\") (echo \"mai\"))") "primo"))
@@ -88,7 +88,7 @@
 (check-true (says-term? (read-pods "[{\"name\":\"a\",\"phase\":\"CrashLoopBackOff\",\"restarts\":14,\"ready\":false,\"extra\":1}]")
                    "(list (pod #:name \"a\" #:phase CrashLoopBackOff #:restarts 14 #:ready false #:node nothing)) : (List Pod)"))
 (check-true (says? (read-pods "[{\"name\":\"a\",\"phase\":\"Unknown\",\"restarts\":0,\"ready\":true}]")
-                   "[0].phase: expected one of Running, Pending, CrashLoopBackOff, found \"Unknown\""))
+                   "[0].phase: expected one of Running, Pending, CrashLoopBackOff, found \\\"Unknown\\\""))
 (check-true (says? (read-pods "[{\"name\":\"a\",\"phase\":\"running\",\"restarts\":0,\"ready\":true}]")
                    "[0].phase: expected one of Running"))                  ; nothing is guessed: no case folding
 (check-true (says? (read-pods "[{\"name\":\"a\",\"phase\":\"Running\",\"ready\":true}]") "[0]: the field restarts is missing"))
@@ -209,7 +209,7 @@
   (putenv "PONTEGGIO_PATH" (path->string tools))
   (check-true (says? (session "(run (exec \"saluta\" nil))") "dal luogo"))
   (putenv "PATH" "")
-  (check-true (says? (session "(run (exec \"nessuno\" nil))") "nessuno: no such program")))
+  (check-true (says? (session "(run (exec \"nessuno\" nil))") "(missing \"nessuno\")")))
 (delete-directory/files tools)
 
 ;; Completing banco, in the language: files are a part of the pipe's description; a step for each
@@ -300,3 +300,14 @@
         (check-true (parameterize ([current-output-port (open-output-nowhere)] [current-error-port (open-output-nowhere)])
                       (system* (find-system-path 'exec-file) (path->string banco-main) (path->string f)))
                     (path->string f)))))
+
+;; save and load (B8): a value's print in a file, read back with its type, checked as a line
+(let* ([dir (make-temporary-directory)] [f (path->string (build-path dir "pods"))])
+  (define (in-dir . lines) (apply session rec lines))
+  (check-true (says-term? (in-dir (format "(save ~s (list (pod #:name \"a\" #:restarts 1)))" f) (format "(load (List Pod) ~s)" f))
+                          "(list (pod #:name \"a\" #:restarts 1)) : (List Pod)"))
+  (check-true (says? (file->string f) "; (List Pod), saved by banco"))
+  (check-true (says? (in-dir (format "(load (List String) ~s)" f)) "unreadable"))
+  (with-output-to-file f #:exists 'truncate (λ () (display "1 2")))
+  (check-true (says? (in-dir (format "(load Nat ~s)" f)) "more than one term"))
+  (delete-directory/files dir))

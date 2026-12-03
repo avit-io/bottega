@@ -53,6 +53,15 @@
 (claim stdout (→ (Cmd Out) (Cmd String)))
 (define (stdout c) (bind c (λ (o) (ret (Out.stdout o)))))
 
+; A value in a file, as its print (PRINCIPLES.md B8), and back with its type, checked as a line is:
+; (save "pods" ps), then (load (List Pod) "pods"). The file is a term: it reads, it diffs, it edits.
+; ponytail: load reads the file with cat, as read-as does a tool's; a request of its own if cat is missing somewhere.
+(claim save (∀ ((A Type)) (→ String A (Cmd ⊤))))
+(define (save f v) (ask (keep f v)))
+
+(claim load (Π ((A Type)) (→ String (Cmd A))))
+(define (load A f) (read-term A (stdout (run (exec "cat" (list f))))))
+
 ; A directory of the host, for Dagger: (host "src"). A relative path is from the directory the step
 ; runs in (cd), when it runs.
 (claim host (→ String Directory))
