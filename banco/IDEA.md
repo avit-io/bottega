@@ -187,7 +187,7 @@ strumento dichiarato. Fuori da un luogo resta `exec`, che lancia qualunque progr
 | tipi, controllo, calcolo | il nucleo di bottega, così com'è |
 | il piano come dato | lo schema di disegno |
 | gli strumenti disponibili | il luogo di ponteggio |
-| i colori | `affresco/ocra.rkt` |
+| i colori | `ocra/main.rkt` |
 | prompt, esecutore, lettore | nuovi, qualche centinaio di righe in tutto |
 | la regola tipo ↔ dato | quella di prospettiva, letta al contrario |
 | le forme degli strumenti (`Pod`) | dichiarazioni di chi le usa, mai in bottega |

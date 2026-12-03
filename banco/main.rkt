@@ -7,14 +7,14 @@
 ;; disegno, a process, the place of an issue. Each request goes to its world's handler.
 ;;   racket banco/main.rkt          the prompt, in Ocra Scura
 ;;   ,plan e   the plan of e, without running it      ,type e   its type      ,quit or Ctrl-D
-;; ponytail: the line is coloured as Racket (expeditor), not yet by what it does (Ocra roles, after the check).
+;; ponytail: the line is coloured by kind of word, in Ocra's ANSI slots; by what it does (the operator, a type) after the check.
 
 (require racket/match racket/list racket/string racket/port racket/pretty racket/os bottega/apply
          disegno/run ponteggio/world banco/world (only-in affresco/run)   ; the worlds: their handlers
          bottega/check bottega/core/state bottega/core/surface bottega/core/elab
          bottega/core/eval bottega/core/print bottega/core/term bottega/core/kernel json
-         (only-in affresco/ocra colors) expeditor (only-in expeditor/private/param current-expeditor-completer)
-         (only-in (submod expeditor configure) expeditor-bind-key! ee-id-completion/indent)
+         (only-in ocra colors ansi-roles) expeditor (only-in expeditor/private/param current-expeditor-completer)
+         (only-in (submod expeditor configure) expeditor-bind-key! expeditor-set-syntax-color! ee-id-completion/indent)
          (only-in expeditor/private/ee entry->string entry-row entry-col eestate-last-op insert-string-before move-left delete-forward) racket/file racket/path (rename-in file/glob [glob file-glob]))
 (provide call-with-session eval-line show-line check-session replay prompt read-forms open-string path-completions)
 
@@ -242,7 +242,13 @@
     [(and (terminal-port? in) (terminal-port? (current-output-port)))
      (current-expeditor-history (with-handlers ([void (λ (_) '())]) (file->value history-file)))
      (expeditor-configure)
-     (current-expeditor-reader (λ (in) (read-syntax 'banco in)))
+     (current-expeditor-reader read-entry)
+     ;; expeditor names the sixteen slots its own way; identifiers stay ink (its default)
+     (define slots '#(black red green yellow blue magenta cyan light-gray dark-gray light-red light-green
+                      light-yellow light-blue light-magenta light-cyan white))
+     (for ([r '((literal syn-value) (paren syn-paren) (comment syn-comment) (error cinabro))])
+       (expeditor-set-syntax-color! (car r) (vector-ref slots (cadr (assq (cadr r) ansi-roles)))))
+     (expeditor-set-syntax-color! 'identifier 'default)
      (current-expeditor-completer complete)
      (expeditor-bind-key! "\t" tab)
      ;; ponytail: a plain prompt; expeditor pads the rows after the first with the prompt's raw
@@ -254,7 +260,17 @@
        (write-to-file (take h (min 1000 (length h))) history-file #:exists 'truncate))]
     [else
      (port-count-lines! in)
-     (k (λ () (display (prompt-text)) (flush-output) (read-syntax 'banco in)))]))
+     (k (λ () (display (prompt-text)) (flush-output) (read-entry in)))]))
+
+;; A form of the prompt. ,plan e and ,type e are one entry: e is read from the same line, so the
+;; editor does not ask for it again. → (unquote plan e), or a form
+(define (read-entry in)
+  (define s (read-syntax 'banco in))
+  (match (and (syntax? s) (syntax->datum s))
+    [(list 'unquote (or 'plan 'type))
+     (define e (read-syntax 'banco in))
+     (if (eof-object? e) s (datum->syntax #f (list 'unquote (cadr (syntax->datum s)) e) s))]
+    [_ s]))
 
 ;; The init: the lines the home declares, BANCO_INIT, which the flake sets from
 ;; bottega.lib.banco { init = ./init.banco; }. A banco file; at the prompt
@@ -306,10 +322,10 @@
       [else
        (match (syntax->datum stx)
          [(list 'unquote 'quit) (loop-end saved-file)]
-         [(list 'unquote (and cmd (or 'plan 'type)))
-          (define e (next))
-          (unless (eof-object? e) (show-line cmd e))
+         [(list 'unquote (and cmd (or 'plan 'type)) _)
+          (show-line cmd (caddr (syntax-e stx)))
           (loop)]
+         [(list 'unquote (or 'plan 'type)) (fail-line ",plan e, ,type e: e on the same line") (loop)]
          [d (step! stx d save-line!) (loop)])])))
 
 (define (loop-end saved-file)

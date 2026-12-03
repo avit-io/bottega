@@ -200,7 +200,7 @@ pagina su una porta libera, e la scelta fatta lì arriva al piano come dato
 (`cookbook/affresco/pick.rkt`).
 
 La pagina è in Ocra, il sistema visivo di affresco: ocra e nero di vite, in due temi. I token
-stanno in `affresco/ocra.rkt`, che genera anche il tema Tailwind (`racket affresco/ocra.rkt
+stanno in `ocra/`, che genera anche il tema Tailwind (`racket ocra/main.rkt
 tailwind`). La sua regola, «ciò che si applica è tondo, ciò che si valuta è squadrato», è una prova:
 `ocra-shapes` controlla che un nodo abbia la classe `btn` se e solo se ha un click, e un bottone
 squadrato non compila (`rounded-iff-applies: refl: expected`).

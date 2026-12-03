@@ -94,7 +94,7 @@
 
 ;; --- Ocra: one source for the page and for Tailwind ---
 
-(require affresco/ocra json)
+(require ocra json)
 (let ([css (ocra-css)] [tw (ocra-tailwind)])
   (define (block from) (car (regexp-match (pregexp (string-append (regexp-quote from) "[^}]*")) css)))
   (for ([c colors])
