@@ -264,7 +264,7 @@
 ;; the module that runs the plan calls its own names, a done of its own does not hide the plan's.
 (define plan-names '(Cmd Req ret bind then branch or-else fail attempt ask read-as read-term
                      done failed exited missing unreadable refused
-                     process chdir environment variable matches arguments keep effect observation place page))
+                     process chdir environment variable matches arguments keep contents effect observation place page))
 (define (with-plan thunk)
   (parameterize ([current-plan (for/hasheq ([n plan-names])
                                  (values n (builtin (string->symbol (format "plan-~a" n)))))])
