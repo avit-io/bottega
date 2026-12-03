@@ -1,6 +1,6 @@
 #lang racket/base
 ;; ponteggio: il modello (l'esempio in issue.rkt, e ogni invariante rotta che lo rifiuta), la
-;; superficie di #lang ponteggio, il luogo di bottega come JSON, e la composizione di una issue
+;; luogo scritto come valore, il luogo di bottega come JSON, e la composizione di una issue
 ;; con i suoi messaggi d'errore.
 
 (require rackunit racket/file racket/string racket/list racket/runtime-path racket/port racket/system json
@@ -27,8 +27,8 @@
   (define msg (check-source src))
   (check-true (and msg (string-contains? msg expected) #t) (format "~a → ~a: expected «~a», got ~s" from to expected msg)))
 
-;; web montato due volte: lo stesso percorso
-(rejects-change "(input \"web\" \"~/src/web\"" "(input \"api\" \"~/src/web\"" "paths-ok")
+;; web montato due volte: lo stesso nome, quindi lo stesso percorso (mnt/api); lo rifiuta già il luogo
+(rejects-change "(input \"web\" \"~/src/web\"" "(input \"api\" \"~/src/web\"" "example: auto")
 ;; due servizi sulla stessa porta, da due luoghi diversi
 (rejects-change "(service \"vite\" 5173)" "(service \"vite\" 5432)" "ports-ok")
 ;; la issue chiede go 1.27, ma web si legge soltanto e resta a 1.24: ⊥, erano due issue
@@ -42,9 +42,27 @@
 
 ;; --- la superficie, e il luogo di bottega come dato ---
 
+;; Nei test un luogo si scrive a sezioni, (uses …) (tools …) (services …) (secrets …) (projection …),
+;; per brevità: place-source ne fa il ponteggio.rkt, un valore Place in #lang bottega.
+(define (place-source src)
+  (define sections (for/hasheq ([s (with-input-from-string src (λ () (for/list ([d (in-port)]) d)))])
+                     (values (car s) (cdr s))))
+  (define (section k) (hash-ref sections k '()))
+  (define (text x) (format "~s" (if (symbol? x) (symbol->string x) x)))
+  (format "#lang bottega\n(require ponteggio/lib)\n(claim the-place Place)\n(define the-place\n  (place ~a ~a ~a ~a ~a auto))\n"
+          (format "(list ~a)" (string-join (for/list ([u (section 'uses)])
+                                              (format "(input ~a ~s ~a ~a)" (text (car u)) (cadr u) (text (caddr u))
+                                                      (if (eq? (cadddr u) 'write) 'read-write 'read-only)))))
+          (format "(list ~a)" (string-join (for/list ([t (section 'tools)])
+                                              (format "(tool ~a ~s)" (text (car t)) (if (pair? (cdr t)) (cadr t) "")))))
+          (format "(list ~a)" (string-join (for/list ([s (section 'services)]) (format "(service ~a ~a)" (text (car s)) (cadr s)))))
+          (format "(list ~a)" (string-join (for/list ([s (section 'secrets)])
+                                              (if (pair? s) (format "(secret ~a true)" (text (car s))) (format "(secret ~a false)" (text s))))))
+          (let ([p (section 'projection)]) (if (null? p) "nothing" (format "(just (projection ~s ~s))" (car p) (cadr p))))))
+
 (define (place-file dir name src)
   (make-directory* (build-path dir name))
-  (display-to-file (string-append "#lang ponteggio\n" src) (build-path dir name "ponteggio.rkt") #:exists 'truncate)
+  (display-to-file (place-source src) (build-path dir name "ponteggio.rkt") #:exists 'truncate)
   (build-path dir name "ponteggio.rkt"))
 
 (define (error-of thunk) (with-handlers ([exn:fail? exn-message]) (thunk) #f))
@@ -64,12 +82,11 @@
   (says "(tools (go \"1.x\"))" "«1.x» is not a valid Version")
   (check-equal? (hash-ref (read-place (place-file dir "x" "(secrets A (B confirm))\n")) 'secrets)
                 (list (hasheq 'name "A" 'confirm #f) (hasheq 'name "B" 'confirm #t)))
-  (says "(secrets (B sempre))" "a secret is NAME, or (NAME confirm)")
-  (says "(tools (go 1.24))" "the version of go is a string")
-  (says "(services (postgres 5432) (admin 5432))" "postgres and admin are both on port 5432")
-  (says "(tool (go \"1.24\"))" "is not one of them")
-  (says "(tools (go \"1.24\"))\n(tools (node \"22\"))" "tools appears twice")
-  (says "(uses (x \"~/x\" main writable))" "x is write or read")
+  ;; la prova del luogo: niente porte, strumenti o ingressi doppi
+  (says "(services (postgres 5432) (admin 5432))" "auto")
+  (says "(tools (go \"1.24\") (go \"1.22\"))" "auto")
+  (says "(uses (x \"~/x\" main write) (x \"~/y\" main read))" "auto")
+  (says "(tools (go 1.24))" "invalid expression: 1.24")
   (delete-directory/files dir))
 
 ;; --- una issue: due repo git con il loro ponteggio.rkt, e la issue che li usa ---
@@ -86,7 +103,7 @@
   (define (issue src) (place-file dir "issue" src))
   (define (in-issue . p) (apply build-path dir "issue" p))
   (define (mounted name src)                          ; il lavoro nel montaggio
-    (display-to-file (string-append "#lang ponteggio\n" src) (in-issue "mnt" name "ponteggio.rkt") #:exists 'truncate))
+    (display-to-file (place-source src) (in-issue "mnt" name "ponteggio.rkt") #:exists 'truncate))
   (define (compose) (compose-issue (in-issue)))
   (define (names landing) (sort (for/list ([t landing]) (list (hash-ref t 'name) (hash-ref t 'version))) string<? #:key car))
   (define (uses a-access b-access)
@@ -398,7 +415,7 @@
   (check-regexp-match #rx"non si chiude, i repo non sono all'atterraggio: a dichiara go 1.22, l'atterraggio è 1.24"
                       (error-of close))
   (define a (path->string (in-issue "mnt" "a")))
-  (display-to-file "#lang ponteggio\n(tools (go \"1.24\"))\n" (build-path a "ponteggio.rkt") #:exists 'truncate)
+  (display-to-file (place-source "(tools (go \"1.24\"))\n") (build-path a "ponteggio.rkt") #:exists 'truncate)
   (check-regexp-match #rx"lavoro non committato in a" (error-of close))
   (sh a "commit" "-qam" "go 1.24")
   (check-equal? (close) '("a: il branch chiusa ha 1 commit, pronto per la PR"

@@ -8,10 +8,12 @@
 ; L'atterraggio è la versione maggiore dichiarata; si entra se l'unificazione non è ⊥ (Lands), si
 ; chiude quando ogni ingresso in scrittura è all'atterraggio (Converged).
 ;
-; Un luogo si scrive in #lang ponteggio (ponteggio/surface.rkt), che diventa un valore place:
+; Un luogo è un valore, in un file #lang bottega che si chiama ponteggio.rkt:
 ;
-;   #lang ponteggio
-;   (tools (go "1.24"))
+;   #lang bottega
+;   (require ponteggio/lib)
+;   (claim the-place Place)
+;   (define the-place (place (list) (list (tool "go" "1.24")) (list) (list) nothing auto))
 ;
 ; enter compone un luogo con i luoghi dei suoi ingressi, letti dai loro ponteggio.rkt
 ; (ponteggio/compose.rkt). Un esempio di issue scritta qui, a mano, è in issue.rkt.
@@ -44,6 +46,13 @@
     ((:: s rest) (and (all (λ (t) (not (nat=? (Port.n (Service.port s)) (Port.n (Service.port t))))) rest)
                       (ports-apart? rest)))))
 
+; Due strumenti, o due ingressi, con lo stesso nome: un nome dice una cosa sola.
+(claim names-apart? (→ (List String) Bool))
+(define (names-apart? ns)
+  (match ns
+    (nil       true)
+    ((:: n rest) (and (all (λ (m) (distinct? n m)) rest) (names-apart? rest)))))
+
 ; --- gli ingressi ---
 
 ; L'accesso decide il vincolo: chi si scrive può salire, chi si legge no.
@@ -67,7 +76,8 @@
   (services (List Service))
   (secrets (List Secret))
   (projection (Maybe Projection))
-  (ok (So (ports-apart? services))))
+  (ok (So (and (ports-apart? services)
+               (and (names-apart? (map Tool.name tools)) (names-apart? (map Input.name inputs)))))))
 
 ; --- la composizione ---
 

@@ -1,6 +1,6 @@
 # ponteggio: ambienti guidati dalle issue
 
-Stato: **passi 1 e 2 fatti** (`lib.rkt`, `surface.rkt`, `compose.rkt`, `tests/ponteggio.rkt`), il resto è idea. Viene prima dei flussi (`flussi/ARCHITECTURE.md`), che restano
+Stato: **passi 1 e 2 fatti** (`lib.rkt`, `compose.rkt`, `tests/ponteggio.rkt`), il resto è idea. Viene prima dei flussi (`flussi/ARCHITECTURE.md`), che restano
 fermi: questo documento ne è la parte `world/`, e serve anche senza agenti.
 
 Il nome: il ponteggio si monta intorno alla parete per lavorarci, senza toccarla, e si smonta a
@@ -88,16 +88,23 @@ solo, in un file solo, `ponteggio.rkt`.
 
 ```racket
 ; ~/personal/bottega/ponteggio.rkt: un luogo senza ingressi
-#lang ponteggio
-(tools (racket "9.1") (dagger "1.0.0"))
+#lang bottega
+(require ponteggio/lib)
+(claim the-place Place)
+(define the-place
+  (place (list) (list (tool "racket" "9.1") (tool "dagger" "1.0.0")) (list) (list) nothing auto))
 ```
 
 ```racket
 ; ~/issues/ocra-sito/ponteggio.rkt: un luogo con ingressi
-#lang ponteggio
-(uses (bottega "~/personal/bottega" main write)
-      (sito "~/personal/avit-io.github.io" main write))
-(tools (go "1.27"))                                  ; facoltativo: «almeno», come in un repo
+#lang bottega
+(require ponteggio/lib)
+(claim the-place Place)
+(define the-place
+  (place (list (input "bottega" "~/personal/bottega" "main" read-write)
+               (input "sito" "~/personal/avit-io.github.io" "main" read-write))
+         (list (tool "go" "1.27"))                   ; facoltativo: «almeno», come in un repo
+         (list) (list) nothing auto))
 ```
 
 È la forma di un flake: degli `inputs` e un valore, che stia in un progetto o in una directory
@@ -110,7 +117,7 @@ rifiuta. Il concetto è uno, l'uso resta semplice; se un giorno servisse, la for
 
 | che cosa | dove | forma |
 |---|---|---|
-| un luogo | `ponteggio.rkt`, nel repo o nella directory della issue | `#lang ponteggio`: `uses`, `tools`, `services`, `secrets` |
+| un luogo | `ponteggio.rkt`, nel repo o nella directory della issue | `#lang bottega`: `the-place`, un `Place` con ingressi, strumenti, servizi, segreti |
 | il lock | accanto al `ponteggio.rkt` della issue | file generato, i commit fissati degli ingressi |
 | il termine | `term.rkt`, accanto | generato: i vincoli degli ingressi al lock, unificati, con i teoremi |
 | la proiezione | `flake.nix`, accanto | generata: la devShell dell'atterraggio, poi il namespace |
@@ -126,7 +133,7 @@ ingressi sono veri senza lavoro.
 
 ### Come si apre una issue
 
-Una issue è una directory con il suo `ponteggio.rkt`, quello con `uses`.
+Una issue è una directory con il suo `ponteggio.rkt`, quello con gli ingressi.
 `nix run github:avit-io/bottega#ponteggio -- DIR` legge il `ponteggio.rkt` di ogni ingresso e
 scrive due file, da non modificare a mano:
 
@@ -141,28 +148,30 @@ scrive due file, da non modificare a mano:
 
 Uno strumento è un attributo di nixpkgs, o un pacchetto che il flake di un repo esporta (dagger
 da bottega, agda da piforge attraverso il sito). Un pacchetto senza versione, come un wrapper, si
-dichiara senza: `(agda)`, «qualunque». Il lock (passo 3) sostituirà i path con i commit.
+dichiara con la versione vuota: `(tool "agda" "")`, «qualunque». Il lock (passo 3) sostituirà i path con i commit.
 
-## 4. Il dialetto e il modello
+## 4. Il modello
 
-Un luogo si scrive in `#lang ponteggio`, a sezioni, tutte facoltative e ciascuna una volta:
+Un luogo è un valore `the-place : Place` di `ponteggio/lib.rkt`, in un file `#lang bottega`:
 
 ```racket
-#lang ponteggio
-(uses (api "~/src/api" main write)                   ; solo una issue: gli ingressi
-      (web "~/src/web" main read))
-(tools (go "1.24") (golangci-lint "1.61") (agda))    ; «almeno»; senza versione: qualunque
-(services (postgres 5432))                           ; due servizi sulla stessa porta: errore
-(secrets DB_PASSWORD)                                ; solo il nome
-(projection "github:avit-io/bottega" "lib.cantiere") ; in quale mondo vive: l'istanza (§4)
+#lang bottega
+(require ponteggio/lib)
+(claim the-place Place)
+(define the-place
+  (place (list (input "api" "~/src/api" "main" read-write)   ; solo una issue: gli ingressi
+               (input "web" "~/src/web" "main" read-only))
+         (list (tool "go" "1.24") (tool "golangci-lint" "1.61") (tool "agda" ""))   ; «almeno»; "": qualunque
+         (list (service "postgres" 5432))
+         (list (secret "DB_PASSWORD" false))                     ; solo il nome; true: chiede conferma
+         (just (projection "github:avit-io/bottega" "lib.cantiere"))   ; in quale mondo vive (§4)
+         auto))
 ```
 
-La superficie (`surface.rkt`) lo riscrive in un valore `the-place : Place` di
-`ponteggio/lib.rkt`, e il kernel lo controlla: una versione che non è una versione (`"1.x"`) è
-un errore di tipo, come una regione che non esiste. La superficie nomina, con riga e colonna,
-ciò che vede dalla forma sola (una sezione sconosciuta, un nome ripetuto, due servizi sulla
-stessa porta); il resto lo prova il kernel. `ponteggio/issue.rkt` è un esempio scritto
-direttamente con il modello.
+Il kernel lo controlla: una versione che non è una versione (`"1.x"`) è un errore di tipo, come
+una regione che non esiste. L'ultimo campo è una prova, `auto`: niente due servizi sulla stessa
+porta, niente due strumenti o due ingressi con lo stesso nome. `ponteggio/issue.rkt` ha altri
+esempi.
 
 Il tipo d'accesso decide il vincolo: chi si può scrivere può salire, chi si legge no. Teoremi:
 
@@ -303,7 +312,7 @@ più `lock`, e finché non cambiano è lo stesso.
 
 ### Il luogo non sposta i nomi, li ridefinisce
 
-Dentro la issue un repo sta dove sta sempre: `(uses (bottega "~/personal/bottega" main write))`
+Dentro la issue un repo sta dove sta sempre: `(input "bottega" "~/personal/bottega" "main" read-write)`
 dice anche il nome, e dentro `~/personal/bottega` è il worktree della issue. Fuori lo stesso nome
 resta il checkout di sempre. È il `bind` di Plan 9: un nome, un oggetto diverso secondo il
 namespace. Così ciò che si lega a un percorso continua a funzionare senza saperlo: la memoria di
@@ -432,7 +441,7 @@ socket.
 
 Le regole:
 
-- **risponde solo ai segreti dichiarati.** `(secrets GIT_EXAMPLE CLOUD_STAGING)` nel termine è la
+- **risponde solo ai segreti dichiarati.** I segreti `GIT_EXAMPLE` e `CLOUD_STAGING` dichiarati nel termine sono la
   lista che il factotum riceve all'ingresso. Una richiesta per un segreto che il luogo non
   dichiara non riceve un rifiuto ragionato: per il luogo quel segreto non esiste, come uno
   strumento fuori dall'atterraggio. La regola di Plan 9 che ponteggio già segue per i file e gli
@@ -448,7 +457,7 @@ Le regole:
 - **ogni uso è un'osservazione.** Il factotum scrive in `log` chi ha chiesto che cosa, e quando;
   `secret/<nome>` dice se il segreto c'è e quante volte è stato usato. È stato del mondo, non
   termine (§7, sopra): si guarda dopo, non cambia l'ambiente;
-- **un segreto può chiedere conferma.** Dichiarato `(secrets (CLOUD_PROD confirm))`, il factotum
+- **un segreto può chiedere conferma.** Dichiarato `(secret "CLOUD_PROD" true)`, il factotum
   non risponde finché qualcuno fuori dal luogo non dice sì: una volta, o per la sessione. Dentro
   non c'è modo di dirlo. Così un agente può lavorare in un luogo che conosce la produzione senza
   poterla usare in silenzio: l'isolamento vero non è il bind, è chi decide. **Fatto**: `confirm`
@@ -480,7 +489,7 @@ host privato con il login dell'helper di fuori assente dal luogo.
 
 Il secondo passo è ssh, che non usa l'helper (un remote `git@…`, la firma dei commit). **Fatto**:
 `secret` dice anche `{ ssh = "<chiave>"; }`, cioè `~/.ssh/<chiave>.pub`, e nel cantiere vuoto un
-segreto che si chiama come una chiave (`(secrets id_ed25519)`) vuol dire quella chiave. Il factotum
+segreto che si chiama come una chiave (`(secret "id_ed25519" false)`) vuol dire quella chiave. Il factotum
 apre un secondo socket, `agent`: un agent di confine davanti a quello di fuori, che fa vedere e
 firmare solo le chiavi dichiarate (riconosciute dal blob del loro `.pub`), lascia passare
 `session-bind` e rifiuta il resto (aggiungere, togliere, bloccare). Dentro, `SSH_AUTH_SOCK` porta
@@ -496,7 +505,7 @@ espansi sul posto, e monta quelle. Prima di questo passo ssh nel luogo non funzi
 Un luogo che non dichiara una chiave non ne ha: dentro, ssh non firma niente.
 
 Il terzo passo è aws, che ha già il suo protocollo: `credential_process`. **Fatto**: `secret` dice
-anche `{ aws = "<profilo>"; }`, e nel cantiere vuoto `(secrets aws-<profilo>)` vuol dire quel
+anche `{ aws = "<profilo>"; }`, e nel cantiere vuoto il segreto `aws-<profilo>` vuol dire quel
 profilo di `~/.aws/config`. Dentro, `~/.aws/config` è un file della porta con i soli profili
 dichiarati, la loro regione presa da fuori e, al posto delle chiavi, `credential_process =
 ponteggio aws <profilo>`; `~/.aws/credentials` non c'è. Il factotum, sullo stesso socket di git,
@@ -505,7 +514,7 @@ e dà il JSON al solo processo che l'ha chiesto. Quali profili, e con che nomi, 
 bottega non ne conosce nessuno.
 
 Il quarto è kube, e qui il factotum fa il lavoro intero. **Fatto**: `secret` dice anche `{ kube =
-"<nome>"; }`, e nel cantiere vuoto `(secrets kube-<nome>)` vuol dire `~/.kube/<nome>.config` (un
+"<nome>"; }`, e nel cantiere vuoto il segreto `kube-<nome>` vuol dire `~/.kube/<nome>.config` (un
 file per cluster) o, se non c'è, il contesto `<nome>` di `~/.kube/config`. Dentro, `~/.kube/config`
 è un file della porta: per ogni kubeconfig dichiarato il cluster (server e CA, che non sono
 segreti) e, al posto dell'utente, solo un plugin `exec`, `ponteggio kube <nome>`. **Nel luogo non
@@ -529,8 +538,8 @@ ambienti descrivono dove.
    b. una issue vera con due repo, le dichiarazioni lette dai repo, proiettata in una `devShell`
       con l'atterraggio; provato con bottega e il sito;
    c. il luogo (§3, §4): `Version` come letterale (`"1.24"`, come `Port` e `Ip`); `Place` al
-      posto di `Environment` e `Issue`; `#lang ponteggio` con `uses`, `tools`, `services`,
-      `secrets`, `projection`, le prove implicite, errori che nominano ciò che non va; la
+      posto di `Environment` e `Issue`; un luogo scritto come valore `Place`, con le sue prove (`auto`; il `#lang ponteggio` a
+      sezioni c'è stato, ed è sparito: un mondo non porta una notazione sua); la
       proiezione scelta nel luogo, non fissa in `compose`. Fatto;
 3. il lock e il namespace: il ref degli ingressi diventa vero (lock, worktree in `mnt/`); l'ambiente
    vede solo i montaggi (bwrap); `term`, `landing`, `check/`, `status`. Fatto, con un `enter` minimo

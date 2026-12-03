@@ -28,14 +28,6 @@
               (equal? (simplify-path (build-path world 'up)) root)))))
 
 
-;; A notation (PRINCIPLES.md L5): #lang X reads a file with X/surface.rkt's surface, a procedure
-;; from the module's forms to bottega forms (ponteggio: (tools (go "1.24")) becomes a Place), if
-;; X has one. It says how a file is read, never what it means; any module may require any other.
-(define (surface-of lang)
-  (with-handlers ([exn:fail:filesystem:missing-module? (λ (_) values)]
-                  [exn:fail:contract? (λ (_) values)])          ; X/surface.rkt without a surface
-    (dynamic-require (string->symbol (format "~a/surface" lang)) 'surface)))
-
 ;; --- reading ---
 
 ;; The forms of a module file, after its #lang line.
@@ -43,9 +35,8 @@
   (call-with-input-file path
     (λ (in)
       (port-count-lines! in)
-      (define lang (let ([m (regexp-match #px"^#lang ([a-z]+)[ \t]*$" (read-line in))]) (and m (cadr m))))
-      (unless lang (error 'bottega "~a: not a bottega module" path))
-      ((surface-of lang) (read-forms path in)))))
+      (unless (regexp-match? #px"^#lang bottega[ \t]*$" (read-line in)) (error 'bottega "~a: not a bottega module" path))
+      (read-forms path in))))
 
 (define (read-forms name in)
   (let loop ([acc '()])
