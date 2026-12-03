@@ -1,8 +1,8 @@
 # Ricette di banco
 
-Script `#lang banco` piccoli, uno per idea, in ordine. Si provano dalla loro directory:
+Script di banco piccoli, uno per idea, in ordine. Si provano dalla loro directory:
 
-    racket 01-ciao.rkt        # o banco 01-ciao.rkt
+    banco 01-ciao.banco        # o ./01-ciao.banco
 
 Ogni script si controlla tutto prima di eseguire: una riga che non si tipa non fa partire niente.
 

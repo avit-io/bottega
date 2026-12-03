@@ -14,7 +14,7 @@
          bottega/check bottega/core/state bottega/core/surface bottega/core/elab
          bottega/core/eval bottega/core/print bottega/core/term bottega/core/kernel json
          (only-in affresco/ocra colors) expeditor (only-in expeditor/private/param current-expeditor-completer) racket/file racket/path (rename-in file/glob [glob file-glob]))
-(provide call-with-session eval-line show-line check-session replay prompt)
+(provide call-with-session eval-line show-line check-session replay prompt read-forms)
 
 ;; --- Ocra Scura, from the one source ---
 
@@ -48,7 +48,7 @@
 
 (define (N x) (hash-ref (names) x))
 
-;; Checking only: the lines are checked and computed, and nothing runs (#lang banco, at compile time).
+;; Checking only: the lines are checked and computed, and nothing runs (a script, before its first line).
 (define check-only? (make-parameter #f))
 (define quiet? (make-parameter #f))             ; the init's declarations are not announced
 
@@ -111,15 +111,14 @@
     [else (format "~s" (show-term f))]))
 
 ;; --- the session as a module (P4) ---
-;; Every line the checker accepts goes, as it was written, into ~/.local/state/banco/<issue or session>-<date>.rkt, a
-;; #lang banco module. Compiling it (raco make) checks every line and runs nothing; running it
-;; (racket file) checks every line first, then runs them in order, as the prompt did. A line the
+;; Every line the checker accepts goes, as it was written, into ~/.local/state/banco/<issue or session>-<date>.banco,
+;; a banco script: running it (banco file) checks every line first, then runs them in order, as the prompt did. A line the
 ;; world made fail does not stop the others, as at the prompt; the exit code says it happened.
 
 (define (session-file)
   (define d (seconds->date (current-seconds)))
   (build-path (or (getenv "XDG_STATE_HOME") (build-path (find-system-path 'home-dir) ".local" "state")) "banco"
-              (format "~a-~a-~a-~a-~a~a~a-~a.rkt" (or (getenv "PONTEGGIO_ISSUE") "session") (date-year d) (pad (date-month d)) (pad (date-day d))
+              (format "~a-~a-~a-~a-~a~a~a-~a.banco" (or (getenv "PONTEGGIO_ISSUE") "session") (date-year d) (pad (date-month d)) (pad (date-day d))
                       (pad (date-hour d)) (pad (date-minute d)) (pad (date-second d)) (getpid))))   ; the pid: two sessions in the same second
 (define (pad n) (if (< n 10) (format "0~a" n) (number->string n)))
 
@@ -131,7 +130,7 @@
    (λ (data)
      (unless started?
        (make-directory* (let-values ([(dir _ __) (split-path file)]) dir))
-       (call-with-output-file file (λ (o) (fprintf o "#lang banco\n; a banco session, as it was written at the prompt\n")))
+       (call-with-output-file file (λ (o) (fprintf o "#!/usr/bin/env banco\n; a banco session, as it was written at the prompt\n")))
        (set! started? #t))
      (call-with-output-file file #:exists 'append
        (λ (o) (for ([d data]) (newline o) (pretty-write d o)))))
@@ -194,7 +193,7 @@
      (k (λ () (display (prompt-text)) (flush-output) (read-syntax 'banco in)))]))
 
 ;; The init: the lines the home declares, BANCO_INIT, which the flake sets from
-;; bottega.lib.banco { init = ./banco.rkt; }. A #lang banco file, so raco make checks it; at the prompt
+;; bottega.lib.banco { init = ./init.banco; }. A banco file; at the prompt
 ;; its lines are read before the first one written, as if written there: the vocabulary of the
 ;; home is the user's own definitions, checked like any other line. They open the saved session too,
 ;; so the session runs again with what it had in scope. A line of it that does not check is said, and
@@ -204,13 +203,15 @@
   (cond
     [(or (not f) (string=? f "")) '()]
     [(not (file-exists? f)) (fail-line (format "init ~a: no such file" f)) '()]
-    [else
-     (call-with-input-file f
-       (λ (in)
-         (port-count-lines! in)
-         (when (regexp-match-peek #rx"^#lang " in) (read-line in))
-         (with-handlers ([exn:fail:read? (λ (e) (fail-line (exn-message e)) '())])
-           (let loop () (define s (read-syntax f in)) (if (eof-object? s) '() (cons s (loop)))))))]))
+    [else (with-handlers ([exn:fail:read? (λ (e) (fail-line (exn-message e)) '())]) (read-forms f))]))
+
+;; The forms of a banco file (the init, a script, a saved session): a first line #! is skipped.
+(define (read-forms f)
+  (call-with-input-file f
+    (λ (in)
+      (port-count-lines! in)
+      (when (regexp-match-peek #rx"^#!" in) (read-line in))
+      (let loop () (define s (read-syntax f in)) (if (eof-object? s) '() (cons s (loop)))))))
 
 ;; Ctrl-C stops the line that is running (its processes get the signal from the terminal), not banco.
 (define (repl next)
@@ -251,7 +252,7 @@
   (when (saved-file) (printf "~a\n" (paint 'ink-muted (format "session: ~a" (saved-file))))))
 
 ;;   racket banco/main.rkt           the prompt
-;;   racket banco/main.rkt FILE ARG… a #lang banco script: checked whole, then run (also as #!/usr/bin/env banco);
+;;   racket banco/main.rkt FILE ARG… a script: checked whole, then run (also as #!/usr/bin/env banco);
 ;;                                   the ARGs are the script's (args)
 (define (prompt) (call-with-session (λ () (with-reader repl))))
 
@@ -259,5 +260,7 @@
   (match (current-command-line-arguments)
     [(vector) (prompt)]
     [(vector file args ...)
+     (define forms (with-handlers ([exn:fail? (λ (e) (fail-line (exn-message e)) (exit 1))]) (read-forms file)))
      (parameterize ([current-command-line-arguments (list->vector args)])
-       (dynamic-require `(submod (file ,(path->string (path->complete-path file))) main) #f))]))
+       (exit (with-handlers ([exn:fail:bottega? (λ (e) (fail-line (exn-message e)) 1)])   ; a line that does not check: nothing ran
+               (if (replay forms) 0 1))))]))

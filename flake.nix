@@ -57,7 +57,7 @@
                     disegno/run.rkt disegno/lib/*.rkt \
                     affresco/run.rkt affresco/lib/*.rkt \
                     ponteggio/language.rkt ponteggio/lang/reader.rkt ponteggio/world.rkt ponteggio/lib/*.rkt \
-                    banco/main.rkt banco/language.rkt banco/lang/reader.rkt banco/lib/*.rkt
+                    banco/main.rkt banco/lib/*.rkt
         '';
         installPhase = ''
           mkdir -p $out/share/bottega
@@ -69,8 +69,8 @@
 
       # banco, with its home: the packages whose programs are names inside a ponteggio place too,
       # beside the place's own tools (banco/ARCHITECTURE.md, P5). Declared, so it is reproduced.
-      #   bottega.lib.banco { home = [ pkgs.git pkgs.tmux my-neovim ]; init = ./banco.rkt; }
-      # init: a #lang banco file of the user's own definitions, read before the first line (main.rkt).
+      #   bottega.lib.banco { home = [ pkgs.git pkgs.tmux my-neovim ]; init = ./init.banco; }
+      # init: a banco file of the user's own definitions, read before the first line (main.rkt).
       # dagger and bottega's engine are there for the session banco opens at the first step of Dagger.
       banco = { home ? [ ], init ? null }:
         pkgs.runCommand "banco" { nativeBuildInputs = [ pkgs.makeWrapper ]; meta.mainProgram = "banco"; } ''

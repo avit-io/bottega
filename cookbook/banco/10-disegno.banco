@@ -1,4 +1,4 @@
-#lang banco
+#!/usr/bin/env banco
 ; 10 — disegno in banco: una pipeline di Dagger è un termine come gli altri, senza require, e si
 ; mescola ai processi. Qui hello si compila in un container e si esporta in bin/; il passo dopo è
 ; un processo che lo esegue. Serve un motore Dagger: la sessione si apre al primo passo che la

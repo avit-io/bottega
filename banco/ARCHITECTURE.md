@@ -80,9 +80,9 @@ Qui sta l'omoiconicità: il codice che si scrive al prompt è lo stesso dato che
 riceve, e lo stesso che si salva (P4). Non c'è un linguaggio di scripting a parte dal linguaggio
 interattivo, né un linguaggio di configurazione a parte da quello dei comandi.
 
-**P4. La sessione è un modulo.** Ogni riga accettata va in coda a un file `#lang banco`. La
-cronologia non è un log: è un programma, che si ricontrolla (`raco make`) e si riesegue
-(`racket session.rkt`). Le `define` restano, e una sessione buona diventa uno script senza
+**P4. La sessione è uno script.** Ogni riga accettata va in coda a un file di banco. La
+cronologia non è un log: è un programma, che si riesegue (`banco session.banco`) e si ricontrolla
+tutto prima che parta la prima riga. Le `define` restano, e una sessione buona diventa uno script senza
 riscriverla. Una riga rifiutata dal checker non entra.
 
 **P5. I nomi dei comandi sono gli strumenti del luogo.** Una shell di oggi cerca nel `PATH` al
@@ -334,5 +334,5 @@ già: l'atterraggio), e un comando tipato potrà chiederla nella sua `claim`. No
 2. `Cmd Out` e il realizzatore locale: `exec`, `into`, `then`, `to-file`, `branch`; `,plan`;
 3. `Cmd A`: `read-as` (il lettore generico, inverso di prospettiva), `bind`, e un primo strumento
    tipato davvero (`go list -json`), con l'uscita stampata come termine;
-4. la sessione come modulo `#lang banco`;
+4. la sessione come script;
 5. gli strumenti del luogo come nomi (P5), e la porta di ponteggio che apre banco.

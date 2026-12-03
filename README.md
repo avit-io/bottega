@@ -110,7 +110,7 @@ elemento di una lista, `each` ne raccoglie le risposte; `lines` e `trim` taglian
 Quale eseguibile è un nome lo dice il mondo quando il passo parte: dentro un luogo di ponteggio
 prima gli strumenti della issue, poi quelli della casa (`bottega.lib.banco { home = [ pkgs.git ]; }`),
 poi il `PATH`. Anche un percorso relativo, come `(host "src")`, è dalla directory in cui il passo
-gira. Il vocabolario personale si dichiara: `init = ./banco.rkt` è un file `#lang banco` di
+gira. Il vocabolario personale si dichiara: `init = ./init.banco` è un file di
 definizioni, letto prima della prima riga. Tab completa i nomi in scope; si esce con `,quit` o
 Ctrl-D. I vocabolari degli altri mondi sono già lì, senza `require`:
 
@@ -125,7 +125,10 @@ false : Bool
 banco> (enter "issues/42")                                                       ; il luogo di una issue (ponteggio)
 ```
 
-La sessione si salva come modulo `#lang banco`, che si ricontrolla e si riesegue.
+La sessione si salva come script, che si riesegue con `banco file`: ogni riga si ricontrolla
+prima che parta la prima. Uno script è lo stesso: `banco f`, o `#!/usr/bin/env banco` in testa,
+con l'avvio della shell e i suoi vocabolari. Un file `#lang bottega` invece nomina ciò che usa con
+i `require`.
 
 ```
 bottega/core/   il nucleo: superficie, elaborazione, kernel, definizioni

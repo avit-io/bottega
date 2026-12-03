@@ -1,6 +1,6 @@
-#lang banco
+#!/usr/bin/env banco
 ; 01 — Una riga è un termine. Un comando dichiarato è una funzione dei suoi argomenti: echo, ls e
-; git li dichiara banco (banco/lib/posix.rkt). Si prova con: racket 01-ciao.rkt
+; git li dichiara banco (banco/lib/posix.rkt). Si prova con: banco 01-ciao.banco
 
 (echo "ciao" "banco")
 (ls "-1" ".")
