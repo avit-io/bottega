@@ -67,12 +67,22 @@
                     (+ indent 1)))                        ; a long head: one column in
      (define (unit u) (string-append (car u) (pretty (cdr u) (+ at (string-length (car u))))))
      (define pad (make-string at #\space))
-     (if (null? units)
-         flat
+     (cond
+       [(null? units) flat]
+       [(and (= at (+ indent 2 (string-length head))) (andmap (λ (u) (and (string=? (car u) "") (not (pair? (cdr u))))) units))
+        ;; atoms only, (list "get" "pods" "-o" "json"): the line is filled before it breaks
+        (define-values (lines last)
+          (for/fold ([lines '()] [line ""]) ([u units])
+            (define s (format "~s" (cdr u)))
+            (cond [(string=? line "") (values lines s)]
+                  [(<= (+ at (string-length line) 1 (string-length s)) width) (values lines (string-append line " " s))]
+                  [else (values (cons line lines) s)])))
+        (string-append "(" head " " (string-join (reverse (cons last lines)) (string-append "\n" pad)) ")")]
+       [else
          (string-append "(" head
                         (if (= at (+ indent 1)) (string-append "\n" pad) " ")
                         (string-join (map unit units) (string-append "\n" pad))
-                        ")"))]))
+                        ")")])]))
 
 ;; eval: a form → (values its value, its type).
 (define (compute form)

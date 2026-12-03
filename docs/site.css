@@ -1,0 +1,23 @@
+/* Scribble's manual, in Ocra: every colour and font is a token of ocra.css (racket ocra/main.rkt css),
+   which comes first. Only where things go is said here. */
+body, .maincolumn, .main, .tocset, .tocview, .tocsub, .versionbox, .navsettop, .navsetbottom {
+  background: var(--surface); color: var(--ink); font-family: var(--font-serif);
+}
+.maincolumn { font-size: 19px; line-height: 31px; }
+h1, h2, h3, h4, .tocviewtitle, .tocviewlink, .tocviewselflink, .version {
+  font-family: var(--font-display); color: var(--ink);
+}
+a, a:visited, .tocviewlink, .tocsubseclink { color: var(--syn-apply); }
+.tocset { border-right: 1px solid var(--line); }
+.tocviewselflink { background: var(--selection); }
+.navsettop, .navsetbottom, .nonavigation, .navleft, .navright, .nosearchform { background: var(--surface-raised); color: var(--ink-muted); }
+.stt, tt, code, .SVerbatim { font-family: var(--font-mono); font-size: 0.85em; }
+.boxed { background: var(--surface-raised); border: none; }
+.boxed td { padding: var(--space-1) var(--space-2); }
+
+/* An example: a banco session, checked while the site was built. */
+pre.bottega-example, .SVerbatim {
+  background: var(--surface-sunken); color: var(--ink); font: 400 15px/24px var(--font-mono);
+  padding: var(--space-4) var(--space-6); overflow-x: auto; white-space: pre; border-radius: var(--radius-0);
+}
+.versionbox { display: none; }   /* Racket's version: not bottega's */

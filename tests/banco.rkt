@@ -320,3 +320,8 @@
 (check-true (says? (session "(define x 1)") "x: the claim is missing; write (claim x Nat)"))
 (check-true (says? (session "(define (f y) y)") "f: the claim is missing, (claim f type)"))
 (check-true (says? (session "(define x 1)" "x") "unknown name: x"))
+
+;; a long list of atoms fills its lines before it breaks, as Lisp lays it out
+(let ([out (session (format "(list ~a)" (string-join (for/list ([i 30]) (format "\"word-~a\"" i)))))])
+  (check-true (says-term? out "(list \"word-0\" \"word-1\""))
+  (check-true (regexp-match? #px"\n +\"word-[0-9]+\" \"word-[0-9]+\"" out)))
