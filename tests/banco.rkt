@@ -1,7 +1,7 @@
 #lang racket/base
 ;; banco: a line is checked before anything runs, a plan runs, and every failure is a value.
 
-(require rackunit racket/port racket/string racket/file racket/path racket/runtime-path racket/system banco/main)
+(require rackunit racket/port racket/string racket/list racket/file racket/path racket/runtime-path racket/system banco/main)
 
 ;; The output of a session made of these lines (colours are off: the output is not a terminal).
 (define (session . lines)
@@ -331,3 +331,40 @@
 (let ([out (session (format "(list ~a)" (string-join (for/list ([i 30]) (format "\"word-~a\"" i)))))])
   (check-true (says-term? out "(list \"word-0\" \"word-1\""))
   (check-true (regexp-match? #px"\n +\"word-[0-9]+\" \"word-[0-9]+\"" out)))
+
+;; Order properties (bottega/lib/plan.rkt): a request counts as done only if it succeeded. Tests
+;; before the deploy holds with then, and is refused with attempt or or-else, which go on after a failure.
+(define theorem-lines (list
+  "(claim go Command)"
+  "(define go (command \"go\"))"
+  "(claim kubectl Command)"
+  "(define kubectl (command \"kubectl\"))"
+  "(claim release (Cmd Out))"
+  "(define release (then (go \"test\" \"./...\") (then (git \"push\") (kubectl \"apply\" \"-f\" \"k8s/\"))))"
+  "(claim tested (Precedes (program? \"go\" \"test\") (program? \"kubectl\" \"apply\") release))"
+  "(define tested auto)"
+  "(claim careless (Cmd Out))"
+  "(define careless (then (attempt (go \"test\" \"./...\")) (kubectl \"apply\" \"-f\" \"k8s/\")))"
+  "(claim careless-refused (¬ (Precedes (program? \"go\" \"test\") (program? \"kubectl\" \"apply\") careless)))"
+  "(define careless-refused auto)"
+  "(claim fallback (Cmd Out))"
+  "(define fallback (or-else (go \"test\" \"./...\") (kubectl \"apply\" \"-f\" \"k8s/\")))"
+  "(claim fallback-refused (¬ (Precedes (program? \"go\" \"test\") (program? \"kubectl\" \"apply\") fallback)))"
+  "(define fallback-refused auto)"
+  "(claim guarded (Cmd Out))"
+  "(define guarded (or-else (then (go \"test\" \"./...\") (kubectl \"apply\" \"-f\" \"k8s/\")) (fail \"tests failed\")))"
+  "(claim guarded-ok (Precedes (program? \"go\" \"test\") (program? \"kubectl\" \"apply\") guarded))"
+  "(define guarded-ok auto)"
+))
+(check-not-exn (λ () (parameterize ([current-output-port (open-output-nowhere)]) (check-session (apply forms theorem-lines)))))
+(check-true (says? (apply session (append (take theorem-lines 10)
+                                          (list "(claim careless-ok (Precedes (program? \"go\" \"test\") (program? \"kubectl\" \"apply\") careless))"
+                                                "(define careless-ok auto)")))
+                   "reduces to ⊥"))   ; an attempt goes on after the tests fail
+;; stdout transforms the answer (fmap) and chooses nothing: a plan that reads it still has its histories.
+(check-not-exn (λ () (parameterize ([current-output-port (open-output-nowhere)])
+                       (check-session (apply forms (append (take theorem-lines 4)
+                                                           (list "(claim read-then (Cmd Out))"
+                                                                 "(define read-then (then (stdout (go \"test\" \"./...\")) (kubectl \"apply\" \"-f\" \"k8s/\")))"
+                                                                 "(claim read-then-ok (Precedes (program? \"go\" \"test\") (program? \"kubectl\" \"apply\") read-then))"
+                                                                 "(define read-then-ok auto)")))))))

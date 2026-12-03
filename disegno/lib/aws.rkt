@@ -83,14 +83,15 @@
 (claim written (→ Event (List Abs)))
 (define (written n)
   (match n
-    ((did e) (parameter-of e))
+    ((did (effect e))   (parameter-of e))
+    ((tried (effect e)) (parameter-of e))
     (_ (list))))
 
 (claim parameters (→ (Export Dir) (List Abs)))
 (define (parameters p) (concat-map (concat-map written) (histories p)))
 
-(claim ssm? (→ Effect Bool))               ; an output writing a parameter (like aws-command? "ssm" "put-parameter")
-(define (ssm? e) (any? (λ (_) true) (parameter-of e)))
+(claim ssm? (→ Event Bool))                ; an output writing a parameter (like aws-command? "ssm" "put-parameter")
+(define ssm? (effect? (λ (e) (any? (λ (_) true) (parameter-of e)))))
 
 ; Every parameter the plan can write lies under r.
 (claim Parameters-within (→ Abs (Export Dir) Type))
@@ -98,11 +99,12 @@
 
 ; An output running a CLI command: (aws-command? "s3" "sync"). For Before and Precedes:
 ; (Before test? (aws-command? "s3" "sync") p), no publishing before the test.
-(claim aws-command? (→ String String Effect Bool))
-(define (aws-command? svc op n)
+(claim aws-command? (→ String String Event Bool))
+(define (aws-command? svc op)
+  (effect? (λ (n)
   (match n
     ((apply! _ (:: (arg-text a) (:: (arg-text b) (:: (arg-text c) _)))) (and (same? a "aws") (and (same? b svc) (same? c op))))
-    (_ false)))
+    (_ false)))))
 
 ; --- S3: a bucket and a prefix, s3://bucket/site; a directory of the plan is published ---
 

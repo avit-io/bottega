@@ -48,11 +48,12 @@
     ((arg-text s) (not (distinct? env s)))
     ((arg-path _) false)))
 
-(claim targets? (→ String Effect Bool))
-(define (targets? env n)
+(claim targets? (→ String Event Bool))
+(define (targets? env)
+  (effect? (λ (n)
   (match n
     ((apply! _ args) (any? (names? env) args))
-    (_              false)))
+    (_              false)))))
 
 (claim test-prima-del-deploy (Π ((src Dir)) (Before test? apply? (rilascio src))))
 (define (test-prima-del-deploy src) auto)

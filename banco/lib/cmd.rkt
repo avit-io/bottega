@@ -51,7 +51,7 @@
     ((:: x xs) (then (f x) (for-each f xs)))))
 
 (claim stdout (→ (Cmd Out) (Cmd String)))
-(define (stdout c) (bind c (λ (o) (ret (Out.stdout o)))))
+(define (stdout c) (fmap Out.stdout c))
 
 ; A value in a file, as its print (PRINCIPLES.md B8), and back with its type, checked as a line is:
 ; (save "pods" ps), then (load (List Pod) "pods"). The file is a term: it reads, it diffs, it edits.
@@ -69,3 +69,20 @@
 ; The arguments the script was run with (banco script.rkt a b), none at the prompt.
 (claim args (Cmd (List String)))
 (define args (ask arguments))
+
+; For order properties (bottega/lib/plan.rkt): a pipe that runs a program with this first argument,
+; anywhere in it. The program is the name the plan asks for, not the bottega name: (define go
+; (command "go")) is transparent. (Precedes (program? "go" "test") (program? "kubectl" "apply") release)
+(claim runs? (→ String String Proc Bool))
+(define (runs? name arg p)
+  (match p
+    ((exec n (:: a _))  (and (same? n name) (same? a arg)))
+    ((exec _ nil)       false)
+    ((into a b)         (or (runs? name arg a) (runs? name arg b)))
+    ((write-to _ q)     (runs? name arg q))
+    ((append-to _ q)    (runs? name arg q))
+    ((read-from _ q)    (runs? name arg q))
+    ((errors-to _ q)    (runs? name arg q))))
+
+(claim program? (→ String String Event Bool))
+(define (program? name arg) (process? (runs? name arg)))
