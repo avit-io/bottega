@@ -88,7 +88,7 @@
 ;; in one scope: it imports the prelude once, then passes #:prelude #f.
 (define (check-forms path forms loaded #:prelude [with-prelude? (not (prelude? path))])
   (define-values (specs declarations) (split-requires forms))
-  (when with-prelude? (import-scope! (load-dependency! prelude-path loaded)))
+  (when with-prelude? (import-prelude! loaded))
   (for ([s specs])
     (at (syntax-loc s)
       (define file (with-handlers ([exn:fail? (λ (_) #f)])
@@ -152,4 +152,10 @@
 
 ;; For tests that look inside: a fresh state with the prelude loaded.
 (define (call-with-prelude thunk)
-  (with-fresh-state (λ () (import-scope! (load-dependency! prelude-path (make-hash))) (thunk))))
+  (with-fresh-state (λ () (import-prelude! (make-hash)) (thunk))))
+
+;; The prelude comes in sealed: its names cannot be redefined (state.rkt).
+(define (import-prelude! loaded)
+  (define s (load-dependency! prelude-path loaded))
+  (seal! s)
+  (import-scope! s))

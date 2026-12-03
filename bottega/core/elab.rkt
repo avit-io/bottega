@@ -292,8 +292,8 @@
 ;; (list a b) is (:: a (:: b nil)).
 (define (list->conses loc items)
   (unless (builtin 'cons) (oops "lists need the list builtins"))
-  (for/foldr ([acc (s-name loc (builtin 'nil))]) ([x items])
-    (s-app loc (s-name loc (builtin 'cons)) (list x acc))))
+  (for/foldr ([acc (s-name loc (name-of (builtin 'nil)))]) ([x items])
+    (s-app loc (s-name loc (name-of (builtin 'cons))) (list x acc))))
 
 ;; /out is (/ root "out"); built directly, so a let binding root does not capture it.
 (define (path-term c x)
@@ -426,7 +426,7 @@
   (unless fields (oops "«~a» is not a valid ~a" s (vglob-name want)))
   (define k (car (global-info (lookup (vglob-name want)))))
   (define holes (make-list (- (length (explicit-args k)) (length fields)) (s-auto #f)))
-  (check empty-ctx (s-app #f (s-name #f k) (append (map (λ (v) (s-lit #f v)) fields) holes)) want))
+  (check empty-ctx (s-app #f (s-name #f (name-of k)) (append (map (λ (v) (s-lit #f v)) fields) holes)) want))
 
 ;; "bin/hello" expected as a Rel is a vector: (step (step here "bin") "hello").
 (define (rel-term c s)
@@ -492,7 +492,7 @@
 (define (auto c ty)
   (define v (force ty))
   (cond [(builtin-type? v 'unit) (tglob (builtin 'tt))]
-        [(builtin-type? v 'eq) (check c (s-name #f (builtin 'refl)) ty)]
+        [(builtin-type? v 'eq) (check c (s-name #f (name-of (builtin 'refl))) ty)]
         [(builtin-type? v 'empty) (oops "auto: the proposition reduces to ⊥, not to true")]
         [(negated v) => (λ (a) (refutation c v a))]
         [else (define b (box #f))
@@ -552,7 +552,7 @@
      (or (case (builtin-key n)
            [(unit) (tglob (builtin 'tt))]
            [(eq) (with-handlers ([exn:fail? (λ (_) #f)] [unify-failure? (λ (_) #f)])
-                   (check c (s-name #f (builtin 'refl)) g))]
+                   (check c (s-name #f (name-of (builtin 'refl))) g))]
            [else (and (global-kind? n 'data)
                       (for/or ([k (global-info (lookup n))]) (try-constructor c k g depth conj)))])
          (begin (when (and conj (blame) (not (unbox (blame))) (not (memq (builtin-key n) '(sigma unit empty))))

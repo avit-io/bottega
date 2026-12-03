@@ -208,3 +208,18 @@
 ;; what is not required is not seen
 (let ([m (modules (list account-lib) "#lang bottega\n(claim o Account)\n(define o (account 1))\n")])
   (check-true (and m (string-contains? m "unknown name: Account") #t) m))
+
+;; --- the core's names: not redefined, and its sugar does not go through the scope ---
+
+(rejects "(data ≡ : (→ A A Type) (refl : (≡ x y)))" "≡ is a name of the core: it cannot be redefined")
+(rejects "(claim So (→ Bool Type))\n(define (So b) ⊤)" "So is a name of the core")
+(rejects "(claim if (→ Bool Nat Nat Nat))\n(define (if b x y) y)" "if is a name of the core")
+(rejects "(require bottega/lib/text)\n(claim concat (→ String String String))\n(define (concat a b) \"x\")" "concat is a name of the core")
+;; a variable called if, nil or refl hides nothing of cond, list and auto
+(accepts "(claim f (→ Nat Nat))\n(define (f if) (cond ((≤? if 1) 1) (else 2)))\n(claim t (≡ (f 0) 1))\n(define t refl)")
+(accepts "(claim f (→ Nat (List Nat)))\n(define (f nil) (list nil nil))\n(claim t (≡ (f 1) (:: 1 (:: 1 nil))))\n(define t refl)")
+(accepts "(claim f (→ Nat (≡ 1 1)))\n(define (f refl) auto)")
+(rejects "(claim s Nat)\n(define s (string-append \"a\" \"b\"))"
+         "string-append: the library that defines it is not required")
+;; a library's own names stay free: missing is plan's, and a module may have its own
+(accepts "(require bottega/lib/plan)\n(claim missing Nat)\n(define missing 1)")

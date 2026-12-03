@@ -66,6 +66,7 @@
   (match n
     (true a)
     (false b)))
+(builtin if if)
 
 ; --- naturals: 0, 1, 2… are sugar for zero, add1 ---
 

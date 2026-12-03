@@ -73,7 +73,7 @@
     [(string-append) (s-lit loc "")]
     [(string-append s ...+)                       ; (concat a (concat b c)), text's concat
      (for/foldr ([acc #f]) ([x (map parse-expr (syntax->list #'(s ...)))])
-       (if acc (s-app loc (s-name loc 'concat) (list x acc)) x))]
+       (if acc (s-app loc (s-name loc (builtin-name 'concat "string-append")) (list x acc)) x))]
     [(kw:id . _) #:when (memq (syntax-e #'kw) declaration-keywords)
      (at loc (oops "~a: it is a declaration, not an expression" (syntax-e #'kw)))]
     [(f arg ...+) (s-app loc (parse-expr #'f) (parse-args (syntax->list #'(arg ...))))]
@@ -110,7 +110,7 @@
                   (at (syntax-loc (car clauses)) (oops "cond: else goes last")))]
     [(c e) (if (null? (cdr clauses))
                (at (syntax-loc (car clauses)) (oops "cond: else is missing"))
-               (s-app (syntax-loc (car clauses)) (s-name #f 'if)
+               (s-app (syntax-loc (car clauses)) (s-name #f (builtin-name 'if "cond"))
                       (list (parse-expr #'c) (parse-expr #'e) (parse-cond (cdr clauses)))))]
     [_ (at (syntax-loc (car clauses)) (oops "cond: malformed clause ~s" (syntax->datum (car clauses))))]))
 

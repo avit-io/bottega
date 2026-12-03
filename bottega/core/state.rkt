@@ -6,6 +6,7 @@
 (provide (struct-out exn:fail:bottega) here at oops
          (struct-out global) lookup define-global! global-kind? constructor?
          current-scope current-own current-origin resolve scope-ref declare! import-scope! display-name
+         name-of builtin-name seal!
          builtin-key-kind builtin builtin? builtin-key bind-builtin!
          coercions add-coercion!
          privileged
@@ -82,15 +83,33 @@
   (if (pair? n)
       (oops "~a is ambiguous: ~a" x (string-join (sort (map origin-of n) string<?) ", "))
       n))
-(define (scope-ref x) (hash-ref (current-scope) x (λ () (and (core-name? x) x))))
+;; What the core writes for a global when it makes up syntax (cond, string-append, a list, auto):
+;; a name no module can write, so nothing in scope hides it, neither a define nor a variable.
+(define written (make-weak-hasheq))               ; that name → the internal name
+(define (name-of n)
+  (define s (string->uninterned-symbol (symbol->string (display-name n))))
+  (hash-set! written s n)
+  s)
+(define (builtin-name key what)
+  (name-of (or (builtin key) (oops "~a: the library that defines it is not required" what))))
+
+(define (scope-ref x)
+  (or (hash-ref written x #f) (hash-ref (current-scope) x (λ () (and (core-name? x) x)))))
 (define (core-name? x) (and (symbol? x) (regexp-match? #rx"^%" (symbol->string x))))
 
 (define (display-name n) (car (hash-ref (current-names) n (λ () (list n)))))
 (define (origin-of n) (cdr (hash-ref (current-names) n (λ () (cons n "?")))))
 
 ;; A new name of this module: → its internal name.
+;; The names of the prelude, and those the core knows by a key, are the notation of the logic:
+;; a module that hid ≡, refl or So could show a theorem that says something else.
+(define current-sealed (make-parameter (make-hasheq)))   ; internal name → #t
+(define (seal! scope) (for ([n (in-hash-values scope)] #:when (symbol? n)) (hash-set! (current-sealed) n #t)))
+(define (sealed? n) (and (symbol? n) (or (hash-ref (current-sealed) n #f) (builtin-key-kind (builtin-key n)))))
+
 (define (declare! x)
   (when (hash-ref (current-own) x #f) (oops "~a is already defined" x))
+  (when (sealed? (hash-ref (current-scope) x #f)) (oops "~a is a name of the core: it cannot be redefined" x))
   (define n (if (lookup x) (string->symbol (format "%~a~~~a" x (fresh-number!))) x))
   (hash-set! (current-own) x #t)
   (hash-set! (current-scope) x n)
@@ -124,6 +143,7 @@
     (string . extern)
     (abs . data) (root . con) (slash . con) (rel . data) (here . con) (step . con) (segment . data)
     (duration . data) (instant . data) (ip . data) (cidr . data)
+    (if . def) (concat . extern)
     (plus . def) (monus . def) (times . def) (leq? . def) (lt? . def) (nat-eq? . def) (pow2 . def))))
 
 (define current-builtins (make-parameter (make-hasheq)))     ; key → name
@@ -192,5 +212,6 @@
                  [current-counter (box 0)]
                  [current-scope (make-hasheq)]
                  [current-own (make-hasheq)]
+                 [current-sealed (make-hasheq)]
                  [current-names (make-hasheq)])
     (thunk)))

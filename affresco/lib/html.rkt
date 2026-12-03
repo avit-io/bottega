@@ -56,6 +56,7 @@
 (builtin on-input on-input)
 (builtin every every)
 (builtin program program)
+(builtin program-type Program)
 
 ; --- scrivere una vista ---
 

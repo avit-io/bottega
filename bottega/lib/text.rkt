@@ -5,6 +5,7 @@
 (builtin string String)
 (extern contains? : (→ String String Bool) %contains?)
 (extern concat    : (→ String String String) %concat)
+(builtin concat concat)
 (extern show      : (→ Nat String) %show)
 (extern distinct? : (→ String String Bool) %distinct?)
 (extern lines     : (→ String (List String)) %lines)   ; the lines of a text, without their newline
