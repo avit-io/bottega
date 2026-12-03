@@ -1,10 +1,11 @@
 #lang racket/base
 ;; banco: the world of processes (PRINCIPLES.md B5: only handlers). The handlers of banco.s lines
-;; of the table of primitives: (process p), (chdir d), (environment k v), (variable k), (matches p).
+;; of the table of primitives: (process p), (chdir d), (environment k v), (variable k), (matches p),
+;; (keep f v), (contents f).
 ;; A Proc is read by the builtin keys its library binds (banco/lib/proc.rkt), so any module that
 ;; runs a plan with processes can load this world: the prompt, an affresco program.
 
-(require racket/match racket/list racket/string racket/port racket/path bottega/apply
+(require racket/match racket/list racket/string racket/port racket/path racket/file bottega/apply
          bottega/core/state bottega/core/eval bottega/core/term
          (rename-in file/glob [glob file-glob]))
 (provide locate)
@@ -108,7 +109,13 @@
                       (pretty (show-term v)))))
     (cons 'done (vglob (builtin 'tt) '()))))
 
+(define (contents r _tty?)                      ; (contents file): its text
+  (define f (vstr-s (force (car (explicit r)))))
+  (with-handlers ([exn:fail:filesystem? (λ (_) (cons 'failed (failure 'refused (format "load ~a: no such file" f))))])
+    (cons 'done (vstr (file->string f)))))
+
 (register-request! 'keep keep)
+(register-request! 'contents contents)
 (register-request! 'process run-proc)
 (register-request! 'chdir chdir)
 (register-request! 'environment environment)

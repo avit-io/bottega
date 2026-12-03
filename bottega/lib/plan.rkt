@@ -33,6 +33,7 @@
   (matches     : (→ String (Req (List String))))     ; banco: the paths a glob pattern matches, from here
   (arguments   : (Req (List String)))                ; banco: the arguments the script was run with
   (keep        : (∀ ((B Type)) (→ String B (Req ⊤)))) ; banco: a value's print, in a file (B8)
+  (contents    : (→ String (Req String)))            ; banco: a file's text, as keep wrote it
   (effect      : (→ (Obj Kind.export) (Req ⊤)))      ; disegno: an export, a publish, a command on the world
   (observation : (→ (Obj Kind.bool) (Req Bool)))     ; disegno: a yes or no of the world, when it is reached
   (place       : (→ String (Req ⊤)))                 ; ponteggio: enter the place of an issue's directory
@@ -93,6 +94,7 @@
 (builtin plan-matches matches)
 (builtin plan-arguments arguments)
 (builtin plan-keep keep)
+(builtin plan-contents contents)
 (builtin plan-effect effect)
 (builtin plan-observation observation)
 (builtin plan-place place)
