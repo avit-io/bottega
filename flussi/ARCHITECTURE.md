@@ -4,6 +4,10 @@ Stato: **idea, non implementata**. Questo documento fissa i punti concordati, pe
 e perché ogni modifica futura sia una differenza esplicita rispetto a qui. Il racconto con l'esempio
 sta nella bozza del blog, `content/blog/un-flusso-e-una-directory.md`.
 
+Da rileggere con `IDEA.md` (2026-12-03), che viene prima: lì `state/` non lo scrive il lavoratore
+(chi lavora non si certifica da solo), `run/` sono richieste della tabella (`Req`) ed `effects` è una
+vista del giornale del testimone, non un secondo giornale.
+
 ## 1. Il problema e il vantaggio
 
 Oggi il lavoro con un agente vive nella sua sessione, e la sessione è legata a un repository: n
@@ -119,12 +123,13 @@ Un lavoratore quindi è **un agente o un programma**: il modello non li distingu
 - leggere l'albero = costruire un termine e farlo controllare dal kernel; scrivere = apply;
 - l'agente muto sta tutto dalla parte di eval: produce termini; gli apply li fa il motore.
 
-**`cartone`: un dialetto per i tipi, non per i flussi.** Il cartone era il disegno preparatorio a
+**`cartone`: una libreria per i tipi, non per i flussi.** Il cartone era il disegno preparatorio a
 grandezza naturale che si trasferiva sul muro con lo *spolvero*, e lo stesso cartone serviva per più
 pareti. Qui:
 
-- **il cartone è il tipo:** un `#lang cartone` scrive la forma di un flusso (percorsi, chi scrive,
-  `out/`) e i vocabolari degli adattatori, come prospettiva lo fa per Nix;
+- **il cartone è il tipo:** `cartone/lib` dà i tipi con cui si scrive la forma di un flusso
+  (percorsi, chi scrive, `out/`) e i vocabolari degli adattatori, in `#lang bottega` come ogni
+  mondo (PRINCIPLES.md L5: un mondo è una libreria, non un `#lang`);
 - **la parete è il flusso:** una directory di file, mai un programma;
 - **lo spolvero è l'istanza:** aprire un flusso nuovo da un cartone. Un cartone, molti flussi.
 
@@ -135,7 +140,7 @@ Il cartone non è l'opera, è la forma che l'opera segue: i flussi non si scrivo
 1. modello dei file, sulla carta (questo documento);
 2. un flusso a mano: directory, git, un agente lanciato a mano, l'uomo al posto del motore; misurare
    il costo di una sessione per passo;
-3. i tipi in `cartone` e un controllo che valida una directory di flusso;
+3. i tipi in `cartone/lib` e un controllo che valida una directory di flusso;
 4. il motore e la sandbox;
 5. gli adattatori (forge, k8s, cloud): solo qui il mondo entra nel sistema.
 

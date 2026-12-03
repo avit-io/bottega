@@ -527,8 +527,35 @@ o un certificato, li impacchetta. Ogni richiesta di kubectl passa dal log, e `co
 ## 8. Legame con i flussi
 
 Quando arriveranno i flussi, un flusso nato da una issue avrà questo namespace come `world/`.
-Nessuno dei due documenti deve cambiare per questo: i flussi descrivono chi lavora e come, gli
-ambienti descrivono dove.
+Non è vero che nessuno dei due documenti debba cambiare: i due modelli d'agente sono opposti
+(qui Claude Code con una shell nel luogo, lì un agente muto), e `IDEA.md` (2026-12-03), che viene
+prima di entrambi, dice come si tengono insieme: un intento, i suoi permessi, un testimone fuori.
+
+## 8a. Difetti verificati (2026-12-03), da correggere
+
+Trovati in una revisione, provati sul codice o con il kernel. Finché non sono corretti, ciò che il
+§1 e il §6 promettono («fuori non esiste niente», un mondo uguale in ogni punto) non vale del tutto.
+
+- **Una via d'uscita.** Un repo in scrittura vede in scrittura il `.git` comune, lo stesso del
+  checkout di fuori: un `.git/hooks/*` o un `core.fsmonitor` scritto dentro gira fuori, dove ci sono
+  tutte le credenziali. Lo stesso per lo stato della casa che si scrive (`home-state`):
+  `~/.local/share` (plugin dell'editor, le autorizzazioni di direnv) e `~/.claude` (hook). Contro
+  un agente, la conferma dei segreti non tiene.
+- **Un luogo, N namespace.** Ogni finestra di tmux apre la porta, cioè un bwrap nuovo con
+  `--tmpfs /tmp` e `--unshare-pid`: ogni finestra ha la sua `/tmp` e non vede i processi delle altre.
+- **`Distinct-paths` è vero senza lavoro.** Guarda `mnt/<nome>`, già distinti per `names-apart?`;
+  i montaggi veri sono ai percorsi di sempre, e due ingressi annidati (`~/x` e `~/x/y`) passano.
+- **«Qualunque» blocca l'ingresso.** Un ingresso in lettura che dichiara `(tool "agda" "")` e un
+  altro con `agda 2.6`: `Lands` fallisce, perché `""` vale come la versione più bassa.
+- **`Converged` confronta dichiarazioni**, non osservazioni: dice che i repo sono d'accordo, non che
+  costruiscono.
+- **Il namespace non è una proiezione di `term`.** `bwrap-args` lo calcola da `ponteggio.rkt`, da un
+  giro sulla `HOME` con elenchi fissi e dall'ambiente; `explain` rifà in Racket il giudizio del
+  kernel, e quale teorema è fallito si legge con una regex sul messaggio.
+- **Il nome della issue è il nome della cartella**: sessione tmux, branch, socket e `/n/<issue>`.
+  Due issue con lo stesso nome in cartelle diverse si scontrano.
+- **Il server 9P del §7 non si monta senza root**: in un namespace utente `mount -t 9p` dà
+  `permission denied` (provato). Resta FUSE, per esempio `9pfuse`.
 
 ## 9. Passi
 
