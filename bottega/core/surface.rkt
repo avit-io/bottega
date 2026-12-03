@@ -4,6 +4,7 @@
 ;;   (data D (k A …) …) or (data D : T (k : T) …), (record R (field T) …)
 ;;   (Π ((x A) …) B), (∀ ((A Type) …) B), (→ A … B), (λ (x …) body), (let ((x e) …) body)
 ;;   (the T e), (list a …), (pipe x (f a) g), (cond (c e) … (else e)), TODO, auto
+;;   (f #:x a …): an argument by the name of its binder, (pod #:name "a" #:restarts 1)
 ;;   (match x clause …) and (match* (x y) clause …), on the arguments or on any value
 ;; Syntax objects come in, ast.rkt nodes go out; positions are kept on every node.
 
@@ -75,7 +76,7 @@
        (if acc (s-app loc (s-name loc 'concat) (list x acc)) x))]
     [(kw:id . _) #:when (memq (syntax-e #'kw) declaration-keywords)
      (at loc (oops "~a: it is a declaration, not an expression" (syntax-e #'kw)))]
-    [(f arg ...+) (s-app loc (parse-expr #'f) (map parse-expr (syntax->list #'(arg ...))))]
+    [(f arg ...+) (s-app loc (parse-expr #'f) (parse-args (syntax->list #'(arg ...))))]
     [(f) (s-app loc (parse-expr #'f) '())]       ; as in Scheme, a call with no arguments: (ls) picks no argument; (container) is the name
     [_ (at loc (oops "invalid expression: ~s" (syntax->datum stx)))]))
 
@@ -83,6 +84,17 @@
   (map (λ (x a) (binder x vis (parse-expr a))) (syntax->datum xs) (syntax->list as)))
 
 ;; (pipe x (f a) g) is (g (f x a)): the value goes in as the first argument.
+;; The arguments of an application: an expression, or #:name and an expression, the argument whose
+;; binder has that name (elab.rkt puts it in its place, as the type says).
+(define (parse-args stxs)
+  (cond [(null? stxs) '()]
+        [(keyword? (syntax-e (car stxs)))
+         (define loc (syntax-loc (car stxs)))
+         (when (null? (cdr stxs)) (at loc (oops "~a: the argument is missing" (syntax-e (car stxs)))))
+         (cons (s-named loc (string->symbol (keyword->string (syntax-e (car stxs)))) (parse-expr (cadr stxs)))
+               (parse-args (cddr stxs)))]
+        [else (cons (parse-expr (car stxs)) (parse-args (cdr stxs)))]))
+
 (define (parse-pipe first steps)
   (for/fold ([acc first]) ([s steps])
     (syntax-parse s

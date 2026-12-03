@@ -17,6 +17,7 @@
 (struct s-the node (type expr) #:transparent)        ; (the T e)
 (struct s-list node (items) #:transparent)           ; (list a b)
 (struct s-match node (scrutinees clauses) #:transparent)  ; match on a computed value
+(struct s-named node (name expr) #:transparent)      ; #:name e, an argument given by its binder's name
 (struct s-hole node () #:transparent)                ; TODO
 (struct s-auto node () #:transparent)                ; auto: a proof by computation
 
@@ -35,7 +36,11 @@
     [(s-name? e) (s-name-sym e)]
     [(s-lit? e) (s-lit-value e)]
     [(s-type? e) (if (s-type-level e) `(Type ,(s-type-level e)) 'Type)]
-    [(s-app? e) (map unparse (cons (s-app-head e) (s-app-args e)))]
+    [(s-app? e) (cons (unparse (s-app-head e))
+                      (apply append (for/list ([a (s-app-args e)])
+                                 (if (s-named? a)
+                                     (list (string->keyword (symbol->string (s-named-name a))) (unparse (s-named-expr a)))
+                                     (list (unparse a))))))]
     [(s-arrow? e) `(→ ,@(map (λ (b) (unparse (binder-type b))) (s-arrow-binders e)) ,(unparse (s-arrow-result e)))]
     [(s-lam? e) `(λ ,(s-lam-names e) ,(unparse (s-lam-body e)))]
     [(s-let? e) `(let ,(map (λ (b) (list (car b) (unparse (cdr b)))) (s-let-bindings e)) ,(unparse (s-let-body e)))]
@@ -51,6 +56,7 @@
   (cond
     [(s-name? e) (list (s-name-sym e))]
     [(s-app? e) (apply append (map mentioned-names (cons (s-app-head e) (s-app-args e))))]
+    [(s-named? e) (mentioned-names (s-named-expr e))]
     [(s-arrow? e) (apply append (mentioned-names (s-arrow-result e)) (map (λ (b) (mentioned-names (binder-type b))) (s-arrow-binders e)))]
     [(s-lam? e) (mentioned-names (s-lam-body e))]
     [(s-let? e) (apply append (mentioned-names (s-let-body e)) (map (λ (b) (mentioned-names (cdr b))) (s-let-bindings e)))]
