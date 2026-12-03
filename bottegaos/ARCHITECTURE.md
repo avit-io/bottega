@@ -70,7 +70,9 @@ generico non si divide. Il `data` aperto le tiene.
    check `machine` del flake costruisce le unità e ci cerca `PORT`. Fatta anche la riflessione:
    `reflect.rkt`, al prompt `(reflect the-machine)` dà i servizi dichiarati che non girano. Confronta
    i nomi, non le porte, e in un verso solo.
-3. **La VM.** `nixosConfigurations.vm` e un `nixosTest` che prova il giro. **Fuori da
+3. **La VM.** Fatta: `nix build .#vm -L`, un `nixosTest` che avvia la macchina proiettata, trova i
+   servizi con la loro `PORT` e lancia la riflessione con banco dentro la VM (`nil`; fermato `api`,
+   solo `api`). Sette minuti senza KVM. **Fuori da
    `nix flake check`**: senza KVM costa otto minuti, quindi si lancia a mano. Rientra nel check
    quando la macchina avrà KVM.
 4. **Banco come sessione.** Banco non è la shell di login in `/etc/passwd`: NixOS prepara l'ambiente

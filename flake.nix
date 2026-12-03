@@ -199,6 +199,33 @@
         default = bottega;
         example = prospettiva { src = ./cookbook/prospettiva; model = "service.rkt"; name = "service"; };
         counter = affresco { src = ./cookbook/affresco; program = "counter.rkt"; name = "counter"; };
+        # BottegaOS, the whole round in a VM: the projected machine boots, its services run with their
+        # PORT, and banco's reflection inside it agrees. By hand, nix build .#vm -L: not a check, for
+        # without KVM (WSL) it takes minutes. ponytail: into checks when the machine has KVM.
+        vm = pkgs.testers.runNixOSTest {
+          name = "bottegaos-vm";
+          nodes.machine = { ... }: {
+            imports = [ self.nixosModules.machine ];
+            users.users.u = { isNormalUser = true; uid = 1000; linger = true; };
+            environment.systemPackages = [ self.packages.${system}.banco ];
+          };
+          testScript =
+            let reflect = pkgs.writeText "reflect.banco" "(require bottegaos/reflect bottegaos/machine)\n(reflect the-machine)\n";
+            in ''
+              def u(cmd): return machine.succeed(f"su - u -c 'XDG_RUNTIME_DIR=/run/user/1000 {cmd}'")
+              machine.wait_for_unit("multi-user.target")
+              machine.wait_until_succeeds("su - u -c 'XDG_RUNTIME_DIR=/run/user/1000 systemctl --user is-active eco api'")
+              assert "PORT=8080" in u("systemctl --user show eco -p Environment")
+              assert "PORT=8081" in u("systemctl --user show api -p Environment")
+              whole = u("banco ${reflect}")
+              print(whole)
+              assert "(List Service)" in whole and "eco" not in whole and "api" not in whole, whole
+              u("systemctl --user stop api")
+              broken = u("banco ${reflect}")
+              print(broken)
+              assert "api" in broken and "eco" not in broken, broken
+            '';
+        };
       };
 
       lib = { inherit prospettiva affresco ponteggio cantiere banco; };
