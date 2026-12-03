@@ -200,14 +200,14 @@
         example = prospettiva { src = ./cookbook/prospettiva; model = "service.rkt"; name = "service"; };
         counter = affresco { src = ./cookbook/affresco; program = "counter.rkt"; name = "counter"; };
         # BottegaOS, the whole round in a VM: the projected machine boots, its services run with their
-        # PORT, and banco's reflection inside it agrees. By hand, nix build .#vm -L: not a check, for
-        # without KVM (WSL) it takes minutes. ponytail: into checks when the machine has KVM.
+        # PORT, banco's reflection inside it agrees, and banco is what the terminal and tmux open.
+        # By hand, nix build .#vm -L: not a check, for without KVM (WSL) it takes minutes. ponytail: into checks when the machine has KVM.
         vm = pkgs.testers.runNixOSTest {
           name = "bottegaos-vm";
           nodes.machine = { ... }: {
-            imports = [ self.nixosModules.machine ];
+            imports = [ self.nixosModules.machine self.nixosModules.session ];
             users.users.u = { isNormalUser = true; uid = 1000; linger = true; };
-            environment.systemPackages = [ self.packages.${system}.banco ];
+            services.getty.autologinUser = "u";
           };
           testScript =
             let reflect = pkgs.writeText "reflect.banco" "(require bottegaos/reflect bottegaos/machine)\n(reflect the-machine)\n";
@@ -224,6 +224,13 @@
               broken = u("banco ${reflect}")
               print(broken)
               assert "api" in broken and "eco" not in broken, broken
+              # the session: tty1 logs u in, and the line it takes is banco's, not sh's; so is a tmux window's
+              line = '(run (exec "touch" (list "/tmp/from-{}")))'
+              machine.send_chars(line.format("tty") + "\n")
+              machine.wait_for_file("/tmp/from-tty")
+              u("tmux new-session -d -s t")
+              u("tmux send-keys -t t \"$(cat ${pkgs.writeText "line.banco" ''(run (exec "touch" (list "/tmp/from-tmux")))''})\" Enter")
+              machine.wait_for_file("/tmp/from-tmux")
             '';
         };
       };
@@ -232,6 +239,7 @@
 
       # BottegaOS: bottegaos/machine.rkt projected to systemd user services (bottegaos/ARCHITECTURE.md §5).
       nixosModules.machine = ./bottegaos/module.nix;
+      nixosModules.session = import ./bottegaos/session.nix { banco = self.packages.${system}.banco; };   # banco opens at the terminal
 
       # nix flake check: the example's theorems, and the test suite.
       checks.${system} = {

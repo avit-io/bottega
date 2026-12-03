@@ -78,6 +78,9 @@ generico non si divide. Il `data` aperto le tiene.
 4. **Banco come sessione.** Banco non è la shell di login in `/etc/passwd`: NixOS prepara l'ambiente
    con una shell POSIX, e ssh, scp, rsync, git e tmux lanciano `$SHELL -c`. Il terminale, tmux e la
    porta di un luogo aprono banco; se banco non parte si apre `sh`.
+   Fatto: `session.nix` (`nixosModules.session`). Una shell interattiva su un terminale apre banco,
+   una volta; tmux lo apre nelle sue finestre. Provato nella VM: la riga battuta su tty1 e quella
+   in una finestra di tmux le prende banco. Non provato: la caduta su `sh` se banco non parte.
 5. Poi, un pezzo alla volta: altri pezzi del sistema riflessi (processi, montaggi, rete), un tipo
    per ciò che non finisce (servizi, demoni), i contesti come valori (quali gestori ha un
    programma: l'equivalente di `rfork` e `bind`).
