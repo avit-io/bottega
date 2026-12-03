@@ -147,13 +147,16 @@
 (define (shown cmd line)
   (with-output-to-string (λ () (call-with-session (λ () (show-line cmd (read-syntax 'test (open-input-string line))))))))
 (define plan-out (regexp-replace* #px"\\s+" (shown 'plan "(begin (overlay \"out\" (with-file empty /x \"y\")) (run (exec \"cat\" (list \"out/x\"))))") " "))
-(check-true (says? plan-out "(ask (effect (overlay! \"out\""))
-(check-true (says? plan-out "(ask (process (exec \"cat\" (list \"out/x\"))))"))
+(check-true (says? plan-out "(then (overlay \"out\""))
+(check-true (says? plan-out "(run (cat \"out/x\"))"))   ; folded back on the names in scope
 (check-true (says? (shown 'type "(passes? (pipe container (from \"alpine\")))") "(Cmd Bool)"))
 (check-true (says? (shown 'type "(exec \"echo\" (list \"x\"))") "Proc"))      ; ,type: the term as written
 (check-true (says? (shown 'type "(git \"status\")") "Proc"))   ; posix's git hides the short name Query.git (Dagger)
 (check-true (says? (session "(http \"x\")") "unknown name: http"))   ; Query names no type: Query.http has no short name
-(check-true (says? (shown 'plan "((command \"echo\") \"-n\" \"x\")") "(exec \"echo\" (list \"-n\" \"x\"))"))   ; the arity, seen
+(check-true (says? (shown 'plan "((command \"echo\") \"-n\" \"x\")") "(run (echo \"-n\" \"x\"))"))   ; the arity, seen
+;; ,plan folds the normal form back on the names in scope, through the coercions, so it reads back.
+(check-true (says? (shown 'plan "(stdout (git \"status\"))") "(stdout (git \"status\"))"))
+(check-true (says? (shown 'plan "(bind (glob \"*.go\") (λ (fs) (wc \"-l\" fs \"x\")))") "(bind (glob \"*.go\") (λ (fs) (run (wc \"-l\" fs \"x\"))))"))
 (check-true (says? (session "(enter \"/\")") "enter /: not an issue"))
 
 ;; disegno is a world: its pipelines are checked at the prompt, and the type says who runs them.
@@ -219,7 +222,7 @@
   (check-true (says? (session "(then (run (write-to \"o.txt\" (into (exec \"echo\" (list \"uno\")) (exec \"cat\" nil)))) (run (exec \"cat\" (list \"o.txt\"))))") "uno"))
   (check-true (says? (session "(then (run (append-to \"o.txt\" (exec \"echo\" (list \"due\")))) (run (read-from \"o.txt\" (exec \"wc\" (list \"-l\")))))") "2"))
   (check-true (says? (regexp-replace* #px"\\s+" (shown 'plan "(run (write-to \"o.txt\" (exec \"ls\" nil)))") " ")
-                     "(ask (process (write-to \"o.txt\" (exec \"ls\" nil))))"))
+                     "(run (write-to \"o.txt\" ls))"))
   (define nowhere (session "(run (write-to \"no/dir/x\" (exec \"echo\" (list \"partito\"))))"))
   (check-true (says? nowhere "echo partito > no/dir/x: No such file or directory"))
   (check-false (file-exists? "no/dir/x"))
