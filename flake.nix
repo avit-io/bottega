@@ -202,12 +202,23 @@
 
       lib = { inherit prospettiva affresco ponteggio cantiere banco; };
 
+      # BottegaOS: bottegaos/machine.rkt projected to systemd user services (bottegaos/ARCHITECTURE.md §5).
+      nixosModules.machine = ./bottegaos/module.nix;
+
       # nix flake check: the example's theorems, and the test suite.
       checks.${system} = {
         example = self.packages.${system}.example;
         counter = self.packages.${system}.counter;
         site = self.packages.${system}.site;             # the documentation's examples still check
         devshell = self.devShells.${system}.default;    # bottega's own ponteggio.rkt, projected
+        # The machine, projected: the module evaluates in a NixOS system, and each unit carries its port.
+        machine =
+          let
+            units = (nixpkgs.lib.nixosSystem { inherit system; modules = [ self.nixosModules.machine ]; }).config.systemd.user.units;
+            services = (builtins.fromJSON (builtins.readFile ./bottegaos/machine.json)).services;
+          in pkgs.runCommand "bottegaos-machine" { } (pkgs.lib.concatMapStrings (s: ''
+            grep -qx 'Environment="PORT=${toString s.port}"' ${units."${s.name}.service".unit}/${s.name}.service
+          '') services + "touch $out\n");
         tests = pkgs.runCommand "bottega-tests" { nativeBuildInputs = [ pkgs.git ]; } ''
           export HOME=$TMPDIR
           cp -r ${self} src && chmod -R u+w src && cd src

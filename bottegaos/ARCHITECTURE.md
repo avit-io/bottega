@@ -59,12 +59,15 @@ generico non si divide. Il `data` aperto le tiene.
 
 ## 5. Il percorso
 
-1. **La tabella aperta.** La prova è sul ramo `prova/tabella-aperta`; resta da decidere se entra.
+1. **La tabella aperta.** Fatta: è in `main` (`#:open` ed `extend` nel nucleo).
    Ne segue una cosa che prima non si poteva: la riga `page` di affresco potrebbe prendere un
    `Program` invece di una `Page` opaca.
 2. **Il giro su un pezzo: i servizi utente.** Un termine `Machine` con i servizi e il teorema sulle
    porte; la proiezione verso un modulo NixOS, scritta in un file versionato che un controllo prova
    aggiornato (niente IFD); la riflessione al prompt di banco, che confronta il dichiarato con il vivo.
+   Fatti il termine e la proiezione: `lib.rkt` (`Machine`, con nomi e porte distinti), `machine.rkt`,
+   `project.rkt` → `machine.json` → `module.nix`; `tests/bottegaos.rkt` prova il file aggiornato, il
+   check `machine` del flake costruisce le unità e ci cerca `PORT`. Resta la riflessione.
 3. **La VM.** `nixosConfigurations.vm` e un `nixosTest` che prova il giro. **Fuori da
    `nix flake check`**: senza KVM costa otto minuti, quindi si lancia a mano. Rientra nel check
    quando la macchina avrà KVM.
