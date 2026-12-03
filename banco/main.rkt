@@ -13,8 +13,10 @@
          disegno/run ponteggio/world banco/world (only-in affresco/run)   ; the worlds: their handlers
          bottega/check bottega/core/state bottega/core/surface bottega/core/elab
          bottega/core/eval bottega/core/print bottega/core/term bottega/core/kernel json
-         (only-in affresco/ocra colors) expeditor (only-in expeditor/private/param current-expeditor-completer) racket/file racket/path (rename-in file/glob [glob file-glob]))
-(provide call-with-session eval-line show-line check-session replay prompt read-forms)
+         (only-in affresco/ocra colors) expeditor (only-in expeditor/private/param current-expeditor-completer)
+         (only-in (submod expeditor configure) expeditor-bind-key! ee-id-completion/indent)
+         (only-in expeditor/private/ee entry->string entry-row entry-col eestate-last-op insert-string-before move-left delete-forward) racket/file racket/path (rename-in file/glob [glob file-glob]))
+(provide call-with-session eval-line show-line check-session replay prompt read-forms open-string path-completions)
 
 ;; --- Ocra Scura, from the one source ---
 
@@ -173,6 +175,67 @@
 (define (complete prefix)
   (values (hash-keys (current-scope)) '()))
 
+;; Inside a string Tab completes a path, from the directory of the steps (cd): expeditor's own is
+;; switched off, so Tab is ours there, and elsewhere still expeditor's. A directory gets its /, a
+;; file closes the string. Several: their common part, then one at a time at each Tab.
+;; ponytail: the line before the cursor only, read by quotes; a ; comment or #\" can fool it.
+
+;; The text before the cursor. → what the string open there has so far, or #f outside a string.
+(define (open-string before)
+  (let loop ([cs (string->list before)] [in? #f] [acc '()])
+    (cond
+      [(null? cs) (and in? (list->string (reverse acc)))]
+      [(not in?) (loop (cdr cs) (char=? (car cs) #\") '())]
+      [(char=? (car cs) #\") (loop (cdr cs) #f '())]
+      [(and (char=? (car cs) #\\) (pair? (cdr cs))) (loop (cddr cs) #t (cons (cadr cs) acc))]
+      [else (loop (cdr cs) #t (cons (car cs) acc))])))
+
+;; → what can follow p, sorted: the rest of each name that starts as p ends, with / or ".
+(define (path-completions p)
+  (define cut (let ([m (regexp-match-positions #rx".*/" p)]) (if m (cdar m) 0)))
+  (define dir (if (zero? cut) (current-directory) (substring p 0 cut)))
+  (define base (substring p cut))
+  (sort (for/list ([f (with-handlers ([exn:fail? (λ (_) '())]) (directory-list dir))]
+                   #:when (string-prefix? (path->string f) base)
+                   #:unless (and (string=? base "") (regexp-match? #rx"^[.]" (path->string f))))
+          (string-append (substring (path->string f) (string-length base))
+                         (if (directory-exists? (build-path dir f)) "/" "\"")))
+        string<?))
+
+(define (common-prefix ss)
+  (for/fold ([c (car ss)]) ([s (cdr ss)])
+    (let loop ([i 0])
+      (if (and (< i (string-length c)) (< i (string-length s)) (char=? (string-ref c i) (string-ref s i)))
+          (loop (add1 i))
+          (substring c 0 i)))))
+
+(define cycling (box '()))                        ; the completions Tab goes through, the shown one first
+
+(define (tab ee entry c)
+  (define rows (regexp-split #rx"\n" (entry->string entry)))
+  (define before (string-append (string-join (take rows (entry-row entry)) "\n") (if (zero? (entry-row entry)) "" "\n")
+                                (substring (list-ref rows (entry-row entry)) 0 (entry-col entry))))
+  (define p (open-string before))
+  (define (put! s) (insert-string-before ee entry s))
+  (cond
+    [(not p) (ee-id-completion/indent ee entry c)]
+    [(and (eq? (eestate-last-op ee) tab) (pair? (unbox cycling)) (pair? (cdr (unbox cycling))))
+     (define shown (car (unbox cycling)))
+     (move-left ee entry (string-length shown))
+     (delete-forward ee entry (entry-row entry) (+ (entry-col entry) (string-length shown)))
+     (set-box! cycling (append (cdr (unbox cycling)) (list shown)))
+     (put! (car (unbox cycling)))
+     entry]
+    [else
+     (define cs (path-completions p))
+     (define common (if (null? cs) "" (common-prefix cs)))
+     (set-box! cycling '())
+     (cond
+       [(null? cs) (void)]
+       [(not (string=? common "")) (put! common)]
+       [else (set-box! cycling cs) (put! (car cs))])
+     entry]))
+
 (define (with-reader k)
   (define in (current-input-port))
   (cond
@@ -181,6 +244,7 @@
      (expeditor-configure)
      (current-expeditor-reader (λ (in) (read-syntax 'banco in)))
      (current-expeditor-completer complete)
+     (expeditor-bind-key! "\t" tab)
      ;; ponytail: a plain prompt; expeditor pads the rows after the first with the prompt's raw
      ;; length, escapes included (ee.rkt, phantom-prompt), and the line breaks. Colour it when fixed there.
      (define (plain s) (regexp-replace* #rx"\033\\[[0-9;]*m" s ""))

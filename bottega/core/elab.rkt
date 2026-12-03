@@ -150,6 +150,18 @@
       (let-values ([(t ty) (insert c t ty)])
         (match ty
           [(vpi _ 'e dom _ _)
+           #:when (and (not pre) (pair? (cdr args)) (s-lam? (car args))
+                       (match (force dom) [(vpi _ _ a _ _) (vflex? (force a))] [_ #f]))
+           ;; a λ whose argument type is not known yet: the arguments after it go first, and may
+           ;; say it, as the list in (for-each (λ (f) …) fs). It stands as a metavariable until then.
+           (define m (timeta (new-meta! #f #f)))
+           (define mv (evaluate (ctx-env c) m))
+           (define-values (t2 ty2) (apply-args c e (tapp t m 'e) (pi-codomain ty mv) (cdr args) #f last?))
+           (define u (parameterize ([applied #f]) (check c (car args) dom)))
+           (unless (unifies? c mv (evaluate (ctx-env c) u))
+             (oops "~s: expected ~s" (unparse (car args)) (show c dom)))
+           (values t2 ty2)]
+          [(vpi _ 'e dom _ _)
            (define u (if pre
                          (begin (unless (subtypes? c (cdr pre) dom)
                                   (oops "~s: expected ~s, found ~s" (unparse (car args)) (show c dom) (show c (cdr pre))))
@@ -299,14 +311,22 @@
            (loop (pi-codomain p mv) (cdr args) (cons (pending 'e m mv (car args) dom) spine)))]
       [_ #:when (pair? args) #f]
       [result
+       ;; the λs last: the other arguments may say the type of their argument, as the list in
+       ;; (for-each (λ (f) …) fs)
+       (define (elaborate! s)
+         (define u (check c (pending-arg s) (pending-dom s)))
+         (unless (unifies? c (pending-value s) (evaluate (ctx-env c) u))
+           (oops "~s: inconsistent argument" (unparse e)))
+         (cons s u))
        (and (subtypes? c result want)
-            (for/fold ([t (tglob g)]) ([s (reverse spine)])
-              (if (eq? (pending-vis s) 'i)
-                  (tapp t (pending-meta s) 'i)
-                  (let ([u (check c (pending-arg s) (pending-dom s))])
-                    (unless (unifies? c (pending-value s) (evaluate (ctx-env c) u))
-                      (oops "~s: inconsistent argument" (unparse e)))
-                    (tapp t u 'e)))))])))
+            (let* ([explicit (filter (λ (s) (eq? (pending-vis s) 'e)) (reverse spine))]
+                   [lams (filter (λ (s) (s-lam? (pending-arg s))) explicit)]
+                   [us (append (map elaborate! (filter (λ (s) (not (s-lam? (pending-arg s)))) explicit))
+                               (map elaborate! lams))])
+              (for/fold ([t (tglob g)]) ([s (reverse spine)])
+                (if (eq? (pending-vis s) 'i)
+                    (tapp t (pending-meta s) 'i)
+                    (tapp t (cdr (assq s us)) 'e)))))])))
 
 ;; (λ (x y) body) against a Π. An implicit Π gets an implicit λ by itself, as in Agda.
 (define (check-lambda c xs body ty)

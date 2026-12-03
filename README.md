@@ -106,14 +106,15 @@ String R)`, e gli argomenti scelgono `n`. `(git "status")` è una descrizione, q
 dichiarata: dove si aspetta un passo e c'è una descrizione, l'elaboratore lo inserisce, e una riga
 di banco è un passo. `,plan` mostra il `run` inserito, `,type` il tipo del termine scritto. `(setenv "K" "v")` e `(cd "dir")` sono
 passi; `(getenv "K")` e `(glob "*.go")` chiedono al mondo, e la risposta arriva con `bind`:
-`(bind (glob "*.go") (λ (fs) (run (exec "wc" (++ (list "-l") fs)))))`. `for-each` fa un passo per
+`(bind (glob "*.go") (λ (fs) (wc "-l" fs)))`: un argomento è un pezzo di argv, una parola, un
+percorso (`/tmp`) o le parole di una lista (`bottega/lib/argv.rkt`). `for-each` fa un passo per
 elemento di una lista, `each` ne raccoglie le risposte; `lines` e `trim` tagliano il testo.
 
 Quale eseguibile è un nome lo dice il mondo quando il passo parte: dentro un luogo di ponteggio
 prima gli strumenti della issue, poi quelli della casa (`bottega.lib.banco { home = [ pkgs.git ]; }`),
 poi il `PATH`. Anche un percorso relativo, come `(host "src")`, è dalla directory in cui il passo
 gira. Il vocabolario personale si dichiara: `init = ./init.banco` è un file di
-definizioni, letto prima della prima riga. Tab completa i nomi in scope; si esce con `,quit` o
+definizioni, letto prima della prima riga. Tab completa i nomi in scope, e dentro una stringa i percorsi; si esce con `,quit` o
 Ctrl-D. I vocabolari degli altri mondi sono già lì, senza `require`:
 
 ```racket
