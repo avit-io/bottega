@@ -242,6 +242,23 @@
 (delete-file init)
 (delete-directory/files state)
 
+;; Inside a place (P5): the tools the place declares are commands, the term's names are there
+;; (the-place, Place.tools), and a name the prompt has stays its own (enter, the request).
+(define term (make-temporary-file "term-~a.rkt"))
+(define term-state (make-temporary-directory))
+(with-output-to-file term #:exists 'truncate
+  (λ () (printf "#lang bottega\n(require ponteggio/lib)\n(claim the-place Place)\n(define the-place (place (list) (list (tool \"printf\" \"\")) (list) (list) nothing auto))\n")))
+(parameterize ([current-environment-variables (environment-variables-copy (current-environment-variables))]
+               [current-input-port (open-input-string "(printf \"%s-%s\" \"a\" \"b\")\n(map Tool.name (Place.tools the-place))\n,type enter\n")])
+  (putenv "PONTEGGIO_TERM" (path->string term))
+  (putenv "XDG_STATE_HOME" (path->string term-state))
+  (define out (with-output-to-string prompt))
+  (check-true (says? out "a-b"))
+  (check-true (says? out "(list \"printf\") : (List String)"))
+  (check-true (says? out "(→ String (Cmd ⊤))")))
+(delete-file term)
+(delete-directory/files term-state)
+
 ;; the cookbook: every recipe checks and runs, from its own directory (cookbook/banco). The one
 ;; with disegno is only checked: the sandbox has no Dagger engine.
 (define-runtime-path recipes "../cookbook/banco")

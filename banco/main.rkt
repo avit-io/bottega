@@ -9,7 +9,7 @@
 ;;   ,plan e   the plan of e, without running it      ,type e   its type      ,quit or Ctrl-D
 ;; The line is coloured by what each word does (the operator, a type, a literal), in Ocra's ANSI slots.
 
-(require racket/match racket/list racket/string racket/port racket/pretty racket/os bottega/apply
+(require racket/match racket/list racket/string racket/port racket/pretty racket/random racket/format bottega/apply
          disegno/run ponteggio/world banco/world (only-in affresco/run)   ; the worlds: their handlers
          bottega/check bottega/core/state bottega/core/surface bottega/core/elab
          bottega/core/eval bottega/core/print bottega/core/term bottega/core/kernel json
@@ -125,7 +125,9 @@
   (define d (seconds->date (current-seconds)))
   (build-path (or (getenv "XDG_STATE_HOME") (build-path (find-system-path 'home-dir) ".local" "state")) "banco"
               (format "~a-~a-~a-~a-~a~a~a-~a.banco" (or (getenv "PONTEGGIO_ISSUE") "session") (date-year d) (pad (date-month d)) (pad (date-day d))
-                      (pad (date-hour d)) (pad (date-minute d)) (pad (date-second d)) (getpid))))   ; the pid: two sessions in the same second
+                      (pad (date-hour d)) (pad (date-minute d)) (pad (date-second d)) (random-tag))))   ; two sessions in the same second
+;; Not the pid: in the pid namespace of a ponteggio place every banco is 2.
+(define (random-tag) (string-append* (for/list ([b (crypto-random-bytes 3)]) (~r b #:base 16 #:min-width 2 #:pad-string "0"))))
 (define (pad n) (if (< n 10) (format "0~a" n) (number->string n)))
 
 ;; → a procedure that appends forms to the session, creating the file the first time; and the file.
@@ -340,6 +342,7 @@
     [(and (terminal-port? in) (terminal-port? (current-output-port)))
      (current-expeditor-history (with-handlers ([void (λ (_) '())]) (file->value history-file)))
      (expeditor-configure)
+     (current-expeditor-color-enabled (not (getenv "NO_COLOR")))
      (current-expeditor-reader read-entry)
      ;; expeditor names the sixteen slots its own way; identifiers stay ink (its default)
      (define slots '#(black red green yellow blue magenta cyan light-gray dark-gray light-red light-green
@@ -383,6 +386,27 @@
     [(not (file-exists? f)) (fail-line (format "init ~a: no such file" f)) '()]
     [else (with-handlers ([exn:fail:read? (λ (e) (fail-line (exn-message e)) '())]) (read-forms f))]))
 
+;; The place (P5): inside a ponteggio place (PONTEGGIO_TERM, which the door exports) the place is a
+;; value of the session, the-place, and each tool it declares is a command: (jq "-r" ".a" "f.json").
+;; A tool the place does not declare is not a name. From the term come the names the prompt does not
+;; have (the-place, Place.tools, converged…); one it has stays the prompt's: Service and Secret are
+;; Dagger's too, enter is the request's, and a require of the whole term would leave them ambiguous.
+;; ponytail: the new names taken by hand, as an except-in would; bottega's require takes them all.
+;; → the tools' defines, read before the init and saved with it (the term's names are not: outside
+;; the place a line that names the-place does not check).
+(define (place-forms)
+  (define f (getenv "PONTEGGIO_TERM"))
+  (cond
+    [(not (and f (file-exists? f))) '()]
+    [else
+     (define-values (term tools)
+       (parameterize ([current-scope (hash-copy (current-scope))] [quiet? #t])
+         (eval-line (datum->syntax #f `(require (file ,f))) #:strict #t)
+         (define-values (v _ty) (compute (datum->syntax #f '(map Tool.name (Place.tools the-place)))))
+         (values (current-scope) (strings v))))
+     (for ([(x n) term] #:unless (hash-ref (current-scope) x #f)) (hash-set! (current-scope) x n))
+     (for*/list ([t tools] [d `((claim ,(string->symbol t) Command) (define ,(string->symbol t) (command ,t)))]) (datum->syntax #f d))]))
+
 ;; The forms of a banco file (the init, a script, a saved session): a first line #! is skipped.
 (define (read-forms f)
   (call-with-input-file f
@@ -403,8 +427,9 @@
       [(pending) (set! waiting (append waiting (list d)))]
       [(rejected) (set! waiting '())]
       [else (keep! (append waiting (list d))) (set! waiting '())]))
+  (define place (with-handlers ([exn:fail? (λ (e) (fail-line (format "the place: ~a" (exn-message e))) '())]) (place-forms)))
   (parameterize ([quiet? #t])
-    (for ([stx (init-forms)])
+    (for ([stx (append place (init-forms))])
       (step! stx (syntax->datum stx) (λ (ds) (set! preamble (append preamble ds))))))
   (set! waiting '())
   (define (save-line! ds) (save! (append preamble ds)) (set! preamble '()))

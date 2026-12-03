@@ -237,8 +237,8 @@
   (call-with-output-file env #:exists 'truncate
     (λ (out)
       (write-string dev out)
-      (fprintf out "\nexport TMPDIR=/tmp TMP=/tmp TEMP=/tmp TEMPDIR=/tmp PONTEGGIO_ISSUE=~a PONTEGGIO_PATH=~a\nPS1=~a\n~a"
-               (sh-quote (issue-name dir)) (sh-quote (landing-path dev)) (sh-quote (format "[~a] \\w \\$ " (issue-name dir))) (env-tail (user-shell)))))
+      (fprintf out "\nexport TMPDIR=/tmp TMP=/tmp TEMP=/tmp TEMPDIR=/tmp PONTEGGIO_ISSUE=~a PONTEGGIO_PATH=~a PONTEGGIO_TERM=~a\nPS1=~a\n~a"
+               (sh-quote (issue-name dir)) (sh-quote (landing-path dev)) (sh-quote (path->string (build-path gen "term.rkt"))) (sh-quote (format "[~a] \\w \\$ " (issue-name dir))) (env-tail (user-shell)))))
   (gitfiles! dir)
   (ssh-config! dir)
   (aws-config! dir)
