@@ -57,11 +57,12 @@
                     disegno/run.rkt disegno/lib/*.rkt \
                     affresco/run.rkt affresco/lib/*.rkt \
                     ponteggio/world.rkt ponteggio/lib/*.rkt \
-                    banco/main.rkt banco/lib/*.rkt
+                    banco/main.rkt banco/lib/*.rkt \
+                    bottegaos/machine.rkt bottegaos/reflect.rkt
         '';
         installPhase = ''
           mkdir -p $out/share/bottega
-          cp -r info.rkt bottega prospettiva disegno affresco ponteggio banco ocra $out/share/bottega/
+          cp -r info.rkt bottega prospettiva disegno affresco ponteggio banco bottegaos ocra $out/share/bottega/
           makeWrapper ${pkgs.racket}/bin/racket $out/bin/racket --set PLTCOLLECTS "$out/share/bottega:"
           makeWrapper ${pkgs.racket}/bin/raco $out/bin/raco --set PLTCOLLECTS "$out/share/bottega:"
         '';

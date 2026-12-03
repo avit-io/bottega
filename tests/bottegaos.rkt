@@ -32,3 +32,19 @@
 (require json bottegaos/project)
 (check-equal? (call-with-input-file projected read-json) (machine-data)
               "machine.json non è aggiornato: racket bottegaos/project.rkt")
+
+;; --- la riflessione: ciò che è dichiarato e non gira, su unità scritte a mano ---
+;; (il vivo, systemctl --user, non c'è nella sandbox: si prova al prompt di banco)
+
+(define (reflects units expected)
+  (check-false
+   (check-source
+    (format "#lang bottega\n(require bottega/lib/text bottegaos/lib bottegaos/machine bottegaos/reflect)
+(claim seen (≡ (map Service.name (missing the-machine (list ~a))) (list ~a)))\n(define seen auto)\n"
+            units expected))))
+
+(reflects "" "\"eco\" \"api\"")
+(reflects "(unit \"eco.service\" \"loaded\" \"active\" \"running\" \"\")" "\"api\"")
+;; un servizio caduto non gira; un'unità d'altri non conta
+(reflects "(unit \"eco.service\" \"loaded\" \"active\" \"running\" \"\") (unit \"api.service\" \"loaded\" \"failed\" \"failed\" \"\") (unit \"ssh-agent.service\" \"loaded\" \"active\" \"running\" \"\")" "\"api\"")
+(reflects "(unit \"eco.service\" \"loaded\" \"active\" \"running\" \"\") (unit \"api.service\" \"loaded\" \"active\" \"running\" \"\")" "")

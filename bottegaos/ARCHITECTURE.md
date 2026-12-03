@@ -67,7 +67,9 @@ generico non si divide. Il `data` aperto le tiene.
    aggiornato (niente IFD); la riflessione al prompt di banco, che confronta il dichiarato con il vivo.
    Fatti il termine e la proiezione: `lib.rkt` (`Machine`, con nomi e porte distinti), `machine.rkt`,
    `project.rkt` → `machine.json` → `module.nix`; `tests/bottegaos.rkt` prova il file aggiornato, il
-   check `machine` del flake costruisce le unità e ci cerca `PORT`. Resta la riflessione.
+   check `machine` del flake costruisce le unità e ci cerca `PORT`. Fatta anche la riflessione:
+   `reflect.rkt`, al prompt `(reflect the-machine)` dà i servizi dichiarati che non girano. Confronta
+   i nomi, non le porte, e in un verso solo.
 3. **La VM.** `nixosConfigurations.vm` e un `nixosTest` che prova il giro. **Fuori da
    `nix flake check`**: senza KVM costa otto minuti, quindi si lancia a mano. Rientra nel check
    quando la macchina avrà KVM.
