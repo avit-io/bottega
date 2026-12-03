@@ -74,3 +74,5 @@
 (struct d-extern node (name type spec) #:transparent)          ; spec: the primitive or engine field
 (struct d-builtin node (key name) #:transparent)
 (struct d-coercion node (name) #:transparent)       ; (coercion run)
+(struct d-open node (name) #:transparent)           ; (data D : T #:open …): other modules extend D
+(struct d-extend node (name constructors) #:transparent)   ; (extend D (k : T) …): constructors of an open D

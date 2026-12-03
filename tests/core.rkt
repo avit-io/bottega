@@ -132,6 +132,18 @@
 (accepts "(claim mx-free Type)\n(define mx-free (≡ (match true (true false) (false true)) false))") ; a clause gives the result
 (rejects "(claim mx-nil Type)\n(define mx-nil (≡ (match true (true nil) (false nil)) nil))" "annotate it with the")
 
+;; --- open data: other modules add constructors (extend), so a match needs _ and none is empty ---
+
+(define od-table "(data OT : (→ Type (Type 1)) #:open (od-hello : (→ Nat (OT ⊤))))\n")
+(accepts (string-append od-table "(extend OT (od-size : (→ Nat (OT Nat))))\n"
+                        "(claim od-n (∀ ((A Type)) (→ (OT A) Nat)))\n(define (od-n r) (match r ((od-size n) n) (_ 0)))\n"
+                        "(claim od-ok (≡ (od-n (od-size 3)) 3))\n(define od-ok auto)"))
+(rejects (string-append od-table "(claim od-f (∀ ((A Type)) (→ (OT A) Nat)))\n(define (od-f r) (match r ((od-hello n) n)))")
+         "the data is open")
+(rejects "(data OE : Type #:open)\n(claim od-absurd (→ OE (≡ 0 1)))\n(define (od-absurd e)\n  (match e\n    (())))"
+         "OE is open")
+(rejects "(data OC (oc-a))\n(extend OC (oc-b : OC))" "OC is not open")
+
 ;; --- absurd patterns: only where no constructor is possible ---
 
 (rejects "(claim fake-absurd (¬ (≡ 0 0)))\n(define (fake-absurd n)\n  (match n\n    (())))" "() is not absurd: refl is possible")

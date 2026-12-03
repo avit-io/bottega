@@ -5,5 +5,10 @@
 
 (require bottega/lib/text bottega/lib/plan)
 
+; ponteggio's line of the table of primitives (bottega/lib/plan.rkt); ponteggio/world.rkt answers it.
+(extend Req
+  (place : (→ String (Req ⊤))))                ; enter the place of an issue's directory
+(builtin plan-place place)
+
 (claim enter (→ String (Cmd ⊤)))           ; the issue's directory
 (define (enter dir) (ask (place dir)))

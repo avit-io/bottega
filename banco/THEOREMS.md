@@ -135,10 +135,11 @@ differenze:
   `or-else`) le storie sono i suoi prefissi: le richieste prima sono `did`, quella che fallisce è
   `tried`. Segnare `tried` tutto `a` avrebbe perso l'ordine interno: con
   `(or-else (then test deploy) (fail …))` il deploy fallito viene dopo test riusciti.
-- **I predicati sono sugli eventi** (`→ Event Bool`), e li costruiscono gli aiutanti del piano
-  comune: `(effect? f)` per disegno, `(process? f)` per banco. `Before` prende ancora un
-  predicato sull'osservazione, quindi le righe dei teoremi delle ricette 03, 08, 09 e 10 sono
-  rimaste uguali. Cambiano solo le definizioni dei predicati (`publish?`, `apply?`,
+- **I predicati sono sugli eventi** (`→ Event Bool`), e li costruisce il mondo che ha la riga:
+  `(effect? f)` in `disegno/lib/dagger.rkt`, `(process? f)` in `banco/lib/proc.rkt` (con la tabella
+  aperta, il piano comune non conosce nessuna riga). Anche `Before` prende un predicato sugli
+  eventi: `seen` porta una richiesta qualunque, e `test?` di disegno è `(sees? test!?)`. Le righe dei
+  teoremi delle ricette 03, 08, 09 e 10 sono rimaste uguali. Cambiano solo le definizioni dei predicati (`publish?`, `apply?`,
   `git-command?`, `aws-command?`, `argocd-command?`, `ssm?`, `targets?`).
 
 In banco c'è `(program? "go" "test")`. I test sono in `tests/banco.rkt`: `then` passa,

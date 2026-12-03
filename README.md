@@ -8,11 +8,11 @@ un `apply` solo lo esegue, chiedendo ogni passo al mondo a cui appartiene. I pri
 [`PRINCIPLES.md`](PRINCIPLES.md).
 
 Il linguaggio è uno, `#lang bottega`; un mondo è una libreria. Porta le sue **descrizioni** (un
-container, un processo, un luogo), le sue righe nella tabella delle primitive (`Req`, in
-`bottega/lib/plan.rkt`) e un gestore che le soddisfa. Il controllo (`then`, `branch`, `bind`,
-`or-else`, `attempt`) è quello del piano comune, per tutti. Così i mondi si compongono in uno
-stesso piano, e una teoria su un piano, come «il test viene prima del deploy», guarda dentro
-tutti i mondi. Chi esegue un programma lo dice il tipo di `main` (`bottega/run.rkt`): un piano
+container, un processo, un luogo), le sue righe nella tabella delle primitive (`Req`, aperta in
+`bottega/lib/plan.rkt`: ogni mondo la estende dove vive) e un gestore che le soddisfa. Il
+controllo (`then`, `branch`, `bind`, `or-else`, `attempt`) è quello del piano comune, per
+tutti. Così i mondi si compongono in uno stesso piano, e una teoria su un piano, come «il test
+viene prima del deploy», guarda dentro tutti i mondi. Chi esegue un programma lo dice il tipo di `main` (`bottega/run.rkt`): un piano
 (`Cmd`) va all'`apply` comune, un `Program` ad affresco, un valore a prospettiva.
 
 | mondo | che cosa descrive | che cosa chiede al mondo | chi risponde | stato |

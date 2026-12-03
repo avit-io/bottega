@@ -4,12 +4,12 @@
 ;
 ; Req is the table of the environment's primitives, as in Lisp: every request a plan can make of
 ; the world, each with the type of its answer. A world brings descriptions (a Proc, an Effect of
-; Dagger) and a handler for its lines of the table; the control (then, branch, or-else) is here
-; only. The table is one closed data because a theorem must look into a request (histories match
-; (ask (effect e))): a hidden type, ∀ D. D → Cmd A, cannot be split.
-; ponytail: a new world adds its lines here; open data when bottega has them.
+; Dagger), its lines of the table and a handler for them; the control (then, branch, or-else) is
+; here only. The table is an open data: a world adds its lines where it lives, (extend Req …), and
+; this file knows none of them. A theorem still looks into a request of a world it knows (histories
+; match (did (effect e))); a match on Req always has a case _, for the lines of other worlds.
 
-(require bottega/lib/text banco/lib/proc disegno/lib/engine affresco/lib/page)
+(require bottega/lib/text)
 
 ; --- what the world can answer ---
 
@@ -25,19 +25,7 @@
 
 ; --- the primitives: a request, and the type of its answer ---
 
-(data Req : (→ Type (Type 1))                         ; one universe up: page holds the type of its answer
-  (process     : (→ Proc (Req Out)))                 ; banco: a pipe of programs
-  (chdir       : (→ String (Req ⊤)))                 ; banco: the directory of the steps that follow
-  (environment : (→ String String (Req ⊤)))          ; banco: a variable for the processes that follow
-  (variable    : (→ String (Req (Maybe String))))    ; banco: a variable's value, if it has one
-  (matches     : (→ String (Req (List String))))     ; banco: the paths a glob pattern matches, from here
-  (arguments   : (Req (List String)))                ; banco: the arguments the script was run with
-  (keep        : (∀ ((B Type)) (→ String B (Req ⊤)))) ; banco: a value's print, in a file (B8)
-  (contents    : (→ String (Req String)))            ; banco: a file's text, as keep wrote it
-  (effect      : (→ (Obj Kind.export) (Req ⊤)))      ; disegno: an export, a publish, a command on the world
-  (observation : (→ (Obj Kind.bool) (Req Bool)))     ; disegno: a yes or no of the world, when it is reached
-  (place       : (→ String (Req ⊤)))                 ; ponteggio: enter the place of an issue's directory
-  (page        : (→ (Page A) (Req A))))              ; affresco: serve a program, answer with its result
+(data Req : (→ Type (Type 1)) #:open)               ; one universe up: a line may hold the type of its answer
 
 ; --- the plan ---
 ; Cmd lives one universe up: bind and then hide a type.
@@ -76,8 +64,8 @@
 ; A plan, followed for each outcome of its branches, is a history: the requests it makes, in the
 ; order they are made. A request is did when it succeeded (then, bind and branch go on only
 ; on done: B3), tried where it failed and the plan went on (attempt, the first of or-else).
-; A branch on an observation puts seen in its yes branch: that test answered yes at that moment,
-; which is that test's truth, not the world's. A bind reads an answer to choose what follows,
+; A branch on a request puts seen in its yes branch: that test answered yes at that moment, which
+; is that test's truth, not the world's (an observation of disegno, a person's yes on a page). A bind reads an answer to choose what follows,
 ; which is not known before running: unknown, which no order property allows (such plans are
 ; proved by hand, by structure). Descriptions are not entered, so a property holds for an
 ; abstract input too: (Π ((src Dir)) (Before … (release src))).
@@ -85,7 +73,7 @@
 (data Event : (Type 1)
   (did     : (∀ ((A Type)) (→ (Req A) Event)))
   (tried   : (∀ ((A Type)) (→ (Req A) Event)))
-  (seen    : (→ (Obj Kind.bool) Event))
+  (seen    : (∀ ((A Type)) (→ (Req A) Event)))
   (unknown : Event))
 
 (claim after (→ (List (List Event)) (List (List Event)) (List (List Event))))
@@ -108,19 +96,19 @@
     (nil       nil)
     ((:: x xs) (++ (failing x) (map (:: x) (failures xs))))))
 
-; The observation a branch decides on, if its condition is one. On any (Cmd A): a type former is
+; The test a branch decides on, if its condition is one request. On any (Cmd A): a type former is
 ; not a constructor, so a match on a (Cmd Bool) could not tell whether (attempt _) is possible.
-(claim observed (∀ ((A Type)) (→ (Cmd A) (Maybe (Obj Kind.bool)))))
+(claim observed (∀ ((A Type)) (→ (Cmd A) (Maybe Event))))
 (define (observed c)
   (match c
-    ((ask (observation o)) (just o))
-    (_                     nothing)))
+    ((ask r) (just (seen r)))
+    (_       nothing)))
 
-; A branch: on an observation, yes (seen) then a, or b; on another plan, its histories then a or b.
-(claim chosen (→ (Maybe (Obj Kind.bool)) (List (List Event)) (List (List Event)) (List (List Event)) (List (List Event))))
+; A branch: on a request, yes (seen) then a, or b; on another plan, its histories then a or b.
+(claim chosen (→ (Maybe Event) (List (List Event)) (List (List Event)) (List (List Event)) (List (List Event))))
 (define (chosen o hc ha hb)
   (match o
-    ((just x) (++ (map (:: (seen x)) ha) hb))
+    ((just x) (++ (map (:: x) ha) hb))
     (nothing  (after hc (++ ha hb)))))
 
 (claim histories (∀ ((A Type)) (→ (Cmd A) (List (List Event)))))
@@ -152,10 +140,10 @@
     (nil       true)
     ((:: x xs) (and (allowed? e? g x) (earlier w? e? (or g (w? x)) xs)))))
 
-(claim seen? (→ (→ (Obj Kind.bool) Bool) Event Bool))
+(claim seen? (→ (→ Event Bool) Event Bool))      ; t? holds, and it is a test that answered yes
 (define (seen? t? n)
   (match n
-    ((seen c) (t? c))
+    ((seen r) (t? (seen r)))
     (_        false)))
 
 (claim succeeded? (→ (→ Event Bool) Event Bool))   ; s? holds, and the request succeeded
@@ -165,28 +153,14 @@
     (_       false)))
 
 ; (Before t? e? p): every request satisfying e? is made after a test satisfying t? answered yes.
-(claim Before (∀ ((A Type)) (→ (→ (Obj Kind.bool) Bool) (→ Event Bool) (Cmd A) Type)))
+; A world says which tests: (sees? f) in disegno, for its observations.
+(claim Before (∀ ((A Type)) (→ (→ Event Bool) (→ Event Bool) (Cmd A) Type)))
 (define (Before t? e? p) (So (all (earlier (seen? t?) e? false) (histories p))))
 
 ; (Precedes s? e? p): every request satisfying e? is made after one satisfying s? succeeded.
 (claim Precedes (∀ ((A Type)) (→ (→ Event Bool) (→ Event Bool) (Cmd A) Type)))
 (define (Precedes s? e? p) (So (all (earlier (succeeded? s?) e? false) (histories p))))
 
-; An event that asks an effect f says yes to, done or tried: (effect? publish!? n).
-(claim effect? (→ (→ (Obj Kind.export) Bool) Event Bool))
-(define (effect? f n)
-  (match n
-    ((did (effect e))   (f e))
-    ((tried (effect e)) (f e))
-    (_                  false)))
-
-; An event that runs a pipe p says yes to, done or tried: (process? (runs? "go" "test") n).
-(claim process? (→ (→ Proc Bool) Event Bool))
-(define (process? f n)
-  (match n
-    ((did (process p))   (f p))
-    ((tried (process p)) (f p))
-    (_                   false)))
 ; The handlers (bottega/apply.rkt) read a plan by these keys, whatever the names are where it runs.
 (builtin plan-Cmd Cmd)
 (builtin plan-Req Req)
@@ -207,15 +181,3 @@
 (builtin plan-missing missing)
 (builtin plan-unreadable unreadable)
 (builtin plan-refused refused)
-(builtin plan-process process)
-(builtin plan-chdir chdir)
-(builtin plan-environment environment)
-(builtin plan-variable variable)
-(builtin plan-matches matches)
-(builtin plan-arguments arguments)
-(builtin plan-keep keep)
-(builtin plan-contents contents)
-(builtin plan-effect effect)
-(builtin plan-observation observation)
-(builtin plan-place place)
-(builtin plan-page page)

@@ -132,11 +132,15 @@ Ogni mondo contribuisce solo due cose:
   descrizione al mondo e dicono che cosa torna, come `process : Proc → Req Out` o
   `observation : Observation → Req Bool`. Un piano le chiede con `ask : Req A → Cmd A`.
 
-La tabella è un solo `data`, chiuso, come la tabella delle primitive di un Lisp. Non può essere
-`ask : ∀ D. D → Cmd A`, con il tipo della descrizione nascosto: una teoria su un piano non
-potrebbe guardare dentro una richiesta (il checker non può dividere un tipo nascosto), e il tipo
-della risposta lo sceglierebbe chi chiama. Il prezzo è che un mondo nuovo aggiunge le sue righe
-lì, in `bottega/lib/plan.rkt`.
+La tabella è un solo `data`, **aperto**: `(data Req : … #:open)` in `bottega/lib/plan.rkt`, che
+non conosce nessun mondo, e ogni mondo aggiunge le sue righe dove vive, con `(extend Req …)`
+(`banco/lib/proc.rkt`, `disegno/lib/dagger.rkt`, `ponteggio/lib/place.rkt`, `affresco/lib/page.rkt`).
+Non può essere `ask : ∀ D. D → Cmd A`, con il tipo della descrizione nascosto: una teoria su un
+piano non potrebbe guardare dentro una richiesta (il checker non può dividere un tipo nascosto), e
+il tipo della risposta lo sceglierebbe chi chiama. Con il `data` aperto le righe restano
+costruttori: un teorema guarda dentro una richiesta di un mondo che conosce, `(did (effect e))`.
+Il prezzo dell'apertura sta nel nucleo, ed è uno solo: un `match` su un `data` aperto ha sempre un
+caso `_`, per le righe degli altri mondi, e un `data` aperto non è mai vuoto (`()` non vale).
 
 Un piano può contenere richieste a mondi diversi, come in `(then (test (host ".")) (git "push"))`.
 
@@ -250,7 +254,7 @@ Le quattro cose che escono da una riga di banco non vanno confuse:
 | tutti | i gestori leggevano il piano e i `Proc` per nome, risolto nello scope di chi esegue: un `done` dell'utente nascondeva quello del piano, e i gestori di banco stavano nel modulo del prompt | B5, L5 | *Fatto*: `bottega/lib/plan` e `banco/lib/proc` legano le chiavi `builtin` dei loro costruttori, e i gestori leggono per chiave; i gestori di banco sono `banco/world.rkt`, caricati dal prompt e dal runtime di affresco |
 | tutti | due mondi davano lo stesso nome a cose diverse: `program` (affresco e banco), `then` (il piano e l'`Html` di affresco) | L5 | *Fatto*, con nomi diversi: `command` in banco, `html++` in affresco |
 | affresco | niente piano: «niente Cmd, aggiungerlo al primo effetto» (`affresco/run.rkt`) | L2, B2 | *Fatto*: `update : Msg → Model → Cmd Model`, eseguito dall'`apply` comune con i gestori di ogni mondo; `pure` porta nel piano un `update` puro |
-| affresco | un programma si lancia solo da fuori (`racket app.rkt serve PORT`) e non restituisce niente | L2, B2 | *Fatto*: `(open p)` è `(ask (page (page-of p)))`, una riga della tabella; il programma dichiara il suo risultato (`result : Model → Maybe R`) e la risposta è quel valore. `Page` è opaca perché la tabella non dipenda da `Program`, che dipende dal piano. Resta: una pagina chiusa prima di finire non si nota, e il passo aspetta |
+| affresco | un programma si lancia solo da fuori (`racket app.rkt serve PORT`) e non restituisce niente | L2, B2 | *Fatto*: `(open p)` è `(ask (page (page-of p)))`, una riga della tabella; il programma dichiara il suo risultato (`result : Model → Maybe R`) e la risposta è quel valore. `Page` è opaca: lo era perché la tabella non dipendesse da `Program`, che dipende dal piano; con la tabella aperta la riga potrebbe prendere un `Program`, non ancora fatto. Resta: una pagina chiusa prima di finire non si nota, e il passo aspetta |
 | tutti | ogni mondo ha un runner che è un programma a parte (`affresco/run.rkt`, `prospettiva/render.rkt`) | L4, B5 | un `apply` solo; i runner diventano i gestori delle richieste del loro mondo. *Fatto* per disegno e banco: `racket prog.rkt run` è `apply` del `main`. Un runner comune, `bottega/runner.rkt`, e nessun `#lang` di mondo: `bottega/run.rkt` sceglie dal tipo di `main`, un mondo dà solo che cosa fanno `plan` e `run`. Resta che `run` di affresco serve una pagina invece di essere una richiesta (`open`), e ponteggio, vedi sopra |
 | tutti | quattro copie di «leggi un valore» (`disegno/plan.rkt`, `prospettiva/render.rkt`, `affresco/run.rkt`, `banco/main.rkt`) | B5 | un'API sola nel substrato |
 | banco | un valore non si salva: `write-to` prende solo un processo, cioè byte → byte | B8 | *Fatto*: `(save "pods" ps)` scrive la stampa di `ps` (una riga della tabella, `keep`), con il tipo in un commento; `(load (List Pod) "pods")` la rilegge con `read-term`, il decodificatore dei termini accanto a `read-as`: un termine solo, controllato come una riga. Resta che `load` legge il file con `cat` |

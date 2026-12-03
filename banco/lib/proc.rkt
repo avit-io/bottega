@@ -1,8 +1,8 @@
 #lang bottega
 ; banco's descriptions: processes (banco/IDEA.md). Pure data; the plan hands them to the world
-; with (ask (process p)) (bottega/lib/plan.rkt).
+; with (ask (process p)), a line of the table this file adds (bottega/lib/plan.rkt).
 
-(require bottega/lib/text)
+(require bottega/lib/text bottega/lib/plan)
 
 (record Out (code Nat) (stdout String))
 
@@ -30,3 +30,31 @@
 (builtin proc-read-from read-from)
 (builtin proc-errors-to errors-to)
 (builtin proc-out out)
+
+; banco's lines of the table of primitives (bottega/lib/plan.rkt): the plan asks them, the handlers
+; of banco/world.rkt answer them, by these keys.
+(extend Req
+  (process     : (→ Proc (Req Out)))                 ; a pipe of programs
+  (chdir       : (→ String (Req ⊤)))                 ; the directory of the steps that follow
+  (environment : (→ String String (Req ⊤)))          ; a variable for the processes that follow
+  (variable    : (→ String (Req (Maybe String))))    ; a variable's value, if it has one
+  (matches     : (→ String (Req (List String))))     ; the paths a glob pattern matches, from here
+  (arguments   : (Req (List String)))                ; the arguments the script was run with
+  (keep        : (∀ ((B Type)) (→ String B (Req ⊤)))) ; a value's print, in a file (B8)
+  (contents    : (→ String (Req String))))           ; a file's text, as keep wrote it
+(builtin plan-process process)
+(builtin plan-chdir chdir)
+(builtin plan-environment environment)
+(builtin plan-variable variable)
+(builtin plan-matches matches)
+(builtin plan-arguments arguments)
+(builtin plan-keep keep)
+(builtin plan-contents contents)
+
+; An event that runs a pipe p says yes to, done or tried: (process? (runs? "go" "test") n).
+(claim process? (→ (→ Proc Bool) Event Bool))
+(define (process? f n)
+  (match n
+    ((did (process p))   (f p))
+    ((tried (process p)) (f p))
+    (_                   false)))
