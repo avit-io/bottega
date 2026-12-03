@@ -98,9 +98,9 @@
 
 ;; The plan's names, by the builtin keys bottega/lib/plan binds (plan-ret, plan-done, …): whatever
 ;; the module that runs the plan calls its own names, a done of its own does not hide the plan's.
-(define plan-names '(Cmd Req ret bind then branch or-else fail attempt ask read-as
+(define plan-names '(Cmd Req ret bind then branch or-else fail attempt ask read-as read-term
                      done failed exited missing unreadable refused
-                     process chdir environment variable matches arguments effect observation place page))
+                     process chdir environment variable matches arguments keep effect observation place page))
 (define (with-plan thunk)
   (parameterize ([current-plan (for/hasheq ([n plan-names])
                                  (values n (builtin (string->symbol (format "plan-~a" n)))))])
@@ -160,6 +160,10 @@
      (match (apply-plan (cadr as) #f)
        [(cons 'done s) (read-value (car as) (vstr-s (force s)))]
        [failed failed])]
+    [(eq? h (P 'read-term))
+     (match (apply-plan (cadr as) #f)
+       [(cons 'done s) (read-term (car as) (vstr-s (force s)))]
+       [failed failed])]
     [(eq? h (P 'ask)) (ask (car as) (car (implicit v)) tty?)]
     [else (raise (exn:fail:bottega (format "not a plan: ~s" (show-term v)) (current-continuation-marks) #f))]))
 
@@ -190,11 +194,25 @@
     (define j (with-handlers ([exn:fail:read? (λ (_) (raise (unreadable "the output is not JSON")))])
                 (string->jsexpr text)))
     (when (eof-object? j) (raise (unreadable "the output is empty")))
-    (define e `(the ,(show-term A) ,(json->term A j '())))
-    (define-values (t _ty)                     ; a literal the type refuses: «x» is not a valid Port
-      (with-handlers ([exn:fail:bottega? (λ (x) (raise (unreadable (exn-message x))))])
-        (infer empty-ctx (parse-expr (datum->syntax #f e)))))
-    (define tz (zonked 0 '() t))
-    (kernel-check '() '() 0 tz A)
-    (cons 'done (evaluate '() tz))))
+    (the-value A (json->term A j '()))))
+
+;; (the A d), checked by the elaborator and again by the kernel. → (done value); raises unreadable
+(define (the-value A d)
+  (define-values (t _ty)                       ; a literal the type refuses: «x» is not a valid Port
+    (with-handlers ([exn:fail:bottega? (λ (x) (raise (unreadable (exn-message x))))])
+      (infer empty-ctx (parse-expr (datum->syntax #f `(the ,(show-term A) ,d))))))
+  (define tz (zonked 0 '() t))
+  (kernel-check '() '() 0 tz A)
+  (cons 'done (evaluate '() tz)))
+
+;; --- the other reader: a term, as bottega prints it (B8). One term, checked as an A, like a line ---
+(define (read-term A text)
+  (with-handlers ([unreadable? (λ (u) (cons 'failed (failure 'unreadable (unreadable-msg u))))])
+    (define in (open-input-string text))
+    (define d (with-handlers ([exn:fail:read? (λ (x) (raise (unreadable (format "not a term: ~a" (exn-message x)))))])
+                (read in)))
+    (when (eof-object? d) (raise (unreadable "no term")))
+    (unless (eof-object? (with-handlers ([exn:fail:read? (λ (_) #f)]) (read in)))
+      (raise (unreadable "more than one term")))
+    (the-value A d)))
 

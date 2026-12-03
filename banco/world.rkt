@@ -98,6 +98,17 @@
     (compute (datum->syntax #f `(the (List String) (list ,@(vector->list (current-command-line-arguments)))))))
   (cons 'done v))
 
+(define (keep r _tty?)                          ; (keep file v): v's print, which reads back (B8)
+  (define-values (file v) (apply values (explicit r)))
+  (define f (vstr-s (force file)))
+  (with-handlers ([exn:fail:filesystem? (λ (e) (cons 'failed (failure 'refused (format "save ~a: ~a" f (cond [(regexp-match #rx"system error: ([^;\n]*)" (exn-message e)) => cadr] [else (car (string-split (exn-message e) "\n"))])))))])
+    (call-with-output-file f #:exists 'truncate
+      (λ (o) (fprintf o "; ~s, saved by banco: (load ~s ~s)\n~a\n"
+                      (show-term (car (implicit r))) (show-term (car (implicit r))) f
+                      (pretty (show-term v)))))
+    (cons 'done (vglob (builtin 'tt) '()))))
+
+(register-request! 'keep keep)
 (register-request! 'process run-proc)
 (register-request! 'chdir chdir)
 (register-request! 'environment environment)

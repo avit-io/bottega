@@ -220,8 +220,8 @@ un terminale la regola si vede così:
   inchiostro sul fondo, nessun ornamento. L'esecuzione è azione: ogni passo realizzato ha il suo
   segno `✓`/`✗`, come nel resoconto di disegno;
 - **l'esito ha sempre una parola, non solo un colore.** Il successo è in terra verde, l'errore in
-  cinabro, come vuole Ocra (`terraverde`, `cinabro`): `✓ go test  4.1s`, `✗ kubectl: non è uno
-  strumento di questo luogo`. Chi non distingue i colori legge lo stesso;
+  cinabro, come vuole Ocra (`terraverde`, `cinabro`): `✓ go test  4.1s`, `✗ (missing "kubectl")`,
+  cioè la stampa del `Failure` (B8). Chi non distingue i colori legge lo stesso;
 - **i colori vengono da `colors`, una fonte sola.** Banco non ha una palette sua: legge la
   stessa lista da cui escono CSS, Neovim, WezTerm e tmux, e il test di contrasto (4.5:1 su ogni
   fondo) vale anche per lui;
@@ -235,7 +235,7 @@ un terminale la regola si vede così:
 [ocra-sito] banco> (go "version")
 go version go1.27.0 linux/amd64
 [ocra-sito] banco> (kubectl "get" "pods")
-✗ kubectl: non è uno strumento di questo luogo (atterraggio: go, racket, dagger)
+✗ (missing "kubectl")
 [ocra-sito] banco> (claim test-all (→ (List Path) Cmd))
 [ocra-sito] banco> (define (test-all ps) (all (map (λ (p) (go "test" "./..." #:in p)) ps)))
 [ocra-sito] banco> ,plan (test-all (list /mnt/api /mnt/web))
