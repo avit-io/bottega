@@ -18,7 +18,7 @@
                   ee-insert-self/paren ee-backward-delete-char ee-delete-char ee-eof/delete-char ee-yank-kill-buffer)
          (only-in expeditor/private/ee entry->string entry-row entry-col eestate-last-op insert-string-before move-left delete-forward
                   update-entry-colors)
-         (only-in bottega/core/ast s-name) racket/file racket/path (rename-in file/glob [glob file-glob]))
+         racket/file racket/path (rename-in file/glob [glob file-glob]))
 (provide painter roles call-with-session eval-line show-line check-session replay prompt read-forms open-string path-completions
          type-completions roles)
 
@@ -64,6 +64,13 @@
 ;; Checking only: the lines are checked and computed, and nothing runs (a script, before its first line).
 (define check-only? (make-parameter #f))
 (define quiet? (make-parameter #f))             ; the init's declarations are not announced
+;; A relative require is from the file it is written in: a script's directory. A line of the
+;; prompt (or of the init, which opens the saved session) has none: it is saved elsewhere, and
+;; there the same require would name another file. So it names a library by name (collections,
+;; in bottega.lib.banco) or by an absolute path.
+(define script-directory (make-parameter #f))
+(define (relative-require? d)
+  (let walk ([x (cdr d)]) (cond [(string? x) (relative-path? x)] [(pair? x) (or (walk (car x)) (walk (cdr x)))] [else #f])))
 
 ;; One form read from the prompt; it prints. → 'pending (a claim waiting for its define),
 ;; 'rejected (the checker said no: nothing ran), 'done or 'failed (it ran; the world answered).
@@ -80,7 +87,9 @@
       [(cons (or 'define 'data 'record 'require) _)
        (define forms (append (unbox (pending)) (list stx)))
        (set-box! (pending) '())
-       (parameterize ([current-load-relative-directory (current-directory)])   ; a relative require is from here, as in a shell
+       (when (and (eq? (car d) 'require) (relative-require? d) (not (script-directory)))
+         (raise (exn:fail:bottega "a relative require at the prompt: the session is saved elsewhere, and there it would name another file; require a library by name (collections, in bottega.lib.banco) or by an absolute path, (file \"/…\")" (current-continuation-marks) #f)))
+       (parameterize ([current-directory (or (script-directory) (current-directory))])   ; where resolve-module-path starts
          (check-forms #f forms (loaded) #:prelude #f))
        (unless (or (check-only?) (quiet?)) (printf "~a ~a\n" (paint 'terraverde "✓") (declared d)))
        'done]
@@ -550,6 +559,7 @@
     [(vector) (prompt)]
     [(vector file args ...)
      (define forms (with-handlers ([exn:fail? (λ (e) (fail-line (exn-message e)) (exit 1))]) (read-forms file)))
-     (parameterize ([current-command-line-arguments (list->vector args)])
+     (parameterize ([current-command-line-arguments (list->vector args)]
+                    [script-directory (let-values ([(dir _ __) (split-path (path->complete-path file))]) dir)])
        (exit (with-handlers ([exn:fail:bottega? (λ (e) (fail-line (exn-message e)) 1)])   ; a line that does not check: nothing ran
                (if (replay forms) 0 1))))]))

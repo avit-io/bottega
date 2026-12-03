@@ -20,8 +20,11 @@ Le cose che mancano per usarlo ogni giorno, nell'ordine in cui le farei. Il perc
       salvato in testa alla sessione come l'init. Un nome che il prompt ha già resta il suo:
       `Service` e `Secret` sono anche di Dagger, `enter` è la richiesta. Le utility POSIX restano
       della casa: il luogo aggiunge, non toglie.
-- [ ] **`require` relativo.** Al prompt si risolve dalla directory corrente, nella sessione salvata
-      da un'altra. Da progettare.
+- [x] **`require` relativo.** Un `require` relativo è dal file in cui è scritto: in uno script, la sua
+      directory. Al prompt (e nell'init, che apre la sessione salvata) non c'è un file, e la sessione
+      salvata lo risolverebbe da un'altra directory: è rifiutato. Si richiede per nome, dalle
+      `collections` della casa (`bottega.lib.banco { collections = [ ./lib ]; }`), o con un percorso
+      assoluto, `(file "/…")`. Niente riscrittura al salvataggio: la sessione resta la riga scritta.
 
 ## Uso quotidiano
 

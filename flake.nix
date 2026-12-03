@@ -69,12 +69,14 @@
 
       # banco, with its home: the packages whose programs are names inside a ponteggio place too,
       # beside the place's own tools (banco/ARCHITECTURE.md, P5). Declared, so it is reproduced.
-      #   bottega.lib.banco { home = [ pkgs.git pkgs.tmux my-neovim ]; init = ./init.banco; }
+      #   bottega.lib.banco { home = [ pkgs.git pkgs.tmux my-neovim ]; init = ./init.banco; collections = [ ./lib ]; }
       # init: a banco file of the user's own definitions, read before the first line (main.rkt).
+      # collections: directories of the user's libraries, required by name: (require shop/deploy) is
+      # lib/shop/deploy.rkt. At the prompt a require is by name or absolute, never relative (main.rkt).
       # dagger and bottega's engine are there for the session banco opens at the first step of Dagger.
-      banco = { home ? [ ], init ? null }:
+      banco = { home ? [ ], init ? null, collections ? [ ] }:
         pkgs.runCommand "banco" { nativeBuildInputs = [ pkgs.makeWrapper ]; meta.mainProgram = "banco"; } ''
-          makeWrapper ${pkgs.racket}/bin/racket $out/bin/banco --set PLTCOLLECTS "${bottega}/share/bottega:" \
+          makeWrapper ${pkgs.racket}/bin/racket $out/bin/banco --set PLTCOLLECTS "${pkgs.lib.concatMapStrings (c: "${c}:") collections}${bottega}/share/bottega:" \
             --suffix PATH : ${dagger}/bin --set-default BOTTEGA_ENGINE ${engine} \
             --set BANCO_HOME_PATH "${pkgs.lib.makeBinPath home}" \
             ${pkgs.lib.optionalString (init != null) "--set BANCO_INIT ${init}"} \

@@ -162,11 +162,13 @@
 ;; disegno is a world: its pipelines are checked at the prompt, and the type says who runs them.
 ;; Without a Dagger session, and no dagger to open one, the step is a failure, not an exception;
 ;; a % name is the core's only.
-(define-runtime-path root "..")   ; raco test runs here, in tests/; a require at the prompt is from the current directory
+(define-runtime-path root "..")   ; at the prompt a require is by name or absolute, never relative
 (define (with-01 . lines)
   (parameterize ([current-directory root]
                  [current-environment-variables (make-environment-variables #"PATH" #"")])
-    (apply session "(require \"cookbook/01-files.rkt\")" lines)))
+    (apply session (format "(require (file ~s))" (path->string (simplify-path (build-path root "cookbook/01-files.rkt")))) lines)))
+(check-true (says? (parameterize ([current-directory root]) (session "(require \"cookbook/01-files.rkt\")"))
+                   "a relative require at the prompt"))   ; the saved session would name another file
 (check-true (says? (with-01 "(main 3)") "expected (Obj Kind.directory), found Nat"))
 (check-true (says? (with-01 "(main (host \"cookbook/hello\"))") "no Dagger session"))
 (check-true (says? (with-01 "(succeeds? (main (host \"cookbook/hello\")))") "false : Bool"))
