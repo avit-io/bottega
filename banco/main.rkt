@@ -19,7 +19,7 @@
          (only-in expeditor/private/ee entry->string entry-row entry-col eestate-last-op insert-string-before move-left delete-forward
                   update-entry-colors)
          (only-in bottega/core/ast s-name) racket/file racket/path (rename-in file/glob [glob file-glob]))
-(provide call-with-session eval-line show-line check-session replay prompt read-forms open-string path-completions
+(provide painter roles call-with-session eval-line show-line check-session replay prompt read-forms open-string path-completions
          type-completions roles)
 
 ;; --- Ocra Scura, from the one source ---
@@ -28,12 +28,16 @@
 ;; even when banco was started on a terminal or a pseudo-terminal (the Nix sandbox is one).
 (define (color?) (and (terminal-port? (current-output-port)) (not (getenv "NO_COLOR"))))
 
+;; Elsewhere than a terminal (the site, docs/doc.rkt) a painter says the role in its own way.
+(define painter (make-parameter #f))           ; #f, or role s → string
+
 (define (paint role s #:italic [italic? #f] #:bold [bold? #f])
   (define hex (caddr (assq role colors)))
   (define (ch i) (string->number (substring hex i (+ i 2)) 16))
-  (if (color?)
-      (format "\e[~a~a38;2;~a;~a;~am~a\e[0m" (if bold? "1;" "") (if italic? "3;" "") (ch 1) (ch 3) (ch 5) s)
-      s))
+  (cond
+    [(painter) ((painter) role s)]
+    [(color?) (format "\e[~a~a38;2;~a;~a;~am~a\e[0m" (if bold? "1;" "") (if italic? "3;" "") (ch 1) (ch 3) (ch 5) s)]
+    [else s]))
 
 ;; --- the session: one scope, line after line ---
 
