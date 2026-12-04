@@ -2,13 +2,21 @@
   description = "Bottega: a total language with dependent types, in the shape of Pie";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+  # The applications tried on top of the language live in the branch storico. Other flakes still
+  # take them from here (lib.ponteggio, lib.banco, packages.bottega with Ocra inside): this flake
+  # hands them on as that branch gives them, so nothing that names github:avit-io/bottega breaks.
+  # ponytail: a forward, not a home; drop it when those flakes name the branch themselves.
+  inputs.storico = { url = "github:avit-io/bottega/storico"; inputs.nixpkgs.follows = "nixpkgs"; };
 
-  outputs = { self, nixpkgs, ... }:
+  outputs = { self, nixpkgs, storico, ... }:
     let
       # ponytail: x86_64-linux only; genAttrs over systems when needed.
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
     in {
+      inherit (storico) lib nixosModules templates;
+      packages.${system} = storico.packages.${system};
+
       # nix flake check: the test suite, from scratch.
       checks.${system}.tests = pkgs.runCommand "bottega-tests" { } ''
         export HOME=$TMPDIR

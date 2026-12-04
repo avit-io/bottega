@@ -73,7 +73,8 @@ nix flake check                     # gli stessi, da zero
 
 Sopra questo linguaggio sono state provate delle applicazioni: una shell, pipeline di build, un
 modello di configurazione, programmi interattivi. Non sono qui. Stanno nei rami, come tentativi:
-`storico` è l'ultimo stato in cui c'erano tutte.
+`storico` è l'ultimo stato in cui c'erano tutte. Il flake di questo ramo passa ancora le loro uscite
+(`lib.ponteggio`, `lib.banco`, `packages.bottega`) così come le dà `storico`, per chi le prende da qui.
 
 ## Il nome
 
