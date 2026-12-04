@@ -13,4 +13,3 @@ current-branch
 changes
 (history 5)
 (missing-of repo (list (on "main") (pushed)))
-(fmap (λ (cs) (map Change.path cs)) changes)

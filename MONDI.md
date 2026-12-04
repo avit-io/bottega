@@ -302,9 +302,9 @@ rifiutata, `unknown name: then`.
   `engine`): la regola è invertita, e una libreria pura dice `(export all-defined)`.
 - I test di banco che provano i teoremi sui piani girano dalla parte di chi fa mondi: lì `then` si
   scrive. Ciò che della casa usa `bind` (un `prompt-line` suo) sta in una cartella `lib` della casa.
-- `fmap` è mostrato a chi descrive (`bottega/lib/plan`): trasforma una risposta con una funzione
-  del linguaggio e non sceglie nessun passo, quindi una risposta si lavora dove la si chiede. È la
-  sola cosa del piano che il prompt ha, ed è una scelta da confermare.
+- Al prompt una risposta non si può lavorare con le funzioni del linguaggio: `(entries ".")` dà
+  una lista, e per filtrarla serve un mondo che offra la domanda già fatta. È un buco di design
+  (§9), non un debito di codice: mostrare `fmap` lo chiuderebbe facendo affiorare il piano.
 - Le foglie di consegna sono processi (`does` è un `Proc`), e in release `applied` è un atto, non
   uno stato: lì il che cosa riguarda solo l'ordine.
 - Consegna e release non osservano: rifanno tutto. Da `want` passano i file e git.
@@ -343,6 +343,10 @@ Non è un sistema operativo nuovo. Linux, systemd e NixOS stanno sotto e non cam
   scrive uno il come è il suo mestiere, e ciò che lo tiene a bada è che sta in un posto solo (§2).
   Deciso (2026-12-04): l'uscita dal modello vale solo al prompt, un atto alla volta, mai in un
   file. Con pochi mondi il banco serve a poco: è il prezzo, e spinge a scriverli.
+- **Lavorare su una risposta, al prompt.** La seconda idea di banco è che il risultato è un dato e
+  ci si lavora con le funzioni del linguaggio. Chi descrive oggi non può: la risposta sta dentro
+  un piano, e ciò che la trasforma (`fmap`) è del piano. Va data a chi descrive una cosa sua. Da
+  progettare, e da decidere: non si chiude mostrando il motore.
 - **Ciò che si vuole dipende da una risposta.** È il limite più serio. «Conta le righe di ogni
   file `.go`» e «leggi `package.json` e di' la versione» (gli script 06 e 09 di banco) sono un
   `bind` su un dato: senza `bind`, chi descrive non li scrive. O c'è un mondo per quella forma, o

@@ -415,7 +415,5 @@
 (check-exn #rx"unknown name: run" (λ () (replay (list (datum->syntax #f (quote (run (echo "a"))))))))
 (check-exn #rx"unknown name: then" (λ () (replay (list (datum->syntax #f (quote (then (cd "/tmp") (cd "/tmp"))))))))
 (check-true (replay (list (datum->syntax #f (quote (missing-of files (list (dir "/tmp"))))))))
-;; an answer is worked on with the functions of the language: fmap transforms it, and chooses no step
-(let ([out (at-prompt "(want files (list (dir \"a\") (dir \"b\") (file \"c.txt\" \"x\\n\")))"
-                      "(fmap (λ (es) (map Entry.name (filter (λ (e) (match (Entry.kind e) (directory true) (plain false))) es))) (entries \".\"))")])
-  (check-true (says? out "(list \"a\" \"b\") : (List String)")))
+;; fmap is the plan's too: working on an answer at the prompt is not given by showing the engine
+(check-true (says? (at-prompt "(fmap (λ (es) (map Entry.name es)) (entries \".\"))") "unknown name: fmap"))
