@@ -370,9 +370,10 @@ Ogni passo lascia i test verdi e il cookbook invariato, oppure ne mostra la diff
    cookbook. Resta banco, cioè il prompt, e poi la regola invertita. Senza, il resto è una
    convenzione.
 9. **Il `want` comune (M3).** *Fatto*: `bottega/lib/want.rkt`. Resta chi non osserva.
-10. **Smontare una stringa (L3)**: il debito delle primitive generiche. Viene prima di git, che
-    risponde a testo.
-11. **Un mondo per git (M2)**: decide se il banco si usa davvero.
+10. **Smontare una stringa (L3).** *Fatto quanto serviva*: `groups`, una primitiva generica. I
+    lettori dei letterali restano nel nucleo (riga dei debiti).
+11. **Un mondo per git (M2).** *Fatto*: `banco/lib/git.rkt`, sul `want` comune. Resta il prompt:
+    finché vede `exec`, il mondo è una scelta e non l'unica strada.
 12. **Disegno come stati voluti (M1).** *Fatto* per il cookbook: `disegno/lib/release.rkt`.
 13. **Il primo caso confinato e i gradi (M4)**: un editor, con il permesso di `IDEA.md`.
 14. **La vista di affresco (M1).**

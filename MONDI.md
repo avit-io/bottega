@@ -205,6 +205,24 @@ scritto una volta. Il come sta in tre posti:
 - `cookbook/lib/environments.rkt`: gli ambienti della ricetta 08, un mondo scritto da chi usa
   disegno, nella sua cartella `lib`.
 
+**`banco/lib/git.rkt`: un mondo per git.** Chiedere risponde con termini, letti dal testo di git in
+bottega, una volta: `changes` è una `(List Change)`, `current-branch` una stringa, `(history 5)`
+una `(List Commit)`. Volere è il `want` comune: `staged`, `committed`, `on`, `pushed` sono stati
+del mondo `repo`.
+
+```racket
+❯ changes
+(list (change #:index "?" #:tree "?" #:path "a.txt")) : (List Change)
+❯ (want repo (list (staged "a.txt") (committed "the first")))
+❯ changes
+nil : (List Change)
+❯ (want repo (list (staged "a.txt") (committed "again")))    ; è già così: nessun commit
+```
+
+Per leggere il testo è bastata una primitiva generica nel nucleo, `groups` (ciò che i gruppi di
+un'espressione regolare hanno preso): nessun lettore di git in Racket. Il mondo è nel vocabolario
+del prompt di banco. Non ha `export` che conti, lì: il prompt vede ancora tutto.
+
 **`export`: chi descrive non vede il come (M6).** Un mondo dice che cosa mostra:
 `(export Target target Release release realize …)`. Chi lo richiede da fuori vede solo quei nomi;
 chi fa mondi vede tutto. `disegno/lib/dagger`, `files`, `release`, `go` e `aws` esportano, e le
@@ -296,9 +314,9 @@ Non è un sistema operativo nuovo. Linux, systemd e NixOS stanno sotto e non cam
   costruttore alla volta fino a essere `Cmd` con un altro nome. Release ne ha uno, il cancello
   (§7), e il cookbook di disegno non ne ha chiesti altri; è da tenere d'occhio a ogni ricetta che
   non entra.
-- **Leggere ciò che il mondo risponde.** La riflessione di un mondo come git legge testo, e
-  bottega non sa smontare una stringa (debito in `PRINCIPLES.md`). Senza, ogni mondo osservato
-  porta un lettore in Racket, e il codice fidato cresce a ogni mondo.
+- **Leggere ciò che il mondo risponde.** La riflessione di un mondo come git legge testo. Con
+  `groups` il lettore si scrive in bottega, nel mondo; resta fragile quanto il testo che legge
+  (un rename in `git status` è una riga sola, e il mondo lo dice).
 
 - **Il costo dei mondi.** Luogo sono quaranta righe; un mondo per git è un progetto. Finché mancano,
   quasi tutto passa dal grado confinato e l'idea non si vede.
@@ -316,8 +334,9 @@ Non è un sistema operativo nuovo. Linux, systemd e NixOS stanno sotto e non cam
    e il cookbook. Restano `bottega/lib/plan` e banco, cioè il prompt. Senza, il resto è una
    convenzione.
 2. Il `want` comune. *Fatto* (`bottega/lib/want.rkt`); restano consegna e release, che non osservano.
-3. Smontare una stringa: le primitive generiche già a debito. Viene prima di git, che risponde a testo.
-4. Un mondo per git: è quello che decide se il banco si usa davvero.
+3. Smontare una stringa. *Fatto quanto serviva*: `groups`. I lettori dei letterali restano nel nucleo.
+4. Un mondo per git. *Fatto*: `banco/lib/git.rkt`, nel vocabolario del prompt. Decide se il banco
+   si usa davvero solo quando il prompt smette di vedere `exec`: quello è il passo che manca.
 5. Disegno come stati voluti: il caso reale più grande che c'è già. *Fatto* per il cookbook.
 6. Vim come primo caso confinato, insieme al `Grant` e ai gradi.
 7. Affresco: la vista, e il terminale. Compatibile, ma non è il cuore.
