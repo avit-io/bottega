@@ -19,7 +19,7 @@
          (only-in expeditor/private/ee entry->string entry-row entry-col eestate-last-op insert-string-before move-left delete-forward
                   update-entry-colors)
          racket/file racket/path (rename-in file/glob [glob file-glob]))
-(provide painter roles call-with-session say-run! eval-line show-line check-session replay prompt read-forms open-string path-completions
+(provide painter roles call-with-session eval-line show-line check-session replay prompt read-forms open-string path-completions
          type-completions roles)
 
 ;; --- Ocra Scura, from the one source ---
@@ -46,42 +46,19 @@
 (define names (make-parameter #f))          ; banco's world's names, as the checker knows them
 
 ;; The environment of the prompt: the plan, and every world's vocabulary.
-;; The pure libraries first (text, paths, net, argv): a describing prompt sees what a module
-;; exports, so what came along with a world before is named here.
 ;; affresco's handler, loaded at the first page: its web server is half of banco's start.
 (register-request! 'page (λ (r tty?) ((dynamic-require 'affresco/run 'serve-page) r tty?)))
 
-(define vocabulary '(bottega/lib/text bottega/lib/paths bottega/lib/net bottega/lib/argv bottega/lib/plan bottega/lib/want banco/lib/proc banco/lib/cmd banco/lib/posix banco/lib/files banco/lib/git banco/lib/prompt disegno/lib/dagger ponteggio/lib/place))
+(define vocabulary '(bottega/lib/plan bottega/lib/want banco/lib/proc banco/lib/cmd banco/lib/posix banco/lib/files banco/lib/git banco/lib/prompt disegno/lib/dagger ponteggio/lib/place))
 
-;; A session describes or makes worlds (PRINCIPLES.md M6). The prompt and a file describe: they see
-;; what each world exports (questions, states, descriptions) and not what a plan is made with.
-;; One name more is the prompt's only, run, which makes the description of a process a step: it
-;; is said (say-run!) after the home's init is read, so no file has it: not a script, not the init,
-;; not a saved session. A test of banco itself still makes worlds: it sees all of it.
-(define internal-names '(Proc Out exec into write-to append-to read-from out cwd git-branch place-issue last-status last-duration ink muted accent good bad))
-(define (call-with-session thunk #:describes? [describes? #f])
-  (define all (list (datum->syntax #f `(require ,@vocabulary))))
+(define (call-with-session thunk)
   (with-fresh-state
    (λ ()
-     (parameterize ([loaded (make-hash)] [pending (box '())])
-       ;; The names the session reads terms by (exec, out, the parts of the prompt's line) are not
-       ;; all in its scope: a describing session is not shown exec. They are taken from the
-       ;; libraries as they were loaded, where each module sees all it defines: one import.
-       (define (read-names)
-         (for/hasheq ([n internal-names])
-           (define found (remove-duplicates (for*/list ([s (in-hash-values (loaded))] #:when (hash? s)
-                                                        [v (in-value (hash-ref s n #f))] #:when (symbol? v))
-                                              v)))
-           (unless (= (length found) 1) (error 'banco "the session's name ~a: ~a" n (if (null? found) "not found" "ambiguous")))
-           (values n (car found))))
-       (parameterize ([makes-worlds (not describes?)])
-         (check-forms #f all (loaded))
-         (parameterize ([names (read-names)]) (with-plan thunk)))))))
-
-;; The gesture of the prompt: from here on, in this session, run can be written.
-(define (say-run!)
-  (parameterize ([makes-worlds #t])
-    (check-forms #f (list (datum->syntax #f '(require (only-in banco/lib/cmd run)))) (loaded) #:prelude #f)))
+     (parameterize ([loaded (make-hash)] [pending (box '())]
+                    [makes-worlds #t])   ; the prompt sees the how of every world: a debt (PRINCIPLES.md M6)
+       (check-forms #f (list (datum->syntax #f `(require ,@vocabulary))) (loaded))
+       (parameterize ([names (for/hasheq ([n '(Proc Out exec into write-to append-to read-from out cwd git-branch place-issue last-status last-duration ink muted accent good bad)]) (values n (resolve n)))])
+         (with-plan thunk))))))
 
 (define (N x) (hash-ref (names) x))
 
@@ -156,10 +133,8 @@
      (report (apply-plan v #t) (and (not (memq (head a) (list (N 'Out) (builtin 'unit)))) a))]
     [else (print-value v ty) 'done]))
 
-;; A description of a process is shown as it is written, folded back on the names in scope (as
-;; ,plan does): (git "status"), not (exec "git" …), which the prompt could not read back (B8).
 (define (print-value v ty)
-  (printf "~a ~a ~a\n" (paint 'syn-value (pretty (if (eq? (head ty) (N 'Proc)) (show-plan v) (show-term v)))) (paint 'ink-muted ":")
+  (printf "~a ~a ~a\n" (paint 'syn-value (pretty (show-term v))) (paint 'ink-muted ":")
           (paint 'syn-type (pretty (show-term ty)) #:italic #t)))
 
 ;; The prompt always handles the outcome, both cases. → 'done or 'failed
@@ -186,7 +161,6 @@
 (define (pad n) (if (< n 10) (format "0~a" n) (number->string n)))
 
 ;; → a procedure that appends forms to the session, creating the file the first time; and the file.
-(define (mentions-run? d) (or (eq? d 'run) (and (pair? d) (or (mentions-run? (car d)) (mentions-run? (cdr d))))))
 (define (session-writer)
   (define file (session-file))
   (define started? #f)
@@ -197,12 +171,7 @@
        (call-with-output-file file (λ (o) (fprintf o "#!/usr/bin/env banco\n; a banco session, as it was written at the prompt\n")))
        (set! started? #t))
      (call-with-output-file file #:exists 'append
-       (λ (o) (for ([d data])
-                (newline o)
-                (if (mentions-run? d)             ; an act said at the prompt: kept as what was said, not run again
-                    (write-string (string-append "; said at the prompt:\n; " (string-replace (pretty d) "\n" "\n; ")) o)
-                    (write-string (pretty d) o))
-                (newline o)))))
+       (λ (o) (for ([d data]) (newline o) (write-string (pretty d) o) (newline o)))))
    (λ () (and started? file))))
 
 
@@ -215,12 +184,12 @@
 ;; Checks every form, runs nothing. Raises the first rejection.
 (define (check-session forms)
   (parameterize ([check-only? #t])
-    (call-with-session #:describes? #t (λ () (for ([f forms]) (eval-line f #:strict #t))))))
+    (call-with-session (λ () (for ([f forms]) (eval-line f #:strict #t))))))
 
 ;; Checks every form, then runs them all. → #t if the world made none fail.
 (define (replay forms)
   (check-session forms)
-  (call-with-session #:describes? #t
+  (call-with-session
    (λ () (for/fold ([ok? #t]) ([f forms]) (and (not (eq? (eval-line f) 'failed)) ok?)))))
 
 ;; --- the prompt ---
@@ -561,7 +530,6 @@
     (for ([stx (append place (init-forms))])
       (step! stx (syntax->datum stx) (λ (ds) (set! preamble (append preamble ds))))))
   (set! waiting '()) (set! last-step #f)
-  (say-run!)                                     ; after the init: a file does not have it
   (define (save-line! ds) (save! (append preamble ds)) (set! preamble '()))
   (let loop ()
     (define stx (with-handlers ([exn:fail:read? (λ (e) (fail-line (exn-message e)) #f)]
@@ -587,7 +555,7 @@
 ;;   racket banco/main.rkt           the prompt
 ;;   racket banco/main.rkt FILE ARG… a script: checked whole, then run (also as #!/usr/bin/env banco);
 ;;                                   the ARGs are the script's (args)
-(define (prompt) (call-with-session (λ () (with-reader repl)) #:describes? #t))
+(define (prompt) (call-with-session (λ () (with-reader repl))))
 
 (module+ main
   (match (current-command-line-arguments)

@@ -1,8 +1,6 @@
 #lang bottega
 ; Affine spaces and regions on a line: the structure shared by paths, time and addresses.
 
-(export all-defined)
-
 ; An affine space: points P, displacements V, a relation ≤ saying when the difference exists.
 (record (Affine P V (≤ (→ P P Type)))
   (+ (→ P V P))

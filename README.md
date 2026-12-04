@@ -28,13 +28,12 @@ nix run github:avit-io/bottega#banco
 Banco è una shell in cui una riga è un termine di bottega. Si controlla prima di partire:
 
 ```racket
-❯ (history 1)                                         ; una domanda: risponde con termini
-(list (commit #:id "fa3c12e" #:subject "BottegaOS: the whole round in a VM, by hand")) : (List Commit)
-❯ (want repo (list (staged "README.md") (committed "docs: il prompt")))   ; uno stato voluto
-❯ ,type (git "status")                                ; un programma è una descrizione: non parte
-Proc
-❯ (run (into (git "log" "--oneline") (grep "VM")))    ; uscire dal modello, detto: un atto
+❯ (into (git "log" "--oneline") (grep "VM"))          ; una pipe
 fa3c12e BottegaOS: the whole round in a VM, by hand
+❯ ,plan (into (git "log" "--oneline") (grep "VM"))    ; il piano, senza eseguirlo
+(run (into (git "log" "--oneline") (grep "VM")))
+❯ ,type (git "status")                                ; un programma è una descrizione
+Proc
 ❯ (git 3)                                             ; un errore di tipo: non parte niente
 ✗ 3: expected Argv (or String, Abs, (List String)), found Nat
 ```
@@ -165,12 +164,9 @@ passo lo esegue: `(run (exec "git" (list "status")))`. Un programma si dichiara 
 come funzione di quanti argomenti gli si danno: `(claim git Command)` e `(define git (command
 "git"))`; al volo, `(command "git" "status")`. L'arità la calcola un tipo della prelude, `(Fn n
 String R)`, e gli argomenti scelgono `n`. `(git "status")` è una descrizione, quindi si compone:
-`(into (git "log") (grep "fix"))` è una pipe, `(write-to "f" (ls))` un file. Una riga che è una
-descrizione la mostra, non la esegue: eseguirla si dice, `(run (git "status"))`, ed è il gesto con
-cui si esce dal modello (`PRINCIPLES.md` M6). Al prompt si chiede e si vuole: `changes`,
-`(entries ".")`, `(want files (list (dir "note")))` (`banco/lib/git.rkt`, `banco/lib/files.rkt`); ciò
-con cui è fatto un piano (`then`, `bind`, `for-each`) lo vede chi scrive un mondo, in una cartella
-`lib`; uno script è un file di domande, stati voluti e definizioni, senza `run`. `(setenv "K" "v")` e `(cd "dir")` sono
+`(into (git "log") (grep "fix"))` è una pipe, `(write-to "f" (ls))` un file. `run` è una coercione
+dichiarata: dove si aspetta un passo e c'è una descrizione, l'elaboratore lo inserisce, e una riga
+di banco è un passo. `,plan` mostra il `run` inserito, `,type` il tipo del termine scritto. `(setenv "K" "v")` e `(cd "dir")` sono
 passi; `(getenv "K")` e `(glob "*.go")` chiedono al mondo, e la risposta arriva con `bind`:
 `(bind (glob "*.go") (λ (fs) (wc "-l" fs)))`: un argomento è un pezzo di argv, una parola, un
 percorso (`/tmp`) o le parole di una lista (`bottega/lib/argv.rkt`). `for-each` fa un passo per

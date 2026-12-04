@@ -1,9 +1,0 @@
-#!/usr/bin/env banco
-; 07 — La directory e le variabili sono stati della sessione: (cd d) e (setenv k v) valgono per ciò
-; che segue. getenv chiede, e la risposta dice se la variabile c'è: una Maybe, non una stringa vuota.
-
-(cd "/tmp")
-current-directory
-(setenv "SALUTO" "ciao")
-(getenv "SALUTO")
-(getenv "NON_C_E_QUESTA")

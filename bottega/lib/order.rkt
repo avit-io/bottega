@@ -3,7 +3,6 @@
 ; and what they need: who describes writes the needs, never the order. Total: in rounds, whoever
 ; is ready now; as many rounds as there are things.
 (require bottega/lib/text)
-(export all-defined)
 
 (claim member? (→ String (List String) Bool))
 (define (member? x xs) (any? (same? x) xs))

@@ -1,6 +1,5 @@
 #lang bottega
 (require "text.rkt" "affine.rkt")
-(export all-defined)
 
 ; --- Points do not add up: the file system as an affine space ---
 ; A point is the root plus steps: /out is (/ root "out"). A vector is a sequence of steps:

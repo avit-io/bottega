@@ -32,33 +32,13 @@ piccolo: una riga alla volta, al prompt.**
 
 ## Una giornata con banco
 
-*Allineato il 2026-12-04 a `MONDI.md` e a `PRINCIPLES.md` M1–M6: al prompt si chiede e si vuole, e
-un comando eseguito è un gesto detto.*
-
 Si entra nella issue con ponteggio, come oggi. Al posto di bash si trova banco, con i colori di
 Ocra Scura.
 
-**Si chiede, e la risposta è un dato.** Un repository è un mondo: gli si chiede com'è.
+**Un comando qualunque** si scrive così, ed esegue come ci si aspetta:
 
 ```racket
-[pagamenti] banco> changes
-(list (change #:index " " #:tree "M" #:path "api/pay.go")) : (List Change)
-```
-
-**Si vuole, e si dice come deve essere.** Non che cosa fare: `want` fa solo ciò che manca, e poi
-riguarda. Una seconda volta non fa niente.
-
-```racket
-[pagamenti] banco> (want repo (list (staged "api/pay.go") (committed "fix: il timeout")))
-```
-
-**Un comando qualunque è una descrizione, e si esegue dicendolo.** `(make "test")` è un valore
-come gli altri: la riga lo mostra. Eseguirlo è un gesto con il suo nome, un atto alla volta.
-
-```racket
-[pagamenti] banco> (make "test")
-(make "test") : Proc
-[pagamenti] banco> (run (make "test"))
+[pagamenti] banco> (git "status")
 ```
 
 **Un errore si vede prima.** La issue non dichiara `kubectl`, quindi per banco quel comando non
@@ -66,39 +46,34 @@ esiste. Non è un *command not found* a metà di uno script: banco rifiuta la ri
 niente.
 
 ```racket
-[pagamenti] banco> (run (kubectl "get" "pods"))
+[pagamenti] banco> (kubectl "get" "pods")
 ✗ kubectl: non è uno strumento di questo luogo
 ```
 
-**Prima di eseguire si può guardare.** Il come non lo scrive chi sta al prompt: lo ricava il
-mondo, e `,plan` lo mostra senza toccare niente, come l'`EXPLAIN` di una query.
+**Prima di eseguire si può guardare.** Una riga è un dato, e `,plan` lo mostra senza toccare
+il mondo:
 
 ```racket
-[pagamenti] banco> ,plan (want repo (list (staged "api/pay.go")))
+[pagamenti] banco> ,plan (into (git "log" "--oneline") (grep "fix"))
 ```
 
-**Il risultato è un dato vero, non testo.** Supponiamo di aver aggiunto `kubectl` alla issue. Al
-posto della riga con `grep` e `awk`:
+**Il risultato può essere un dato vero, non testo.** Supponiamo di aver aggiunto `kubectl` alla
+issue. Al posto della riga con `grep` e `awk`:
 
 ```racket
-[pagamenti] banco> (not-ready "prod")
+[pagamenti] banco> (bind (pods "prod") (λ (ps) (ret (map name (filter (λ (p) (not (ready? p))) ps)))))
 (list "worker-2c1" "job-1") : (List String)
 ```
 
-`pods` risponde con una lista di `Pod`, e su quella si lavora con le funzioni del linguaggio
-(`filter`, `map`, `ready?`), non con `awk`. Oggi quel lavoro sta nel mondo, che offre la domanda
-già fatta, `not-ready`. Lavorare su una risposta direttamente al prompt è un punto aperto
-(`MONDI.md` §9): a chi descrive va data una cosa sua, non un pezzo del piano.
+`pods` restituisce una lista di `Pod`, e su quella si lavora con le funzioni del linguaggio
+(`filter`, `map`, `ready?`), non con `awk`.
 
 Da dove viene `pods`? Nessuno ha scritto un parser per `kubectl`. Qualcuno ha scritto **la
 forma** che gli interessa, cioè i campi che vuole e non tutti quelli che `kubectl` stampa, e
 la riga di comando che produce il JSON. La forma segue l'annidamento del JSON (`items`,
-`metadata.name`, `status`), e prende solo i campi che servono. Sta in un mondo della casa, un
-modulo in una cartella `lib`: lì un piano si può scrivere, e da fuori se ne vede solo la domanda.
+`metadata.name`, `status`), e prende solo i campi che servono:
 
 ```racket
-(export (Pod metadata status) pods not-ready)
-
 (record Meta (name String))
 (record Container (ready Bool) (restart-count Nat))
 (record Status (phase String) (container-statuses (Maybe (List Container))))
@@ -107,33 +82,24 @@ modulo in una cartella `lib`: lì un piano si può scrivere, e da fuori se ne ve
 
 (claim pods (→ String (Cmd (List Pod))))
 (define (pods ns)
-  (fmap PodList.items
-        (read-as PodList (stdout (run (kubectl "get" "pods" "-n" ns "-o" "json"))))))
-
-(claim not-ready (→ String (Cmd (List String))))
-(define (not-ready ns)
-  (fmap (λ (ps) (map name (filter (λ (p) (not (ready? p))) ps))) (pods ns)))
+  (bind (read-as PodList (stdout (kubectl "get" "pods" "-n" ns "-o" "json")))
+        (λ (l) (ret (PodList.items l)))))
 ```
 
 Il resto lo fa una regola sola, la stessa per ogni strumento: un oggetto JSON diventa un record
-per nome di campo.
+per nome di campo. Se manca, la forma la si scrive al prompt.
 
-**Le proprie funzioni restano.** Calcolano descrizioni. Uno stato che si vuole spesso diventa una
-funzione:
+**Le proprie funzioni restano.** Una cosa che si fa spesso diventa una funzione:
 
 ```racket
-[pagamenti] banco> (claim saved (→ String (List Git)))
-[pagamenti] banco> (define (saved msg) (list (staged ".") (committed msg)))
-[pagamenti] banco> (want repo (saved "fix: il timeout"))
+[pagamenti] banco> (claim lint (→ Path Cmd))
+[pagamenti] banco> (define (lint p) (then (gofmt "-l" p) (golangci-lint "run" p)))
+[pagamenti] banco> (lint /mnt/api)
 ```
 
-Ciò che si ripete e ha bisogno di passi in fila, o di leggere una risposta per scegliere il
-seguente, chiede un mondo.
-
-**A fine giornata la sessione è un file di descrizioni.** Banco ha salvato le righe accettate in
-un file che si può rileggere, ricontrollare e rieseguire: le domande, gli stati voluti, le
-funzioni scritte durante la giornata. Un atto detto al prompt ci resta come ciò che è stato detto,
-un commento: rieseguire la sessione non lo riesegue.
+**A fine giornata la sessione è un programma.** Banco ha salvato le righe accettate in un file
+che si può rileggere, ricontrollare e rieseguire. La cronologia è già uno script, e le funzioni
+scritte durante la giornata ci sono dentro.
 
 ## Le tre idee che tengono tutto
 
@@ -142,12 +108,11 @@ un commento: rieseguire la sessione non lo riesegue.
 2. **Il risultato è un dato.** Dove lo strumento sa dare struttura (quasi sempre: JSON), banco la
    conserva, e si lavora con le funzioni invece di riparsare testo. Dove non la dà, si hanno i
    byte come oggi.
-3. **La sessione è una descrizione.** Ciò che si scrive al prompt e ciò che si salva in uno script
-   sono la stessa cosa, tranne il gesto con cui si esce dal modello: `run` si dice al prompt, e
-   un file non lo ha.
+3. **La sessione è un programma.** Ciò che si scrive al prompt e ciò che si salva in uno script
+   sono la stessa cosa.
 
-È questa l'omoiconicità: ciò che si chiede, ciò che si vuole, il risultato e la cronologia sono
-tutti termini dello stesso linguaggio.
+È questa l'omoiconicità: il comando, il suo risultato e la cronologia sono tutti termini dello
+stesso linguaggio.
 
 ## Come è fatto
 
@@ -209,12 +174,11 @@ non un parser scritto a mano.
 `String → Cmd (List Pod)`: restituisce un piano, e calcolarlo è una funzione qualunque, che
 termina sempre. Il piano, eseguito, non promette dei pod: promette un **esito**, o i pod o un
 fallimento con le sue ragioni. Il fallimento non è un'eccezione nascosta: è un valore,
-`failed`, che un mondo può prendere e guardare con `attempt`. Se non lo fa, lo prende il prompt.
+`failed`, che si può prendere e guardare con `attempt`. Se nessuno lo fa, lo prende il prompt.
 
 **Come banco sa quali comandi ci sono.** Entrando dalla porta di ponteggio, banco legge il luogo
 della issue (lo stesso `term` che ponteggio ha già calcolato) e mette in scope un nome per ogni
-strumento dichiarato: una descrizione, che `run` esegue. Un programma per nome e argv, `exec`, lo
-scrive solo chi fa un mondo.
+strumento dichiarato. Fuori da un luogo resta `exec`, che lancia qualunque programma per nome.
 
 **Che cosa riusa e che cosa aggiunge:**
 

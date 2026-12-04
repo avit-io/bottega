@@ -89,15 +89,14 @@
     [(? list?) (map data->jsexpr d)]
     [_ d]))
 
-;; k's fields, read from the object j. A constructor is named by identity (name-of): the reader
-;; completes what a world wrote, (read-as Package …), and whoever runs the plan may not see package.
+;; k's fields, read from the object j.
 (define (record-term k j path)
-  `(,(name-of k)
+  `(,(display-name k)
     ,@(for/list ([f (fields k)])
         (define key (string->symbol (symbol->string (car f))))
         (cond
           [(hash-has-key? j key) (json->term (cdr f) (hash-ref j key) (cons (car f) path))]
-          [(optional? (cdr f)) (if (maybe-proposition? (cdr f)) 'auto (name-of (builtin 'nothing)))]
+          [(optional? (cdr f)) (if (maybe-proposition? (cdr f)) 'auto (display-name (builtin 'nothing)))]
           [else (raise (unreadable (format "~a: the field ~a is missing" (where path) (car f))))]))))
 
 ;; A field the data may leave out: a Maybe, or a proof.
@@ -134,20 +133,20 @@
   (cond
     [(eq? d (builtin 'string)) (if (string? j) j (bad "a string"))]
     [(eq? d (builtin 'nat)) (if (exact-nonnegative-integer? j) j (bad "a natural number"))]
-    [(eq? d (builtin 'bool)) (if (boolean? j) (name-of (builtin (if j 'true 'false))) (bad "true or false"))]
+    [(eq? d (builtin 'bool)) (if (boolean? j) (display-name (builtin (if j 'true 'false))) (bad "true or false"))]
     [(eq? d (builtin 'list))
      (if (list? j)
          `(list ,@(for/list ([x j] [i (in-naturals)]) (json->term (car (explicit a)) x (cons i path))))
          (bad "an array"))]
     [(eq? d (maybe-data))
      (if (eq? j 'null)
-         (name-of (builtin 'nothing))
-         `(,(name-of (builtin 'just)) ,(json->term (car (explicit a)) j path)))]
+         (display-name (builtin 'nothing))
+         `(,(display-name (builtin 'just)) ,(json->term (car (explicit a)) j path)))]
     [(and d (global-kind? d 'data))
      (define ks (global-info (lookup d)))
      (cond
        [(andmap (λ (k) (null? (fields k))) ks)        ; an enumeration
-        (or (and (string? j) (for/first ([k ks] #:when (equal? (constructor-name k) j)) (name-of k)))
+        (or (and (string? j) (for/first ([k ks] #:when (equal? (constructor-name k) j)) (display-name k)))
             (bad (format "one of ~a" (string-join (map constructor-name ks) ", "))))]
        [(and (= (length ks) 1) (or (string? j) (exact-nonnegative-integer? j)))
         j]                                            ; a refined literal: the elaborator reads it

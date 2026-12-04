@@ -125,7 +125,7 @@ Da aggiungere al substrato:
   valore: come si osserva, come si ottiene. *Fatto* (§7, `bottega/lib/want.rkt`): la prova di
   `bottegaos/ARCHITECTURE.md` §4 toglieva ai teoremi le richieste tipate perché descriveva le
   richieste come dato comune; qui `Req` resta aperta, e i teoremi le vedono. Il mondo si passa a
-  mano, `(want files casa)`, e per ora ci passano i file e git;
+  mano, `(want luogo casa)`, e per ora ci passa solo luogo;
 - **i gradi**, come proposizione sulle storie di un piano, al modo di `Precedes`, non come indice
   di `Cmd`: l'indice tocca ogni firma e ogni `extend`, e una funzione «grado» su `Req` aperta
   non si estende per mondo. Da fare quando il `Grant` di `IDEA.md` la consuma;
@@ -160,23 +160,23 @@ ciclo, o un bisogno che nessuno produce, non è una `Delivery`: la riga è rifiu
 passo, e l'errore dice quale bersaglio non trova posto e quali sì:
 `no proof of (Holds (placed? (:: "test" nil)) "deploy")`.
 
-**`bottega/lib/want.rkt`: chiedere e volere, una volta.** Un mondo
+**`bottega/lib/want.rkt` e `cookbook/mondi/lib/luogo.rkt`: chiedere e volere, una volta.** Un mondo
 è un valore, `(World D)`: come si chiede se una descrizione vale già, e come la si ottiene. `want`
 e `missing-of` sono scritti una volta per tutti i mondi; `want` fa ciò che manca e poi riosserva
-tutto, e fallisce se qualcosa non vale. Il mondo dei file (`banco/lib/files.rkt`) porta solo le sue due funzioni:
+tutto, e fallisce se qualcosa non vale. Luogo porta solo le sue due funzioni:
 
 ```racket
 ❯ (define casa (list (dir "note") (file "note/oggi.txt" "scrivere a Vasari") (gone "vecchio")))
-❯ (missing-of files casa)  ; chiedere: non tocca niente
-(list (dir "note") (file "note/oggi.txt" "scrivere a Vasari") (gone "vecchio")) : (List Files)
-❯ (want files casa)        ; volere
-❯ (missing-of files casa)
-nil : (List Files)
-❯ (want files casa)        ; di nuovo: è già così, non fa niente
+❯ (missing-of luogo casa)  ; chiedere: non tocca niente
+(list (dir "note") (file "note/oggi.txt" "scrivere a Vasari") (gone "vecchio")) : (List Want)
+❯ (want luogo casa)        ; volere
+❯ (missing-of luogo casa)
+nil : (List Want)
+❯ (want luogo casa)        ; di nuovo: è già così, non fa niente
 ```
 
 Il dubbio del §6 è sciolto: `Req` resta aperta, il mondo-valore porta solo funzioni verso `Cmd`, e
-un teorema vede ancora le richieste tipate attraverso `want` (`asked-first`, in `tests/mondi.rkt`: ogni
+un teorema vede ancora le richieste tipate attraverso `want` (`asked-first`, in `luogo.rkt`: ogni
 `mkdir` viene dopo che si è chiesto se la directory c'è).
 
 **`disegno/lib/release.rkt`: il cookbook di disegno, descritto.** Le ricette da 01 a 10 non
@@ -221,39 +221,7 @@ nil : (List Change)
 
 Per leggere il testo è bastata una primitiva generica nel nucleo, `groups` (ciò che i gruppi di
 un'espressione regolare hanno preso): nessun lettore di git in Racket. Il mondo è nel vocabolario
-del prompt di banco.
-
-**`banco/lib/files.rkt`: il mondo dei file.** È la prova «luogo», promossa: `current-directory`,
-`(entries ".")` e `(text "f")` rispondono con termini; `dir`, `file` e `gone` sono stati del mondo
-`files`. Un file c'è con esattamente il suo testo.
-
-**Il prompt descrive.** Il prompt interattivo di banco vede ciò che ogni mondo esporta, e basta:
-`then`, `bind`, `for-each`, `exec` sono `unknown name`, anche dopo `(require bottega/lib/plan)`.
-Una riga che è la descrizione di un processo, `(git "status")`, la mostra e non la esegue, in ogni
-sessione; eseguirla si dice, `(run (git "status"))`, ed è il solo nome in più che il prompt ha.
-
-```racket
-❯ current-branch
-"main" : String
-❯ (want files (list (dir "note") (file "note/oggi.txt" "scrivere a Vasari\n")))
-❯ (git "status" "-sb")
-(git "status" "-sb") : Proc
-❯ (run (git "status" "-sb"))
-## main...origin/main
-❯ (then (run (echo "a")) (run (echo "b")))
-✗ unknown name: then
-```
-
-**Un file descrive.** Uno script (`banco f`), l'init della casa e la sessione salvata vedono ciò
-che vede il prompt, senza `run` (deciso, 2026-12-04): domande, stati voluti, definizioni. `run` si
-può scrivere solo dopo che l'init è stato letto, al prompt. La sessione salvata tiene un atto detto
-come commento, e rieseguirla non lo riesegue. Il cookbook di banco è riscritto così: dieci script
-di descrizioni e due mondi in `cookbook/banco/lib` (`conta.rkt`, con `glob`, `bind` ed `each`;
-`pacchetto.rkt`, con `read-as` e `or-else`).
-
-Riscrivendolo è uscito un altro caso della regola sull'identità: `read-as` nominava il costruttore
-del record nello scope di chi esegue il piano, e un mondo che non lo esporta non leggeva il proprio
-JSON. Ora il lettore nomina i costruttori per identità e controlla contro il tipo, non il suo nome.
+del prompt di banco. Non ha `export` che conti, lì: il prompt vede ancora tutto.
 
 **`export`: chi descrive non vede il come (M6).** Un mondo dice che cosa mostra:
 `(export Target target Release release realize …)`. Chi lo richiede da fuori vede solo quei nomi;
@@ -298,16 +266,11 @@ rifiutata, `unknown name: then`.
 
 **Dove le prove non sono ancora l'idea.**
 
-- Una libreria che non esporta non mostra niente a chi descrive (`disegno/lib/git`, `argocd`,
-  `engine`): la regola è invertita, e una libreria pura dice `(export all-defined)`.
-- I test di banco che provano i teoremi sui piani girano dalla parte di chi fa mondi: lì `then` si
-  scrive. Ciò che della casa usa `bind` (un `prompt-line` suo) sta in una cartella `lib` della casa.
-- Al prompt una risposta non si può lavorare con le funzioni del linguaggio: `(entries ".")` dà
-  una lista, e per filtrarla serve un mondo che offra la domanda già fatta. È un buco di design
-  (§9), non un debito di codice: mostrare `fmap` lo chiuderebbe facendo affiorare il piano.
+- `disegno/lib/git` e `argocd`, `bottega/lib/plan` e `banco/lib` non hanno un `export`: chi li
+  richiede direttamente vede ancora il come. E il prompt di banco lo vede tutto, per dichiarazione.
 - Le foglie di consegna sono processi (`does` è un `Proc`), e in release `applied` è un atto, non
   uno stato: lì il che cosa riguarda solo l'ordine.
-- Consegna e release non osservano: rifanno tutto. Da `want` passano i file e git.
+- Consegna e release non osservano: rifanno tutto. Solo luogo passa da `want`.
 - Un cancello che risponde no ferma anche i bersagli che non ne avevano bisogno.
 - Ciò che è indipendente esce nello stesso giro, ma il piano lo mette in fila.
 - Un `want` che riosserva e fallisce non dice quale descrizione non vale.
@@ -323,7 +286,7 @@ Non è un sistema operativo nuovo. Linux, systemd e NixOS stanno sotto e non cam
   Per i pacchetti e per la macchina il realizzatore è lui: bottega calcola la descrizione e la
   prova (`Machine`, `Place`), Nix la realizza. La regola resta quella di oggi: niente IFD, un file
   versionato e un test che lo prova aggiornato (`machine.json`).
-- **Ciò che Nix ha e gli altri mondi no** è l'atomicità. Un `want` sui file che fallisce a metà
+- **Ciò che Nix ha e gli altri mondi no** è l'atomicità. Un `want` di luogo che fallisce a metà
   lascia uno stato intermedio. Dove serve, il mondo va costruito sopra Nix o deve dirlo.
 - **Due velocità.** Al prompt una descrizione si controlla e si realizza in secondi. Ciò che deve
   restare sulla macchina passa da Nix, e `nixos-rebuild` resta il collo di bottiglia già scritto.
@@ -343,15 +306,6 @@ Non è un sistema operativo nuovo. Linux, systemd e NixOS stanno sotto e non cam
   scrive uno il come è il suo mestiere, e ciò che lo tiene a bada è che sta in un posto solo (§2).
   Deciso (2026-12-04): l'uscita dal modello vale solo al prompt, un atto alla volta, mai in un
   file. Con pochi mondi il banco serve a poco: è il prezzo, e spinge a scriverli.
-- **Lavorare su una risposta, al prompt.** La seconda idea di banco è che il risultato è un dato e
-  ci si lavora con le funzioni del linguaggio. Chi descrive oggi non può: la risposta sta dentro
-  un piano, e ciò che la trasforma (`fmap`) è del piano. Non si chiude mostrando il motore, e
-  non è deciso come si chiude. Il difetto ha un nome: in disegno chi descrive ha in mano
-  descrizioni (`Dir`, `Image`), nel banco ha in mano `(entries ".")`, che è un `Cmd`, un oggetto
-  del livello sotto senza operazioni del suo livello. Finché è così vale il limite della voce
-  qui sotto: un mondo per quella forma, o un atto confinato. Una proposta più larga (un intento
-  ha il tipo di ciò che produce, i bisogni sono argomenti, una funzione del fatto riempita da chi
-  lancia) è stata scritta e non adottata: sta nella storia del ramo, al commit 60ea8b0.
 - **Ciò che si vuole dipende da una risposta.** È il limite più serio. «Conta le righe di ogni
   file `.go`» e «leggi `package.json` e di' la versione» (gli script 06 e 09 di banco) sono un
   `bind` su un dato: senza `bind`, chi descrive non li scrive. O c'è un mondo per quella forma, o
@@ -376,12 +330,13 @@ Non è un sistema operativo nuovo. Linux, systemd e NixOS stanno sotto e non cam
 ## 10. L'ordine
 
 È quello di `PRINCIPLES.md`, passi 8–14.
-1. Nascondere il come. *Fatto* per disegno e per banco (prompt, script, init): `export`, `makes-worlds`, le
-   librerie, i due cookbook.
+1. Nascondere il come. *Fatto* per disegno: il meccanismo (`export`, `makes-worlds`), le librerie
+   e il cookbook. Restano `bottega/lib/plan` e banco, cioè il prompt. Senza, il resto è una
+   convenzione.
 2. Il `want` comune. *Fatto* (`bottega/lib/want.rkt`); restano consegna e release, che non osservano.
 3. Smontare una stringa. *Fatto quanto serviva*: `groups`. I lettori dei letterali restano nel nucleo.
-4. Un mondo per git. *Fatto*: `banco/lib/git.rkt`, e con lui `banco/lib/files.rkt`. Il prompt non
-   vede più `exec`: se il banco si usa davvero lo dice l'uso, da adesso.
+4. Un mondo per git. *Fatto*: `banco/lib/git.rkt`, nel vocabolario del prompt. Decide se il banco
+   si usa davvero solo quando il prompt smette di vedere `exec`: quello è il passo che manca.
 5. Disegno come stati voluti: il caso reale più grande che c'è già. *Fatto* per il cookbook.
 6. Vim come primo caso confinato, insieme al `Grant` e ai gradi.
 7. Affresco: la vista, e il terminale. Compatibile, ma non è il cuore.

@@ -60,10 +60,8 @@
 ;; Who is on the side of who makes worlds: a file in a lib directory, and what a launcher says is
 ;; (makes-worlds): a test of a world, banco's prompt. It holds for what is launched, not for what
 ;; that requires.
-;; A module in a lib directory that exports nothing shows nothing to who describes: a world says
-;; what it shows, and forgetting to is not a way to show it all. (export all-defined) shows what
-;; the module defines, and not what it requires: a pure library says so in a line. A module outside
-;; a lib directory shows all it sees, which is only what worlds exported to it.
+;; ponytail: opt-in. A module without export shows all it sees, as before; when the libraries of
+;; plan, disegno and banco each have their export line, no export should mean nothing shown.
 (define (export-names forms)                     ; → the names, or #f: no export form
   (define es (filter (headed? 'export) forms))
   (define (names x)
@@ -176,13 +174,10 @@
         (define forms (read-module-forms path))
         (check-forms path forms loaded)
         (define names (export-names forms))
-        (cond
-          [names
-           (define listed (remq 'all-defined names))
-           (hash-set! shown (current-scope)
-                      (for/hasheq ([x (if (memq 'all-defined names) (append (hash-keys (current-own)) listed) listed)])
-                        (values x (hash-ref (current-scope) x (λ () (oops "export: ~a has no ~a" path x))))))]
-          [(and (in-lib-directory? path) (not (prelude? path))) (hash-set! shown (current-scope) (hasheq))])
+        (when names
+          (hash-set! shown (current-scope)
+                     (for/hasheq ([x names])
+                       (values x (hash-ref (current-scope) x (λ () (oops "export: ~a has no ~a" path x)))))))
         (hash-set! loaded key (current-scope))
         (current-scope))))
 

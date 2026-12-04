@@ -69,3 +69,9 @@
 
 (claim files (World Files))
 (define files (world holds? make))
+
+; want goes through a world that is a value, and a theorem still sees the typed requests: every
+; mkdir comes after the directory was asked for, whatever the answer.
+(claim asked-first (So (all (earlier (program? "test" "-d") (program? "mkdir" "-p") false)
+                            (histories (want files (list (dir "notes")))))))
+(define asked-first auto)

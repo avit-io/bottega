@@ -1,8 +1,0 @@
-#!/usr/bin/env banco
-; 09 — I mondi stanno insieme: una descrizione di disegno, realizzata su Dagger, dallo stesso
-; script. Si dice che cosa si vuole, il binario di questo sorgente in bin; quale immagine e quali
-; comandi lo sa disegno/lib/go.rkt. Serve un motore Dagger: nei test è solo controllata.
-
-(require disegno/lib/release disegno/lib/go)
-(cd "..")
-(deliver (dir-at "bin" (binary (host "hello"))))

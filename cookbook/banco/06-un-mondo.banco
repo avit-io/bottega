@@ -1,7 +1,0 @@
-#!/usr/bin/env banco
-; 06 — Ciò che si ripete chiede un mondo: un modulo in una cartella lib, dove un piano si può
-; scrivere. lib/conta.rkt chiede i file con glob e fa un passo per ognuno; da qui si vede solo la
-; sua domanda, e la risposta è una lista di record.
-
-(require "lib/conta.rkt")
-(lines-in "*.banco")

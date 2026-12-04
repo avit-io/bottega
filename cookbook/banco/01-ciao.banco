@@ -1,8 +1,6 @@
 #!/usr/bin/env banco
-; 01 — Una riga è un termine, e uno script è fatto di domande, stati voluti e definizioni: si
-; controlla tutto prima che parta qualcosa. Qui due domande al mondo dei file (banco/lib/files.rkt):
-; rispondono con termini, non con testo da tagliare. Si prova con: banco 01-ciao.banco
+; 01 — Una riga è un termine. Un comando dichiarato è una funzione dei suoi argomenti: echo, ls e
+; git li dichiara banco (banco/lib/posix.rkt). Si prova con: banco 01-ciao.banco
 
-(+ 2 2)
-(entries ".")
-(text "package.json")
+(echo "ciao" "banco")
+(ls "-1" ".")

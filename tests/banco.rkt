@@ -26,19 +26,16 @@
 (check-true (says? (session "(run (exec \"echo\" (list \"ciao\")))") "ciao"))
 (check-true (says? (session "(run (into (exec \"echo\" (list \"uno\")) (exec \"grep\" (list \"uno\"))))") "uno"))
 (check-true (says? (session "(kubectl \"get\")") "unknown name: kubectl"))   ; not declared: not a name
-(check-true (says? (session "(run (echo \"ciao\"))") "ciao\n"))                ; banco/lib/posix declares it
-(check-true (says? (session "(run (exec \"echo\" (list \"x\")))") "x\n"))
-;; a description of a process is a value: a line shows it, and run, said, makes it a step (M6)
-(check-true (says? (session "(echo \"ciao\")") "(echo \"ciao\") : Proc"))   ; as it is written: it reads back
-(check-false (says? (session "(echo \"ciao\")") "ciao\n"))
+(check-true (says? (session "(echo \"ciao\")") "ciao\n"))                      ; banco/lib/posix declares it
+(check-true (says? (session "(exec \"echo\" (list \"x\"))") "x\n"))       ; a line is a step: run, the coercion
 
 ;; a program as a function of as many arguments as it is given (Fn): declared, never guessed
 (define echo "(claim echo Command)\n(define echo (command \"echo\"))")
-(check-true (says? (session echo "(run (echo \"uno\" \"due\" \"tre\"))") "uno due tre"))
+(check-true (says? (session echo "(echo \"uno\" \"due\" \"tre\")") "uno due tre"))
 (check-true (says? (session echo "(begin (echo \"a\") (echo))") "a\n"))
 (check-true (says? (session echo "(echo 3)") "3: expected Argv (or String, Abs, (List String)), found Nat"))
 ;; an argument is a piece of argv (bottega/lib/argv): a word, a path, or the words of a list
-(check-true (says? (session echo "(run (echo \"a\" (list \"b\" \"c\") /tmp))") "a b c /tmp\n"))
+(check-true (says? (session echo "(echo \"a\" (list \"b\" \"c\") /tmp)") "a b c /tmp\n"))
 ;; a λ is elaborated after the arguments that say its argument's type: f is a String, from xs
 (define xs "(claim xs (List String))\n(define xs (list \"u\" \"v\"))")
 (check-true (says? (session echo xs "(for-each (λ (f) (echo f)) xs)") "u\nv\n"))
@@ -69,7 +66,7 @@
 
 ;; stderr: to a file with errors-to, dropped with quiet
 (define err-file (make-temporary-file))
-(void (session (format "(run (errors-to ~s (ls \"/non/esiste\")))" (path->string err-file))))
+(void (session (format "(errors-to ~s (ls \"/non/esiste\"))" (path->string err-file))))
 (check-true (says? (file->string err-file) "/non/esiste"))
 (delete-file err-file)
 (check-equal? (with-output-to-string
@@ -126,14 +123,14 @@
   (define in (open-input-string (apply string-append (map (λ (l) (string-append l "\n")) lines))))
   (let loop () (define s (read-syntax 'test in)) (if (eof-object? s) '() (cons s (loop)))))
 
-(define never (make-temporary-file "never~a" 'directory))
-(delete-directory never)
-(check-exn #rx"expected Nat, found String"
-           (λ () (replay (forms (format "(want files (list (dir ~s)))" (path->string never)) "(+ 1 \"x\")"))))
-(check-false (directory-exists? never))          ; checked whole first: nothing ran
-(check-true (parameterize ([current-output-port (open-output-nowhere)]) (replay (forms "(missing-of files (list (dir \"/tmp\")))" "(+ 1 1)"))))
+(define rejected-out
+  (with-output-to-string
+    (λ () (check-exn #rx"expected Nat, found String"
+                     (λ () (replay (forms "(run (exec \"echo\" (list \"non devo partire\")))" "(+ 1 \"x\")")))))))
+(check-false (says? rejected-out "non devo partire"))
+(check-true (parameterize ([current-output-port (open-output-nowhere)]) (replay (forms "(run (exec \"echo\" (list \"uno\")))" "(+ 1 1)"))))
 (check-false (parameterize ([current-output-port (open-output-nowhere)] [current-error-port (open-output-nowhere)])
-               (replay (forms "(text \"/non/esiste\")" "(+ 1 1)"))))
+               (replay (forms "(run (exec \"ls\" (list \"/non/esiste\")))" "(run (exec \"echo\" (list \"due\")))"))))
 
 ;; cd is a step of the plan: the steps after it run there; a directory that is not there is a failure
 (parameterize ([current-directory (current-directory)])
@@ -156,7 +153,7 @@
 (check-true (says? (shown 'type "(exec \"echo\" (list \"x\"))") "Proc"))      ; ,type: the term as written
 (check-true (says? (shown 'type "(git \"status\")") "Proc"))   ; posix's git hides the short name Query.git (Dagger)
 (check-true (says? (session "(http \"x\")") "unknown name: http"))   ; Query names no type: Query.http has no short name
-(check-true (says? (shown 'plan "(run ((command \"echo\") \"-n\" \"x\"))") "(run (echo \"-n\" \"x\"))"))   ; the arity, seen
+(check-true (says? (shown 'plan "((command \"echo\") \"-n\" \"x\")") "(run (echo \"-n\" \"x\"))"))   ; the arity, seen
 ;; ,plan folds the normal form back on the names in scope, through the coercions, so it reads back.
 (check-true (says? (shown 'plan "(stdout (git \"status\"))") "(stdout (git \"status\"))"))
 (check-true (says? (shown 'plan "(bind (glob \"*.go\") (λ (fs) (wc \"-l\" fs \"x\")))") "(bind (glob \"*.go\") (λ (fs) (run (wc \"-l\" fs \"x\"))))"))
@@ -250,33 +247,25 @@
 ;; not check is said and skipped; the saved session opens with the ones that did.
 (define init (make-temporary-file "init-~a.banco"))
 (with-output-to-file init #:exists 'truncate
-  (λ () (printf "#!/usr/bin/env banco\n(claim saluto Proc)\n(define saluto (echo \"dall'avvio\"))\n(claim bad Nat)\n(define bad \"x\")\n(claim act (Cmd Out))\n(define act (run (echo \"no\")))\n")))
+  (λ () (printf "#!/usr/bin/env banco\n(claim saluto (Cmd Out))\n(define saluto (run (exec \"echo\" (list \"dall'avvio\"))))\n(claim bad Nat)\n(define bad \"x\")\n")))
 (define state (make-temporary-directory))
 (parameterize ([current-environment-variables (environment-variables-copy (current-environment-variables))]
-               [current-input-port (open-input-string "(run saluto)\n")])
+               [current-input-port (open-input-string "saluto\n")])
   (putenv "BANCO_INIT" (path->string init))
   (putenv "XDG_STATE_HOME" (path->string state))
   (define out (with-output-to-string prompt))
   (check-true (says? out "dall'avvio"))
   (check-true (says? out "bad: \"x\": expected Nat, found String"))
   (define saved (file->string (car (directory-list (build-path state "banco") #:build? #t))))
-  (check-true (says? out "unknown name: run"))                    ; the init is a file: run is the prompt's
-  (check-true (says? saved "(define saluto (echo \"dall'avvio\"))"))
-  (check-true (says? saved "; said at the prompt:\n; (run saluto)"))   ; an act is kept as what was said
+  (check-true (says? saved "(define saluto (run (exec \"echo\" (list \"dall'avvio\"))))"))
   (check-false (says? saved "bad")))
 (delete-file init)
 (delete-directory/files state)
 
-;; The line of context is a term of the home: prompt-line, redefined in the init. What it is made
-;; with (bind, ret) is not the prompt's to write: it is in a lib directory of the home, where worlds
-;; are made, and the init names it.
-(define prompt-home (make-temporary-directory))
-(make-directory (build-path prompt-home "lib"))
-(with-output-to-file (build-path prompt-home "lib" "line.rkt")
-  (λ () (printf "#lang bottega\n(require bottega/lib/text bottega/lib/plan banco/lib/cmd banco/lib/prompt)\n(export aws-line)\n(claim aws-line (Cmd (List Part)))\n(define aws-line (bind (getenv \"P\") (λ (p) (ret (match p (nothing (list last-status)) ((just x) (list (painted accent \"aws\") (painted muted x) last-status)))))))\n")))
+;; The line of context is a term of the home: prompt-line, redefined in the init.
 (define prompt-init (make-temporary-file "init-~a.banco"))
 (with-output-to-file prompt-init #:exists 'truncate
-  (λ () (printf "(require (file ~s))\n(claim prompt-line (Cmd (List Part)))\n(define prompt-line aws-line)\n" (path->string (build-path prompt-home "lib" "line.rkt")))))
+  (λ () (printf "(claim prompt-line (Cmd (List Part)))\n(define prompt-line (bind (getenv \"P\") (λ (p) (ret (match p (nothing (list last-status)) ((just x) (list (painted accent \"aws\") (painted muted x) last-status)))))))\n")))
 (define prompt-state (make-temporary-directory))
 (parameterize ([current-environment-variables (environment-variables-copy (current-environment-variables))]
                [current-input-port (open-input-string "(nope)\n")])
@@ -288,7 +277,6 @@
   (check-true (says? out "aws  dev  ✗\n❯ ")))
 (delete-file prompt-init)
 (delete-directory/files prompt-state)
-(delete-directory/files prompt-home)
 
 ;; Inside a place (P5): the tools the place declares are commands, the term's names are there
 ;; (the-place, Place.tools), and a name the prompt has stays its own (enter, the request).
@@ -297,7 +285,7 @@
 (with-output-to-file term #:exists 'truncate
   (λ () (printf "#lang bottega\n(require ponteggio/lib)\n(claim the-place Place)\n(define the-place (place (list) (list (tool \"printf\" \"\")) (list) (list) nothing auto))\n")))
 (parameterize ([current-environment-variables (environment-variables-copy (current-environment-variables))]
-               [current-input-port (open-input-string "(run (printf \"%s-%s\" \"a\" \"b\"))\n(map Tool.name (Place.tools the-place))\n,type enter\n")])
+               [current-input-port (open-input-string "(printf \"%s-%s\" \"a\" \"b\")\n(map Tool.name (Place.tools the-place))\n,type enter\n")])
   (putenv "PONTEGGIO_TERM" (path->string term))
   (putenv "XDG_STATE_HOME" (path->string term-state))
   (define out (with-output-to-string prompt))
@@ -308,12 +296,12 @@
 (delete-directory/files term-state)
 
 ;; the cookbook: every recipe checks and runs, from its own directory (cookbook/banco). The one
-;; with disegno is only checked: the sandbox has no Dagger engine. The one with git too: no repository.
+;; with disegno is only checked: the sandbox has no Dagger engine.
 (define-runtime-path recipes "../cookbook/banco")
 (define-runtime-path banco-main "../banco/main.rkt")
 (for ([f (directory-list recipes)] #:when (regexp-match? #rx"^[0-9].*\\.banco$" (path->string f)))
   (parameterize ([current-directory recipes])
-    (if (regexp-match? #rx"disegno|git" (path->string f))
+    (if (regexp-match? #rx"disegno" (path->string f))
         (check-not-exn (λ () (check-session (read-forms f))) (path->string f))
         (check-true (parameterize ([current-output-port (open-output-nowhere)] [current-error-port (open-output-nowhere)])
                       (system* (find-system-path 'exec-file) (path->string banco-main) (path->string f)))
@@ -368,52 +356,15 @@
   "(claim guarded-ok (Precedes (program? \"go\" \"test\") (program? \"kubectl\" \"apply\") guarded))"
   "(define guarded-ok auto)"
 ))
-(check-false (says? (apply session theorem-lines) "✗"))   ; from the side of who makes worlds: then is written
+(check-not-exn (λ () (parameterize ([current-output-port (open-output-nowhere)]) (check-session (apply forms theorem-lines)))))
 (check-true (says? (apply session (append (take theorem-lines 10)
                                           (list "(claim careless-ok (Precedes (program? \"go\" \"test\") (program? \"kubectl\" \"apply\") careless))"
                                                 "(define careless-ok auto)")))
                    "reduces to ⊥"))   ; an attempt goes on after the tests fail
 ;; stdout transforms the answer (fmap) and chooses nothing: a plan that reads it still has its histories.
-(check-false (says? (apply session (append (take theorem-lines 4)
+(check-not-exn (λ () (parameterize ([current-output-port (open-output-nowhere)])
+                       (check-session (apply forms (append (take theorem-lines 4)
                                                            (list "(claim read-then (Cmd Out))"
                                                                  "(define read-then (then (stdout (go \"test\" \"./...\")) (kubectl \"apply\" \"-f\" \"k8s/\")))"
                                                                  "(claim read-then-ok (Precedes (program? \"go\" \"test\") (program? \"kubectl\" \"apply\") read-then))"
-                                                                 "(define read-then-ok auto)"))) "✗"))
-
-;; --- the prompt describes (PRINCIPLES.md M6): questions, states, descriptions; run is its gesture ---
-(define (at-prompt . lines)
-  (define st (make-temporary-directory))
-  (define where (make-temporary-directory))
-  (begin0
-    (parameterize ([current-environment-variables (environment-variables-copy (current-environment-variables))]
-                   [current-directory (current-directory)]   ; cd is the session's: put back after it
-                   [current-input-port (open-input-string (apply string-append (format "(cd ~s)\n" (path->string where))
-                                                                 (map (λ (l) (string-append l "\n")) lines)))])
-      (putenv "XDG_STATE_HOME" (path->string st))
-      (putenv "BANCO_INIT" "")
-      (with-output-to-string prompt))
-    (delete-directory/files st)
-    (delete-directory/files where)))
-
-;; a description of a process is shown; said, it runs: one act
-(let ([out (at-prompt "(echo \"ciao\")" "(run (echo \"partito\"))")])
-  (check-true (says? out ": Proc"))
-  (check-false (says? out "ciao\n"))
-  (check-true (says? out "partito\n")))
-;; what a plan is made with is not the prompt's, and requiring the plan does not bring it
-(check-true (says? (at-prompt "(then (run (echo \"a\")) (run (echo \"b\")))") "unknown name: then"))
-(check-true (says? (at-prompt "(require bottega/lib/plan)" "(then (run (echo \"a\")) (run (echo \"b\")))") "unknown name: then"))
-(check-true (says? (at-prompt "(bind (glob \"*\") (λ (fs) (run (echo fs))))") "unknown name: bind"))
-(check-true (says? (at-prompt "(run (exec \"rm\" (list \"-rf\" \"x\")))") "unknown name: exec"))
-(check-true (says? (at-prompt "(for-each (λ (f) (run (rm f))) (list \"a\"))") "unknown name: for-each"))
-;; the worlds are there: asking answers with terms, wanting makes what is missing
-(let ([out (at-prompt "(want files (list (dir \"note\") (file \"note/a.txt\" \"uno\\n\")))" "(entries \"note\")" "(text \"note/a.txt\")" "(missing-of files (list (dir \"note\") (gone \"note\")))")])
-  (check-true (says? out "(list (entry #:name \"a.txt\" #:kind plain)) : (List Entry)"))
-  (check-true (says? out "\"uno\\n\" : String"))
-  (check-true (says? out "(list (gone \"note\")) : (List Files)")))
-;; a file describes, and has no run: a script, checked whole, is refused before its first line
-(check-exn #rx"unknown name: run" (λ () (replay (list (datum->syntax #f (quote (run (echo "a"))))))))
-(check-exn #rx"unknown name: then" (λ () (replay (list (datum->syntax #f (quote (then (cd "/tmp") (cd "/tmp"))))))))
-(check-true (replay (list (datum->syntax #f (quote (missing-of files (list (dir "/tmp"))))))))
-;; fmap is the plan's too: working on an answer at the prompt is not given by showing the engine
-(check-true (says? (at-prompt "(fmap (λ (es) (map Entry.name es)) (entries \".\"))") "unknown name: fmap"))
+                                                                 "(define read-then-ok auto)")))))))

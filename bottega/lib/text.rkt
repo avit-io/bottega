@@ -1,8 +1,6 @@
 #lang bottega
 ; Text: strings are opaque, but with pure primitives computed on literals.
 
-(export all-defined)
-
 (extern String    : Type String)
 (builtin string String)
 (extern contains? : (→ String String Bool) %contains?)

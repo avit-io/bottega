@@ -129,9 +129,9 @@
             ("GIT_CONFIG_GLOBAL" "/dev/null") ("GIT_CONFIG_SYSTEM" "/dev/null"))])
   (putenv (car kv) (cadr kv)))
 (define (in-repo . lines) (apply session "(require banco/lib/git)" (format "(cd ~s)" (path->string repo-dir)) lines))
-(void (in-repo "(run (git \"init\" \"-q\" \"-b\" \"main\"))"))
+(void (in-repo "(git \"init\" \"-q\" \"-b\" \"main\")"))
 (display-to-file "one\n" (build-path repo-dir "a.txt"))
-(define (commits) (length (regexp-match* #px"(?m:^[0-9a-f]{40}$)" (in-repo "(run (git \"rev-list\" \"--all\"))"))))
+(define (commits) (length (regexp-match* #px"(?m:^[0-9a-f]{40}$)" (in-repo "(git \"rev-list\" \"--all\")"))))
 
 (check-true (says? (in-repo "changes") "(change #:index \"?\" #:tree \"?\" #:path \"a.txt\")"))   ; asking reads git's text as terms
 (check-true (says? (in-repo "current-branch") "\"main\""))
@@ -145,38 +145,3 @@
 (check-true (says? (in-repo "current-branch") "\"work\""))
 (check-true (says? (in-repo "(missing-of repo (list (on \"main\") (on \"work\")))") "(list (on \"main\")) : (List Git)"))
 (delete-directory/files repo-dir)
-
-;; want goes through a world that is a value, and a theorem still sees the typed requests: every
-;; mkdir comes after the directory was asked for, whatever the answer. (Here and not in the
-;; library: the prompt checks its vocabulary at every start.)
-(check-not-exn
- (λ () (parameterize ([makes-worlds #t])
-         (describes "(require bottega/lib/text bottega/lib/plan bottega/lib/want banco/lib/proc banco/lib/cmd banco/lib/files)"
-                    "(claim asked-first (So (all (earlier (program? \"test\" \"-d\") (program? \"mkdir\" \"-p\") false)"
-                    "                            (histories (want files (list (dir \"notes\")))))))"
-                    "(define asked-first auto)"))))
-
-;; --- a library says what it shows: forgetting to is not a way to show it all ---
-(define lib-home (make-temporary-directory))
-(make-directory (build-path lib-home "lib"))
-(define (lib-file name . lines)
-  (define p (build-path lib-home "lib" name))
-  (with-output-to-file p #:exists 'truncate (λ () (printf "#lang bottega\n") (for ([l lines]) (printf "~a\n" l))))
-  (path->string p))
-(define silent (lib-file "silent.rkt" "(require bottega/lib/text bottega/lib/plan)" "(claim two Nat)" "(define two 2)"))
-(define open (lib-file "open.rkt" "(require bottega/lib/text bottega/lib/plan)" "(export all-defined)" "(claim two Nat)" "(define two 2)"))
-;; a world that requires a world sees all of it, whoever launched: the role is the place's
-(define above (lib-file "above.rkt" (format "(require bottega/lib/plan (file ~s))" silent) "(export both)" "(claim both (Cmd ⊤))" "(define both (then skip (then skip (ret tt))))" "(claim four Nat)" "(define four (+ two two))"))
-(define (uses file . lines) (apply describes (format "(require (file ~s))" file) lines))
-
-(check-exn #rx"unknown name: two" (λ () (uses silent "(claim n Nat)" "(define n two)")))              ; no export: nothing
-(check-not-exn (λ () (uses open "(claim n Nat)" "(define n two)")))                                    ; all-defined: what it defines
-(check-exn #rx"unknown name: then" (λ () (uses open "(require bottega/lib/plan)" "(claim p (Cmd ⊤))" "(define p (then skip skip))")))   ; and not what it requires
-(check-not-exn (λ () (uses above "(require bottega/lib/plan)" "(claim p (Cmd ⊤))" "(define p both)")))
-(check-exn #rx"unknown name: four" (λ () (uses above "(claim n Nat)" "(define n four)")))
-;; the launcher's word is for what it launches: what that requires is seen by its own place
-(define outside (let ([p (build-path lib-home "outside.rkt")])
-                  (with-output-to-file p (λ () (printf "#lang bottega\n(require bottega/lib/plan)\n(claim p (Cmd ⊤))\n(define p (then skip skip))\n")))
-                  (path->string p)))
-(check-exn #rx"unknown name: then" (λ () (parameterize ([makes-worlds #t]) (uses outside "(require bottega/lib/plan)" "(claim q (Cmd ⊤))" "(define q p)"))))
-(delete-directory/files lib-home)

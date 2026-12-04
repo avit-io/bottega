@@ -2,7 +2,7 @@
 ;; The forms of the documentation's examples. An example is a banco session: its lines are checked
 ;; and computed by bottega while the site is built, and what is shown under a line is what banco
 ;; printed. A line that does not check, or that fails, fails the build: the documentation cannot
-;; drift from the code. In @example the world is never touched: the plans run dry (PRINCIPLES.md B7), so a
+;; drift from the code. The world is never touched: the plans run dry (PRINCIPLES.md B7), so a
 ;; request with no dry answer is a failure; a plan is shown with ,plan.
 ;;   @example{(record Pod (name String) (restarts Nat))
 ;;            (pod #:restarts 1 #:name "a")}
@@ -10,8 +10,8 @@
 ;; paints it (painter); a role is a class, site.css gives it Ocra's colour.
 
 (require racket/port racket/string racket/list racket/pretty scribble/base scribble/core scribble/html-properties
-         racket/file (only-in ocra ansi-roles) bottega/apply bottega/check banco/main)
-(provide example live refused refused-at-last world)
+         (only-in ocra ansi-roles) bottega/apply banco/main)
+(provide example)
 
 (define example-style (style "bottega-example" (list (alt-tag "pre"))))
 
@@ -60,53 +60,18 @@
           (show-line (cadr (syntax->datum (car d))) (cadr d))
           (eval-line stx)))))
 
-;; A session of the prompt, as it is: it describes (PRINCIPLES.md M6). must: what every line has
-;; to do, 'check (no ✗), 'refuse (a ✗ each: lines the prompt does not take), or 'refuse-last (the
-;; lines before prepare, the last is refused).
-(define (session text must)
+(define (example . strs)
+  (define text (string-append* strs))
   (define entries
-    (parameterize ([pretty-print-columns 64] [painter mark])   ; the column of the page
-      (call-with-session #:describes? #t
+    (parameterize ([dry? #t] [pretty-print-columns 64] [painter mark])   ; the column of the page
+      (call-with-session
        (λ ()
-         (say-run!)                               ; the examples are sessions of the prompt
-         (define all (forms text))
-         (for/list ([stx all] [i (in-naturals)])
+         (for/list ([stx (forms text)])
            (define src (substring text (sub1 (syntax-position stx)) (+ (sub1 (syntax-position stx)) (syntax-span stx))))
            (define line (line-content src))                       ; before it runs: as it is typed
            (define o (string-trim (run-line stx) #:left? #f))
-           (define refused? (regexp-match? #rx"✗" o))
-           (unless (eq? refused? (case must [(check) #f] [(refuse) #t] [(refuse-last) (= i (sub1 (length all)))]))
-             (error 'example "~s: ~a\n~a" (syntax->datum stx) (if refused? "refused" "not refused") o))
+           (when (regexp-match? #rx"✗" o)
+             (error 'example "~s:\n~a" (syntax->datum stx) o))
            (append (list (painted 'prompt "❯ ")) line
                    (if (string=? o "") '() (cons "\n" (answer-content o)))))))))
   (paragraph example-style (append* (add-between entries (list "\n")))))
-
-;; @example: checked and computed, the world never touched (dry).
-(define (example . strs) (parameterize ([dry? #t]) (session (string-append* strs) 'check)))
-
-;; @refused: lines the prompt does not take, with what it says.
-(define (refused . strs) (parameterize ([dry? #t]) (session (string-append* strs) 'refuse)))
-
-;; @refused-at-last: some lines that prepare, and one the prompt does not take.
-(define (refused-at-last . strs) (parameterize ([dry? #t]) (session (string-append* strs) 'refuse-last)))
-
-;; @live: the session runs, in an empty directory made for it: what is shown is what the world
-;; answered while the site was built. For the worlds that ask and want (files, git).
-(define (live . strs)
-  (define dir (make-temporary-file "docs~a" 'directory))
-  (begin0
-    (parameterize ([current-directory dir]
-                   [current-environment-variables (environment-variables-copy (current-environment-variables))])
-      (for ([kv '(("GIT_AUTHOR_NAME" "vasari") ("GIT_AUTHOR_EMAIL" "vasari@example.com") ("GIT_COMMITTER_NAME" "vasari")
-                  ("GIT_COMMITTER_EMAIL" "vasari@example.com") ("GIT_CONFIG_GLOBAL" "/dev/null") ("GIT_CONFIG_SYSTEM" "/dev/null")
-                  ("GIT_AUTHOR_DATE" "2026-12-04T09:00:00Z") ("GIT_COMMITTER_DATE" "2026-12-04T09:00:00Z"))])
-        (putenv (car kv) (cadr kv)))
-      (session (string-append* strs) 'check))
-    (delete-directory/files dir)))
-
-;; @world: the source of a world, a module in a lib directory: checked from that side, where the
-;; plan's constructors are seen. Shown as it is written.
-(define (world . strs)
-  (define text (string-append* strs))
-  (parameterize ([makes-worlds #t]) (check-string text))
-  (paragraph example-style (line-content text "\n")))
