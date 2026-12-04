@@ -1,0 +1,57 @@
+#lang racket/base
+;; The two trial worlds of MONDI.md §7: a description is realized into a plan nobody wrote, a
+;; description that cannot be realized is refused before anything runs, and a wanted state is
+;; reached once.
+
+(require rackunit racket/port racket/string racket/file banco/main)
+
+(define (session . lines)
+  (with-output-to-string
+    (λ ()
+      (call-with-session
+       (λ ()
+         (define in (open-input-string (apply string-append (map (λ (l) (string-append l "\n")) lines))))
+         (let loop ()
+           (define stx (read-syntax 'test in))
+           (unless (eof-object? stx) (eval-line stx) (loop))))))))
+
+(define (says? out s) (regexp-match? (regexp-quote s) out))
+
+;; --- consegna: the order comes from the needs, not from the order written ---
+(define targets
+  (string-append "(list (target \"deploy\" (exec \"kubectl\" (list \"apply\")) (list \"test\" \"image\"))"
+                 " (target \"image\" (exec \"docker\" (list \"push\")) (list))"
+                 " (target \"test\" (exec \"go\" (list \"test\")) (list)))"))
+(define (consegna . lines) (apply session "(require cookbook/mondi/consegna)" lines))
+
+(let ([out (consegna (format "(claim d Delivery)\n(define d (delivery ~a auto))" targets)
+                     "(claim tested (Precedes (program? \"go\" \"test\") (program? \"kubectl\" \"apply\") (deliver d)))"
+                     "(define tested auto)"
+                     "(claim pushed (Precedes (program? \"docker\" \"push\") (program? \"kubectl\" \"apply\") (deliver d)))"
+                     "(define pushed auto)")])
+  (check-false (says? out "✗") out))
+
+;; a cycle, and a need nobody makes: not a Delivery
+(check-true (says? (consegna (format "(claim d Delivery)\n(define d (delivery ~a auto))"
+                                     (string-replace targets "(list \"push\")) (list))" "(list \"push\")) (list \"deploy\"))")))
+                   "reduces to ⊥"))
+(check-true (says? (consegna (format "(claim d Delivery)\n(define d (delivery ~a auto))"
+                                     (string-replace targets "\"image\"))" "\"scan\"))")))
+                   "reduces to ⊥"))
+
+;; --- luogo: want makes it so, once; missing-of only asks ---
+(define dir (make-temporary-file "mondi~a" 'directory))
+(make-directory (build-path dir "vecchio"))
+(define casa "(claim casa (List Want))\n(define casa (list (dir \"note\") (file \"note/oggi.txt\" \"una riga\") (gone \"vecchio\")))")
+(define (luogo . lines) (apply session "(require cookbook/mondi/luogo)" (format "(cd ~s)" (path->string dir)) casa lines))
+
+(check-true (says? (luogo "(missing-of casa)") "(gone \"vecchio\")"))
+(check-true (directory-exists? (build-path dir "vecchio")))              ; asking touched nothing
+(check-true (says? (luogo "(want casa)" "(missing-of casa)") "nil : (List Want)"))
+(check-equal? (file->string (build-path dir "note" "oggi.txt")) "una riga\n")
+(check-false (directory-exists? (build-path dir "vecchio")))
+(define stamp (file-or-directory-modify-seconds (build-path dir "note" "oggi.txt")))
+(sleep 1.1)
+(void (luogo "(want casa)"))                                               ; again: it is already so
+(check-equal? (file-or-directory-modify-seconds (build-path dir "note" "oggi.txt")) stamp)
+(delete-directory/files dir)
