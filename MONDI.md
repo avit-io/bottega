@@ -1,8 +1,8 @@
 # I mondi come tagli: si descrive, non si dice come
 
-Stato: **proposta** (2026-12-04). Due prove girano (§7); il resto è da fare. Cambia la sostanza di
-`PRINCIPLES.md` (B1 e il contratto di un mondo): se regge, sono i principi a cambiare, con la
-differenza detta. Unisce `IDEA.md` e `bottegaos/ARCHITECTURE.md`, non li sostituisce.
+Stato: **proposta** (2026-12-04). Due prove girano (§7); il resto è da fare. I principi che ne
+seguono sono in `PRINCIPLES.md`, M1–M5, con i debiti di ciò che c'è oggi. Unisce `IDEA.md` e
+`bottegaos/ARCHITECTURE.md`, non li sostituisce.
 
 ## 1. In una frase
 
@@ -96,7 +96,7 @@ ogni riga della tabella.
 | nucleo | no | i debiti già scritti diventano urgenti: gli alberi (ricorsione mutua), e decisioni che dicano perché falliscono, non solo ⊥ |
 | `Cmd`, `apply`, storie | poco | restano, come uscita dei realizzatori; serve un costruttore per ciò che è indipendente |
 | gestori Racket | no | restano le foglie |
-| `PRINCIPLES.md` | sì | B1: «un programma calcola una descrizione, un mondo la realizza in un piano». L5 e B2: il contratto del §2 |
+| `PRINCIPLES.md` | sì | *fatto*: M1–M5, e i rimandi in B1, B2, B7 e L5. B1 resta vero: un realizzatore è una funzione di bottega, quindi il piano lo calcola ancora `eval` |
 | banco, il prompt | poco | la riga resta un termine; `,plan` resta |
 | banco, il vocabolario | molto | `posix.rkt` passa da vocabolario di base a «fuori dal modello»; gli script del cookbook si riscrivono |
 | disegno | medio | export, publish, git, ArgoCD, AWS: da atti in fila a stati voluti |

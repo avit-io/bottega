@@ -5,10 +5,14 @@ affresco, ponteggio, banco. Un mondo può aggiungere principi suoi, ma non contr
 oggi un mondo li tradisce, il punto è segnato in fondo come debito da pagare, con l'ordine in cui
 pagarlo.*
 
+*2026-12-04: aggiunti i principi dei mondi, M1–M5, da `MONDI.md`. Dicono dove si va: quasi tutto
+ciò che c'è oggi li tradisce, e i debiti sono in fondo con gli altri.*
+
 Bottega dà un **substrato comune**. Ogni mondo porta soltanto ciò che è suo: le descrizioni del
-lavoro (un processo, un container, una pagina, un ambiente), le richieste che si possono fare al
-suo pezzo di mondo, e un esecutore che le soddisfa. Tutto il resto lo condividono: il linguaggio,
-il modo di comporre, gli esiti, la regola tra valori e dati.
+lavoro (un processo, un container, una pagina, un ambiente), il realizzatore che da una descrizione
+ricava un piano, le richieste che si possono fare al suo pezzo di mondo, e un gestore che le
+soddisfa (M2). Tutto il resto lo condividono: il linguaggio, il modo di comporre, gli esiti, la
+regola tra valori e dati.
 
 ## Da Lisp
 
@@ -94,8 +98,9 @@ Così in bottega:
   riconfigura. Niente builtin, zucchero o namespace propri di un dialetto: lo zucchero del
   controllo (`begin`, `when`, `unless`) è del piano comune, e il codice di un mondo trova i suoi
   costruttori per nome, con l'API comune (B5);
-- **un dialetto porta solo librerie**: le descrizioni, le richieste con il tipo della risposta,
-  il gestore e la proiezione verso il suo formato (GraphQL, YAML, HTML, argv). Disegno resta
+- **un dialetto porta solo librerie**: le descrizioni, il realizzatore e la riflessione (M2), le
+  richieste con il tipo della risposta, il gestore e la proiezione verso il suo formato (GraphQL,
+  YAML, HTML, argv). Disegno resta
   disegno: il suo nome, il suo cookbook, il suo mondo. Smette di essere un posto separato;
 - **ciò che un programma può fare lo dice il suo tipo, non il suo linguaggio**. Un modello di
   prospettiva è puro perché il suo tipo non contiene un piano; i `#lang` dei mondi non ci sono più
@@ -119,14 +124,17 @@ diversi.
   costruttori.
 - La totalità vale per il calcolo (ricorsione, copertura dei casi, tipi che non mentono), non per
   il mondo. Il mondo può non rispondere, e il tipo lo dice (B3).
+- Il piano non è ciò che si scrive: lo calcola il realizzatore di un mondo, da una descrizione
+  (M1). Un realizzatore è una funzione di bottega, quindi calcolarlo resta `eval`.
 
-**B2. Un piano solo.** La composizione si scrive una volta, in bottega:
+**B2. Un piano solo.** La composizione si scrive una volta, in bottega, e la usano i realizzatori
+(M1), non chi descrive:
 - `ret` e `bind`;
 - `then`, che non legge la risposta del primo passo;
 - `branch`, che decide su un sì/no del mondo;
 - `attempt`, che porta un fallimento a dato.
 
-Ogni mondo contribuisce solo due cose:
+Al piano, ogni mondo contribuisce solo due cose (che cos'altro porta lo dice M2):
 - **descrizioni**: dati puri del suo lavoro, come `Proc` o `Container`;
 - **richieste**: righe della tabella delle primitive, `Req : Type → Type`, che consegnano una
   descrizione al mondo e dicono che cosa torna, come `process : Proc → Req Out` o
@@ -196,7 +204,7 @@ servire al browser o disegnare nel terminale. Quale gestore usare lo sceglie il 
 **B7. Tre momenti, con gli stessi nomi dappertutto.** Sono L4 visto da fuori:
 - `check`: tipi e teoremi;
 - `plan`: `eval`, cioè il piano mostrato nella proiezione del mondo (GraphQL, YAML, HTML, argv),
-  senza eseguirlo;
+  senza eseguirlo. È il come che un realizzatore ha ricavato (M1), come l'`EXPLAIN` di SQL;
 - `run`: `apply`.
 
 Al prompt di banco sono la riga, `,plan` e invio.
@@ -229,6 +237,48 @@ Le quattro cose che escono da una riga di banco non vanno confuse:
   legge: sotto `bind` il passo cattura l'uscita, al terminale la lascia passare;
 - l'**esito**, `done` o `failed`;
 - ciò che **banco dice di sé**: la sessione salvata, le dichiarazioni dell'init.
+
+## I mondi
+
+Il perché, i due mondi di prova e ciò che resta aperto stanno in [`MONDI.md`](MONDI.md).
+
+**M1. Si scrive che cosa si vuole, non come ottenerlo.** Un programma, uno script e una riga del
+prompt sono descrizioni: uno stato voluto, un artefatto con ciò di cui ha bisogno, una macchina, un
+processo che dialoga. Il come è un piano (B1), e lo ricava un mondo:
+- `then`, `bind` e `branch` stanno nei realizzatori, cioè nelle librerie dei mondi, non in ciò che
+  scrive chi descrive;
+- non è una ricerca: nessun buco riempito di nascosto. In un mondo il come non si può dire, come in
+  SQL non si scrive il piano di esecuzione;
+- una funzione scritta (`++`, `map`, `histories`) non è un come: calcola una descrizione, o ne
+  prova una proprietà.
+
+**M2. Un mondo è un taglio.** Bottega non realizza in generale. Un mondo è un linguaggio ristretto,
+tagliato in modo che realizzare ciò che descrive sia sempre possibile. Porta:
+- **le descrizioni**: un tipo in cui il come non è esprimibile;
+- **il realizzatore**: una funzione totale di bottega, da una descrizione a un piano. Una
+  descrizione che non si può realizzare (un ciclo, un bisogno che nessuno produce) non ha il tipo,
+  ed è rifiutata prima di ogni passo;
+- **la riflessione**: leggere il mondo vivo come descrizione, per dire che cosa manca;
+- le sue righe della tabella e il loro gestore (B2, B5), che restano le foglie.
+
+**M3. Chiedere e volere.** A un mondo si parla in due modi, gli stessi per tutti: gli si chiede
+com'è, e gli si dice come deve essere. Volere fa solo ciò che manca: una seconda volta non fa
+niente. Che dopo lo stato valga davvero non è un teorema: lo dice il mondo, e si riosserva. I
+teoremi sono sulla struttura del piano (B2); «finito» è ciò che è stato osservato (`IDEA.md`).
+
+**M4. Tre gradi, e il tipo dice quale.** Ciò che esiste fuori da bottega non si descrive: se ne
+descrive il bordo.
+- **descritto**: il come lo ricava il mondo, e le proprietà sono teoremi;
+- **osservato**: il mezzo è opaco, ma dichiara che cosa stabilisce, e lo si verifica dopo;
+- **confinato**: niente sull'effetto; vale solo il permesso con cui è partito.
+
+Un processo qualunque (`exec`) è confinato. Non è il vocabolario di base: è il bordo.
+
+**M5. I mondi si annidano, non decidono insieme.** Una descrizione può contenere, come valore, la
+descrizione di un altro mondo; il realizzatore non la interpreta, emette una richiesta, e `apply`
+la passa al suo mondo (L4, B6). Ogni realizzatore è totale sulla sua parte, e nessun vincolo si
+risolve tra due mondi: per questo comporre non costa la decidibilità. Una proprietà che attraversa
+i mondi si enuncia sul piano che ne esce.
 
 ## Dove i mondi tradiscono i principi oggi
 
@@ -266,6 +316,14 @@ Le quattro cose che escono da una riga di banco non vanno confuse:
 | bottega | il nucleo conosce i mondi: la grammatica di un riferimento a un'immagine, le versioni, i segmenti di un percorso, i lettori di durate, istanti, IP e CIDR stanno in `core/primitives.rkt`, e la loro stampa in `core/print.rkt`. Un tipo con un letterale suo chiede di toccare il codice fidato | L3 | da fare, al primo tipo che lo chiede. La causa è una: bottega non sa smontare una stringa (`re?` risponde sì o no). La strada: poche primitive generiche (i gruppi di un'espressione regolare, da cifre a `Nat`, la divisione intera), i lettori riscritti in bottega nelle loro librerie, e una dichiarazione riservata che lega un tipo al suo lettore e alla sua stampa. Spostare i lettori in file Racket dei mondi non lo risolve: il codice fidato si sposta, non si riduce |
 | bottega | `require` è transitivo (un modulo vede ciò che vedono i moduli che richiede) e non ci sono nomi privati; ogni dipendenza si ricontrolla dal sorgente | L5 | da progettare. `only-in`, `except-in` e `prefix-in` scelgono tra i nomi, ma non tolgono la riesportazione |
 | bottega | la ricorsione è strutturale su un argomento solo, senza ricorsione mutua, e un nome dichiarato non è visibile finché non è definito: un albero con una lista di figli non si attraversa. Un `match` su un valore calcolato non richiama la funzione in corso | L3 | da fare nel nucleo, con un caso vero: il controllo di terminazione su più definizioni insieme |
+| tutti | chi scrive un programma scrive il piano: `then` e `bind` sono nel cookbook, negli script di banco, nelle pipeline di disegno | M1 | realizzatori nelle librerie dei mondi. Due prove: `cookbook/mondi/consegna.rkt` (l'ordine dai bisogni) e `luogo.rkt` (uno stato voluto), controllate da `tests/mondi.rkt` |
+| tutti | non c'è un `want` comune: ogni prova ha il suo `realize` o il suo `want`, e nessuna riosserva alla fine | M3 | da fare, una volta, accanto al piano comune. Da verificare che un mondo come valore non tolga ai teoremi le richieste tipate (`bottegaos/ARCHITECTURE.md` §4) |
+| tutti | nessun tipo dice il grado: un piano descritto e un `exec` hanno lo stesso `Cmd` | M4 | da progettare |
+| banco | il banco di lavoro e il mondo dei processi hanno un nome solo, e `banco/lib/posix.rkt` è il vocabolario di base | M4 | separarli: i processi sono un mondo, il meno garantito |
+| disegno | costruire è già descrivere (`Container`, `Directory`); consegnare (export, publish, git, ArgoCD, AWS) sono atti messi in fila | M1, M2 | artefatti con ciò di cui hanno bisogno, e dove devono trovarsi |
+| affresco | la vista dice con quali tag, non che cosa si offre | M1 | una vista astratta, con l'HTML e il terminale come proiezioni |
+| bottegaos | la riflessione confronta i nomi, in un verso solo | M2 | dichiarato e vivo, nei due versi |
+| bottega | una descrizione rifiutata dice «reduces to ⊥», non che cosa non va; il teorema d'ordine è provato per un esempio, non per ogni descrizione di un mondo | M2 | decisioni che portano il perché; i teoremi di un realizzatore, per induzione, che chiedono gli alberi (riga sopra) |
 
 Le righe di bottega dicono dove il nucleo non regge ancora. Il resto (kernel, positività,
 copertura, livelli) ha retto a un giro di programmi scritti per romperlo (2026-12-03).
@@ -284,3 +342,8 @@ Ogni passo lascia i test verdi e il cookbook invariato, oppure ne mostra la diff
 6. **I tre momenti (B7)** in ogni mondo.
 7. **Affresco nei due versi.** *Fatto*: `open` porta un programma dentro un piano, cioè dentro
    banco, e `update` restituisce un piano.
+8. **Il `want` comune e i gradi (M3, M4)**, con le due prove portate sopra.
+9. **Un mondo per git (M2)**: decide se il banco si usa davvero.
+10. **Disegno come stati voluti (M1).**
+11. **Il primo caso confinato (M4)**: un editor, con il permesso di `IDEA.md`.
+12. **La vista di affresco (M1).**

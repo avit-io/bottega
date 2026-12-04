@@ -344,6 +344,7 @@ ocra/           il sistema visivo: i token, il tema
 book/           il libro          cookbook/  le ricette; banco/ gli script, prospettiva/ e affresco/ gli esempi e i template
 tests/          i test e i golden  tools/     il logo
 PRINCIPLES.md   i principi        IDEA.md    l'idea del lavoro: intento, luogo, finito
+MONDI.md        i mondi come tagli: si descrive, non si dice come (proposta)
 ```
 
 ## Il nome
