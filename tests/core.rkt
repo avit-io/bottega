@@ -248,3 +248,12 @@
 (rejects "(claim self (Π ((e (Π ((X Type)) (→ X X)))) (Π ((X Type)) (→ X X))))\n(define (self e) (e (Π ((X Type)) (→ X X)) e))"
          "expected (Π ((X (Type 0))) (→ X X)), found (Π ((X (Type u))) (→ X X)); they differ in their universe levels")
 (rejects "(claim x Nat)\n(define x true)" "true: expected Nat, found Bool")
+
+;; groups: a text taken apart in bottega, on literals
+(accepts "(require bottega/lib/text)
+(claim a (≡ (groups \"(.)(.) (.*)\" \" M README.md\") (list \" \" \"M\" \"README.md\")))
+(define a auto)
+(claim b (≡ (groups \"(a)(b)?\" \"a\") (list \"a\" \"\")))
+(define b auto)
+(claim c (≡ (groups \"(x)\" \"y\") (the (List String) nil)))
+(define c auto)")

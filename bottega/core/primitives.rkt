@@ -18,13 +18,23 @@
           '%version<=? (list 2 (λ (a b) (version<=? a b)))
           '%segment?  (list 1 (λ (s) (segment? s)))
           '%lines     (list 1 (λ (s) (string-split s "\n")))   ; the empty ends do not count: "a\nb\n" is two
-          '%trim      (list 1 string-trim)))
+          '%trim      (list 1 string-trim)
+          '%groups    (list 2 (λ (pattern s) (groups pattern s)))))
 
 ;; A regular expression matched against the whole string. A malformed pattern is a type error.
 (define (re? pattern s)
   (define rx (with-handlers ([exn:fail? (λ (_) (oops "re?: malformed regular expression: ~s" pattern))])
                (pregexp (string-append "^(?:" pattern ")$"))))  ; anchored: the whole of s, with backtracking
   (regexp-match? rx s))
+
+;; What the groups of a regular expression matched against the whole string, in order; none if it
+;; does not match, "" for a group that took no part. With it a library takes a text apart in bottega:
+;; a reader need not be written here (PRINCIPLES.md, the debts of the core).
+(define (groups pattern s)
+  (define rx (with-handlers ([exn:fail? (λ (_) (oops "groups: malformed regular expression: ~s" pattern))])
+               (pregexp (string-append "^(?:" pattern ")$"))))
+  (define m (regexp-match rx s))
+  (if m (map (λ (g) (or g "")) (cdr m)) (quote ())))
 
 ;; Versions: "1.24", "2.5.1", or "" (any). Compared number by number: "1.9" ≤ "1.24"; a version is
 ;; below its extensions, "1.24" ≤ "1.24.0"; "" is below everything.

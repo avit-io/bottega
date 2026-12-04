@@ -116,3 +116,26 @@
 ;; a type's fields are exported on the type: the type, and those fields only
 (check-not-exn (λ () (describes "(require disegno/lib/dagger)" "(claim c Container)"
                                 "(define c (with-workdir (from (container) \"alpine:3.20\") /src))")))
+
+;; --- git: a repository asked how it is, and told how it must be ---
+(define repo-dir (make-temporary-file "repo~a" 'directory))
+(for ([kv '(("GIT_AUTHOR_NAME" "t") ("GIT_AUTHOR_EMAIL" "t@example.com") ("GIT_COMMITTER_NAME" "t") ("GIT_COMMITTER_EMAIL" "t@example.com")
+            ("GIT_CONFIG_GLOBAL" "/dev/null") ("GIT_CONFIG_SYSTEM" "/dev/null"))])
+  (putenv (car kv) (cadr kv)))
+(define (in-repo . lines) (apply session "(require banco/lib/git)" (format "(cd ~s)" (path->string repo-dir)) lines))
+(void (in-repo "(git \"init\" \"-q\" \"-b\" \"main\")"))
+(display-to-file "one\n" (build-path repo-dir "a.txt"))
+(define (commits) (length (regexp-match* #px"(?m:^[0-9a-f]{40}$)" (in-repo "(git \"rev-list\" \"--all\")"))))
+
+(check-true (says? (in-repo "changes") "(change #:index \"?\" #:tree \"?\" #:path \"a.txt\")"))   ; asking reads git's text as terms
+(check-true (says? (in-repo "current-branch") "\"main\""))
+(void (in-repo "(want repo (list (staged \"a.txt\") (committed \"the first\")))"))
+(check-true (says? (in-repo "changes") "nil : (List Change)"))
+(check-true (says? (in-repo "(history 5)") "#:subject \"the first\""))
+(check-equal? (commits) 1)
+(void (in-repo "(want repo (list (staged \"a.txt\") (committed \"again\")))"))    ; it is already so: no commit
+(check-equal? (commits) 1)
+(void (in-repo "(want repo (list (on \"work\")))" "(want repo (list (on \"work\")))"))    ; made, then already there
+(check-true (says? (in-repo "current-branch") "\"work\""))
+(check-true (says? (in-repo "(missing-of repo (list (on \"main\") (on \"work\")))") "(list (on \"main\")) : (List Git)"))
+(delete-directory/files repo-dir)
