@@ -362,8 +362,8 @@ Ogni passo lascia i test verdi e il cookbook invariato, oppure ne mostra la diff
    banco, e `update` restituisce un piano.
 8. **Nascondere il come (M6)**: nomi privati, esportazione esplicita. Senza, il resto è una
    convenzione.
-8b. **Il `want` comune e i gradi (M3, M4)**, con le prove portate sopra.
-9. **Un mondo per git (M2)**: decide se il banco si usa davvero.
-10. **Disegno come stati voluti (M1).**
-11. **Il primo caso confinato (M4)**: un editor, con il permesso di `IDEA.md`.
-12. **La vista di affresco (M1).**
+9. **Il `want` comune e i gradi (M3, M4)**, con le prove portate sopra.
+10. **Un mondo per git (M2)**: decide se il banco si usa davvero.
+11. **Disegno come stati voluti (M1).**
+12. **Il primo caso confinato (M4)**: un editor, con il permesso di `IDEA.md`.
+13. **La vista di affresco (M1).**

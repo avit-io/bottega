@@ -25,6 +25,9 @@ Oggi (L5, B2) un mondo porta descrizioni, righe di `Req` e un gestore. Ne porter
 3. **la riflessione**: leggere il mondo vivo come descrizione, per dire che cosa manca;
 4. **il grado** (§3): quanto il sistema garantisce di ciò che il mondo fa.
 
+Chi usa un mondo vede solo le descrizioni, le domande e `want`: ciò con cui il mondo è fatto (i
+costruttori del piano, i comandi) non è nel suo scope (M6). Il come si scrive solo dentro un mondo.
+
 Bottega resta tre cose: il linguaggio con cui si calcolano le descrizioni, la logica con cui se ne
 provano le proprietà, il kernel che controlla. Le funzioni scritte (`++`, `map`, `histories`) non
 sono un vecchio stile che sopravvive: calcolano descrizioni, come le funzioni di Nix calcolano
@@ -71,7 +74,8 @@ di sé è descritta e quanta è solo confinata.
 - **Affresco** è il mondo di ciò che dialoga con una persona. Un `Program` è già una descrizione
   completa e totale di un processo. Cambia la vista: che cosa si offre, non con quali tag.
 - **Banco non è un mondo: sono due cose con un nome solo.** Il banco di lavoro è il posto da cui si
-  parla a tutti i mondi, con tre gesti: chiedere, volere, guardare il piano. Il mondo dei processi
+  parla a tutti i mondi, con tre gesti: chiedere, volere, guardare il piano. Uscire dal modello è un
+  quarto gesto, solo lì, un atto alla volta (M6). Il mondo dei processi
   (`exec`, `into`), che oggi vive dentro banco, è il bordo con ciò che non è descritto. Separati,
   i comandi sono un mondo tra gli altri, e il meno garantito.
 
@@ -93,13 +97,14 @@ ogni riga della tabella.
 
 | pezzo | cambia? | che cosa |
 |---|---|---|
+| moduli | sì | nomi privati ed esportazione esplicita: oggi `require` è transitivo e niente nasconde il come. È il primo lavoro, e non tocca il kernel |
 | nucleo | no | i debiti già scritti diventano urgenti: gli alberi (ricorsione mutua), e decisioni che dicano perché falliscono, non solo ⊥ |
 | `Cmd`, `apply`, storie | poco | restano, come uscita dei realizzatori; serve un costruttore per ciò che è indipendente |
 | gestori Racket | no | restano le foglie |
 | `PRINCIPLES.md` | sì | *fatto*: M1–M6, e i rimandi in B1, B2, B7 e L5. B1 resta vero: un realizzatore è una funzione di bottega, quindi il piano lo calcola ancora `eval` |
 | banco, il prompt | poco | la riga resta un termine; `,plan` resta |
 | banco, il vocabolario | molto | `posix.rkt` passa da vocabolario di base a «fuori dal modello»; gli script del cookbook si riscrivono |
-| disegno | medio | export, publish, git, ArgoCD, AWS: da atti in fila a stati voluti |
+| disegno | molto | cambia ciò che vede chi lo usa: `pipe`, `with-exec`, `publish`, `branch` restano, ma solo per chi scrive mondi (M6); le ricette si riscrivono come `cookbook/mondi/hello.rkt` |
 | prospettiva | no | — |
 | affresco | medio | la vista |
 | ponteggio, BottegaOS, `IDEA.md`, flussi | vanno già lì | `Goal` è lo stato voluto, il testimone è l'osservazione, `Grant` è il confinamento |
@@ -178,6 +183,7 @@ poi si pubblica. `racket cookbook/mondi/hello.rkt plan` stampa lo stesso GraphQL
 - `image` e `test` escono nello stesso giro, quindi sono indipendenti, ma il piano li mette in fila.
 - Una descrizione rifiutata dice «reduces to ⊥», non quale bersaglio non trova posto.
 - Ognuna ha il suo `realize` o il suo `want`: quello comune del §6 non c'è.
+- Niente fa rispettare M6: `hello.rkt` richiede `disegno/lib/dagger`, e potrebbe scrivere `then`.
 
 ## 8. Nix, Linux e ciò che esiste
 
@@ -219,11 +225,14 @@ Non è un sistema operativo nuovo. Linux, systemd e NixOS stanno sotto e non cam
 
 ## 10. L'ordine
 
-1. Il `want` comune e i tre gradi, con luogo e consegna portati sopra.
-2. Un mondo per git: è quello che decide se il banco si usa davvero.
-3. Disegno come stati voluti: il caso reale più grande che c'è già.
-4. Vim come primo caso confinato, insieme al `Grant`.
-5. Affresco: la vista, e il terminale. Compatibile, ma non è il cuore.
+È quello di `PRINCIPLES.md`, passi 8–13.
+
+1. Nascondere il come: nomi privati, esportazione esplicita. Senza, il resto è una convenzione.
+2. Il `want` comune e i tre gradi, con le prove portate sopra.
+3. Un mondo per git: è quello che decide se il banco si usa davvero.
+4. Disegno come stati voluti: il caso reale più grande che c'è già.
+5. Vim come primo caso confinato, insieme al `Grant`.
+6. Affresco: la vista, e il terminale. Compatibile, ma non è il cuore.
 
 ## 11. Che cosa non è
 
