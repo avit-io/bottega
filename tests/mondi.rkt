@@ -39,8 +39,9 @@
                                      (string-replace targets "\"image\"))" "\"scan\"))")))
                    "reduces to ⊥"))
 
-;; --- rilascio: recipe 03 described; its theorem holds on the plan the realizer gives ---
-(check-not-exn (λ () (dynamic-require '(lib "cookbook/mondi/hello.rkt") #f)))
+;; --- rilascio: the described recipes check, with the theorems of the written ones ---
+(for ([f '("hello.rkt" "flow.rkt" "site.rkt")])
+  (check-not-exn (λ () (dynamic-require `(lib ,(string-append "cookbook/mondi/" f)) #f))))
 
 ;; --- luogo: want makes it so, once; missing-of only asks ---
 (define dir (make-temporary-file "mondi~a" 'directory))
@@ -67,15 +68,28 @@
 ;; a description in the world's words checks
 (check-not-exn
  (λ () (describes "(require cookbook/mondi/lib/rilascio)"
-                  "(claim r Release)"
-                  "(define r (release #:passing (list) #:wants (list (dir-at \"out\" empty)) #:otherwise (list)))")))
+                  "(claim r Does)"
+                  "(define r (made (dir-at \"out\" empty)))")))
 ;; the plan's constructors, and the world's raw requests, are not in scope
 (check-exn #rx"then" (λ () (describes "(require cookbook/mondi/lib/rilascio)"
                                        "(claim x (Export Dir))"
-                                       "(define x (then (realize (release #:passing (list) #:wants (list) #:otherwise (list))) (overlay \"out\" empty)))")))
+                                       "(define x (then (realize (delivery (list) auto)) (realize (delivery (list) auto))))")))
 (check-exn #rx"overlay" (λ () (describes "(require cookbook/mondi/lib/rilascio)"
                                           "(claim x (Export Dir))"
                                           "(define x (overlay \"out\" empty))")))
 (check-exn #rx"has no exec" (λ () (describes "(require (only-in cookbook/mondi/lib/luogo exec))")))
 ;; a world, in a lib directory, is made with all of it
 (check-not-exn (λ () (dynamic-require '(lib "cookbook/mondi/lib/luogo.rkt") #f)))
+
+;; --- rilascio: recipes 03, 08 and 10 described in one world give the plans of the written ones ---
+(require disegno/run racket/runtime-path)
+(define-runtime-path cookbook "../cookbook")
+(define (same-place s)                            ; the directory the file is in, and the nonce of fresh commands
+  (regexp-replace* #rx"<run>-[0-9]+"
+                   (string-replace (string-replace s "cookbook/mondi/../hello" "cookbook/hello") "cookbook/mondi/" "cookbook/")
+                   "<run>-N"))
+(for ([written '("03-release.rkt" "08-release-flow.rkt" "10-aws-static-site.rkt")]
+      [described '("hello.rkt" "flow.rkt" "site.rkt")])
+  (check-equal? (same-place (plan-text (build-path cookbook "mondi" described)))
+                (same-place (plan-text (build-path cookbook written)))
+                described))
