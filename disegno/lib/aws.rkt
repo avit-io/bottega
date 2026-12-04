@@ -4,7 +4,13 @@
 ; or whether it has a given text, is an observation of the world (probe): it drives the branch,
 ; and the value does not come back to the language.
 
-(require bottega/lib/aws "dagger.rkt" "delivery.rkt")
+(require bottega/lib/aws "dagger.rkt" "delivery.rkt" "release.rkt")
+
+; What who describes a release sees (PRINCIPLES.md M6): the account, what is wanted on it, what
+; must answer yes, and what a theorem talks about. Not the CLI, apply or probe.
+(export Aws aws cloud emulated localstack Bucket Region
+        bucket-at synced s3-including parameter-at secure-parameter-at parameter-being
+        aws-command? ssm? parameters Parameters-within)
 
 ; --- the credentials: two secrets from main's signature, and the region ---
 
@@ -219,3 +225,23 @@
                               (Registry.push (login-registry (ecr-registry acc (Aws.region a)) "AWS" (ecr-password a) direct)
                                              c repo tag)))
             (ecr-image-exists? a)))
+
+; --- for a release, described (release.rkt): what is wanted on the account, what must answer yes ---
+
+(claim bucket-at (→ Aws Bucket Want))                       ; the bucket exists (LocalStack starts empty)
+(define (bucket-at a b) (wanted (make-bucket a b)))
+
+(claim synced (→ Aws Dir Bucket Abs Want))                  ; the prefix is exactly this directory
+(define (synced a d b p) (wanted (s3-sync a d b p)))
+
+(claim s3-including (→ Aws Bucket Abs String Check))        ; the text occurs in the object
+(define (s3-including a b p s) (checked (s3-includes? a b p s)))
+
+(claim parameter-at (→ Aws Abs String Want))                ; the parameter has this value
+(define (parameter-at a name value) (wanted (put-parameter a name value)))
+
+(claim secure-parameter-at (→ Aws Abs Secret Want))         ; the parameter holds this secret
+(define (secure-parameter-at a name s) (wanted (put-secure-parameter a name s)))
+
+(claim parameter-being (→ Aws Abs String Check))            ; Parameter Store answers this value
+(define (parameter-being a name value) (checked (parameter-is? a name value)))

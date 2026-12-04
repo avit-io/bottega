@@ -114,7 +114,7 @@ ogni riga della tabella.
 | `PRINCIPLES.md` | sì | *fatto*: M1–M6, e i rimandi in B1, B2, B7 e L5. B1 resta vero: un realizzatore è una funzione di bottega, quindi il piano lo calcola ancora `eval` |
 | banco, il prompt | poco | la riga resta un termine; `,plan` resta |
 | banco, il vocabolario | molto | `posix.rkt` passa da vocabolario di base a «fuori dal modello»; gli script del cookbook si riscrivono |
-| disegno | molto | cambia ciò che vede chi lo usa: `pipe`, `with-exec`, `publish`, `branch` restano, ma solo per chi scrive mondi (M6); le ricette si riscrivono come `cookbook/mondi/hello.rkt` |
+| disegno | molto | *fatto per il cookbook* (§7): le ricette richiedono `disegno/lib/release`, `go` e `aws`, e non vedono `with-exec`, `publish`, `branch`. Restano le librerie senza `export` (`dagger`, `files`, `git`, `argocd`), che chi scrive mondi usa e chi descrive può ancora richiedere |
 | prospettiva | no | — |
 | affresco | medio | la vista |
 | ponteggio, BottegaOS, `IDEA.md`, flussi | vanno già lì | `Goal` è lo stato voluto, il testimone è l'osservazione, `Grant` è il confinamento |
@@ -122,10 +122,10 @@ ogni riga della tabella.
 Da aggiungere al substrato:
 
 - **un solo `want`, come c'è un solo piano**, altrimenti ogni mondo inventa il suo. Un mondo è un
-  valore: come si osserva, come si ottiene. *Provato* (§7, `lib/want.rkt`): la prova di
+  valore: come si osserva, come si ottiene. *Fatto* (§7, `bottega/lib/want.rkt`): la prova di
   `bottegaos/ARCHITECTURE.md` §4 toglieva ai teoremi le richieste tipate perché descriveva le
-  richieste come dato comune; qui `Req` resta aperta, e i teoremi le vedono. Va portato da
-  `cookbook/mondi/lib` a `bottega/lib`, e il mondo va passato a mano: `(want luogo casa)`;
+  richieste come dato comune; qui `Req` resta aperta, e i teoremi le vedono. Il mondo si passa a
+  mano, `(want luogo casa)`, e per ora ci passa solo luogo;
 - **i gradi**, come proposizione sulle storie di un piano, al modo di `Precedes`, non come indice
   di `Cmd`: l'indice tocca ogni firma e ogni `extend`, e una funzione «grado» su `Req` aperta
   non si estende per mondo. Da fare quando il `Grant` di `IDEA.md` la consuma;
@@ -133,12 +133,13 @@ Da aggiungere al substrato:
 
 ## 7. Le prove, che girano
 
-Stanno in `cookbook/mondi/`: i mondi in `lib/`, le descrizioni accanto. `tests/mondi.rkt` le
-controlla. Una sola tocca bottega: `export`, in `bottega/check.rkt`, fuori dal kernel.
+Due stanno ancora nel cookbook, `cookbook/mondi/` (i mondi in `lib/`, le descrizioni accanto,
+`tests/mondi.rkt`). La terza non è più una prova: è il cookbook di disegno, riscritto. Una sola
+cosa tocca bottega: `export`, in `bottega/check.rkt`, fuori dal kernel.
 
-**`lib/consegna.rkt`: l'ordine non si scrive.** Un bersaglio ha un nome, ciò che lo produce e ciò di
-cui ha bisogno. Il realizzatore ricava l'ordine a giri (`lib/ordine.rkt`). `shop.rkt` li scrive al
-contrario:
+**`cookbook/mondi/lib/consegna.rkt`: l'ordine non si scrive.** Un bersaglio ha un nome, ciò che lo
+produce e ciò di cui ha bisogno. L'ordine lo ricava, a giri, `bottega/lib/order.rkt`, che è di
+tutti i mondi. `shop.rkt` scrive i bersagli al contrario:
 
 ```racket
 (define shop
@@ -158,9 +159,9 @@ contrario:
 `Precedes` del test e del push sull'apply li prova `auto`, su un piano che nessuno ha scritto. Un
 ciclo, o un bisogno che nessuno produce, non è una `Delivery`: la riga è rifiutata prima di ogni passo.
 
-**`lib/want.rkt` e `lib/luogo.rkt`: chiedere e volere, una volta.** Un mondo è un valore,
-`(World D)`: come si chiede se una descrizione vale già, e come la si ottiene. `want` e
-`missing-of` sono scritti una volta per tutti i mondi; `want` fa ciò che manca e poi riosserva
+**`bottega/lib/want.rkt` e `cookbook/mondi/lib/luogo.rkt`: chiedere e volere, una volta.** Un mondo
+è un valore, `(World D)`: come si chiede se una descrizione vale già, e come la si ottiene. `want`
+e `missing-of` sono scritti una volta per tutti i mondi; `want` fa ciò che manca e poi riosserva
 tutto, e fallisce se qualcosa non vale. Luogo porta solo le sue due funzioni:
 
 ```racket
@@ -177,55 +178,74 @@ Il dubbio del §6 è sciolto: `Req` resta aperta, il mondo-valore porta solo fun
 un teorema vede ancora le richieste tipate attraverso `want` (`asked-first`, in `luogo.rkt`: ogni
 `mkdir` viene dopo che si è chiesto se la directory c'è).
 
-**`lib/rilascio.rkt`: un mondo solo per tre ricette di disegno.** `hello.rkt`, `flow.rkt` e
-`site.rkt` sono le ricette 03, 08 e 10 del cookbook, descritte: bersagli, ciò che vogliono o ciò
-che deve rispondere sì, e di che cosa hanno bisogno. La 08, scritta alla rinfusa:
+**`disegno/lib/release.rkt`: il cookbook di disegno, descritto.** Le ricette da 01 a 10 non
+scrivono più `then`, `branch`, `begin`, `overlay`, `publish` o `with-exec`: dicono bersagli, ciò
+che vogliono o ciò che deve rispondere sì, e di che cosa hanno bisogno. La 08, scritta alla rinfusa:
 
 ```racket
-(define (flow src)
-  (delivery (list (target "prod"     (made (deployed "prod")) (list "risponde"))
-                  (target "risponde" (gate answering (list)) (list "staging"))
-                  (target "staging"  (made (deployed "staging")) (list "test"))
-                  (target "test"     (gate (has-go-mod src)
-                                           (list (dir-at "out" (with-file empty /RIFIUTATO "il test non è passato\n"))))
-                           (list)))
-            auto))
+(define (rilascio src)
+  (release (list (target "prod"     (made (deployed "prod")) (list "risponde"))
+                 (target "risponde" (gate answering (list)) (list "staging"))
+                 (target "staging"  (made (deployed "staging")) (list "test"))
+                 (target "test"     (gate (has-go-mod src)
+                                          (list (dir-at "out" (with-file empty /RIFIUTATO "il test non è passato\n"))))
+                         (list)))
+           auto))
 ```
 
-Le tre stampano lo stesso GraphQL delle ricette scritte (cambia solo la directory del file), e i
-teoremi delle ricette (`Before test? publish?`, `Precedes` di staging su prod, `Before test?` sul
-sync) li prova `auto` come prima, per ogni sorgente. Che cosa sia un binario Go o un ambiente lo
-sanno `lib/go.rkt` e `lib/ambienti.rkt`, una volta (il posto di `buildGoModule` in nixpkgs).
+Sette piani su otto sono gli stessi di prima, byte per byte (`tests/golden`), e i teoremi delle
+ricette li prova `auto` come prima, per ogni sorgente. Cambia la 03: la sua immagine ora contiene
+il binario della 02, compilato con la cache dei moduli, perché «il binario di un sorgente Go» è
+scritto una volta. Il come sta in tre posti:
+
+- `disegno/lib/go.rkt`: quale immagine e quali comandi fanno un binario, un controllo, un'immagine
+  che lo serve (il posto di `buildGoModule` in nixpkgs);
+- `disegno/lib/aws.rkt`: che cosa si vuole su un account (`synced`, `parameter-at`) e che cosa
+  deve rispondere sì (`s3-including`, `parameter-being`);
+- `cookbook/lib/environments.rkt`: gli ambienti della ricetta 08, un mondo scritto da chi usa
+  disegno, nella sua cartella `lib`.
 
 **`export`: chi descrive non vede il come (M6).** Un mondo dice che cosa mostra:
-`(export Target target Delivery delivery realize …)`. Un modulo fuori da una cartella `lib` che lo
+`(export Target target Release release realize …)`. Un modulo fuori da una cartella `lib` che lo
 richiede vede solo quei nomi; un modulo in una cartella `lib`, dove si fanno i mondi, vede tutto.
-`hello.rkt` richiede solo i suoi due mondi, e una descrizione che scrive `then` o `overlay` è
-rifiutata: `unknown name: then`.
+Le ricette richiedono `disegno/lib/release`, `go` e `aws`, che esportano: una ricetta che scrive
+`then`, `branch`, `overlay`, `with-exec` o `s3-sync` è rifiutata, `unknown name: then`. I campi
+del motore si risolvono per tipo, quindi si esportano uno per uno: `Container.from` sì,
+`Container.with-exec` no.
 
 **Che cosa hanno misurato.**
 
 - *Quanto controllo resta nelle descrizioni.* Uno: il cancello. `(gate c no)` dice che cosa fare
   se `c` risponde no, al posto di tutto ciò che segue: è ciò che resta di `branch`. La sequenza e
-  l'annidamento vengono dai bisogni; `bind` e i cicli non ci sono. Per tre ricette un tipo solo è
-  bastato, senza diventare un `Cmd` con un altro nome. Tre ricette non sono una prova per tutte.
-- *Quanto costa una foglia nuova.* `Want` e `Check` di rilascio sono chiusi: S3 è entrato
-  toccando il mondo. Un `data` aperto non aiuta, perché una funzione su un `data` aperto ha solo
-  `_` e un altro modulo non la estende.
+  l'annidamento vengono dai bisogni; `bind` e i cicli non ci sono. Per tutte le ricette di disegno
+  un tipo solo è bastato, e dalla prima prova (tre ricette) all'ultima non ha preso un costruttore.
+  Nessuna ricetta di disegno, però, dipende da una risposta (§9): lì il tipo non è stato messo alla
+  prova.
+- *Quanto costa una foglia nuova.* Una funzione nella sua libreria. `Want` e `Check` sono opachi
+  per chi descrive: una libreria ne fa uno da una richiesta del suo mondo, `(wanted (s3-sync …))`,
+  ed esporta la funzione. `release.rkt` non conosce AWS. (La prima prova li aveva chiusi, e S3 era
+  entrato toccando il mondo.)
+- *Che cosa si perde.* La ricetta 02 insegnava a scrivere un container con i suoi comandi; ora
+  dice una riga, e il container sta in `disegno/lib/go.rkt`. Il cookbook parla a chi descrive:
+  come si scrive un mondo non lo insegna più nessuna ricetta, tranne `cookbook/lib/environments.rkt`.
+- *Un bisogno di troppo.* Una descrizione che ha bisogno di un teorema negativo richiede la
+  libreria dei costruttori che `auto` usa per confutare (`bottega/lib/paths` nella 07): la ricerca
+  di `auto` passa dallo scope di chi scrive.
 
 **Dove le prove non sono ancora l'idea.**
 
-- `export` è una scelta del modulo: `disegno/lib/dagger`, `bottega/lib/plan` e `banco/lib` non ne
-  hanno uno, quindi una descrizione che li richiede direttamente vede ancora il come. Dare a
-  ognuno il suo è riscrivere il cookbook che c'è (§6).
-- Le foglie di consegna sono processi (`does` è un `Proc`), e in rilascio `applied` è un atto, non
+- `disegno/lib/dagger`, `files`, `git` e `argocd`, `bottega/lib/plan` e `banco/lib` non hanno un
+  `export`: una ricetta che li richiede direttamente vede ancora il come. Per `dagger` lo
+  impediscono i test che lo richiedono da fuori una `lib` per provare che un piano sbagliato è
+  rifiutato: serve prima un modo per dire che un test sta dalla parte di chi scrive mondi.
+- Le foglie di consegna sono processi (`does` è un `Proc`), e in release `applied` è un atto, non
   uno stato: lì il che cosa riguarda solo l'ordine.
-- Consegna e rilascio non osservano: rifanno tutto. Solo luogo passa da `want`.
+- Consegna e release non osservano: rifanno tutto. Solo luogo passa da `want`.
 - Un cancello che risponde no ferma anche i bersagli che non ne avevano bisogno.
-- `image` e `test` di `shop` escono nello stesso giro, quindi sono indipendenti, ma il piano li
-  mette in fila.
+- Ciò che è indipendente esce nello stesso giro, ma il piano lo mette in fila.
 - Una descrizione rifiutata dice «reduces to ⊥», non quale bersaglio non trova posto; un `want`
   che riosserva e fallisce non dice quale descrizione non vale.
+- Ogni descrizione finisce con `auto`, la prova che i bersagli trovano posto: è rumore per chi scrive.
 - I teoremi d'ordine sono provati per ogni sorgente di una descrizione, non per ogni descrizione
   di un mondo. Per l'uso basta: una descrizione si controlla quando la si scrive.
 
@@ -263,8 +283,9 @@ Non è un sistema operativo nuovo. Linux, systemd e NixOS stanno sotto e non cam
   `bind` su un dato: senza `bind`, chi descrive non li scrive. O c'è un mondo per quella forma, o
   è un atto confinato. È lo stesso limite dell'IFD in Nix, e la stessa risposta.
 - **Il controllo che rientra dalle descrizioni.** Un tipo di descrizioni può crescere un
-  costruttore alla volta fino a essere `Cmd` con un altro nome. Rilascio ne ha uno, il cancello
-  (§7); è da tenere d'occhio a ogni ricetta che non entra.
+  costruttore alla volta fino a essere `Cmd` con un altro nome. Release ne ha uno, il cancello
+  (§7), e il cookbook di disegno non ne ha chiesti altri; è da tenere d'occhio a ogni ricetta che
+  non entra.
 - **Leggere ciò che il mondo risponde.** La riflessione di un mondo come git legge testo, e
   bottega non sa smontare una stringa (debito in `PRINCIPLES.md`). Senza, ogni mondo osservato
   porta un lettore in Racket, e il codice fidato cresce a ogni mondo.
@@ -280,14 +301,14 @@ Non è un sistema operativo nuovo. Linux, systemd e NixOS stanno sotto e non cam
 
 ## 10. L'ordine
 
-È quello di `PRINCIPLES.md`, passi 8–13.
-
-1. Nascondere il come. *Fatto il meccanismo* (`export`); resta un `export` per ogni libreria
-   (`plan`, disegno, banco), che è riscrivere il loro cookbook. Senza, il resto è una convenzione.
-2. Il `want` comune. *Provato*; va portato in `bottega/lib`, con consegna e rilascio sopra.
+È quello di `PRINCIPLES.md`, passi 8–14.
+1. Nascondere il come. *Fatto il meccanismo* (`export`) e *fatto per il cookbook di disegno*;
+   restano `disegno/lib/dagger` e le sue vicine, `bottega/lib/plan` e banco. Senza, il resto è
+   una convenzione.
+2. Il `want` comune. *Fatto* (`bottega/lib/want.rkt`); restano consegna e release, che non osservano.
 3. Smontare una stringa: le primitive generiche già a debito. Viene prima di git, che risponde a testo.
 4. Un mondo per git: è quello che decide se il banco si usa davvero.
-5. Disegno come stati voluti: il caso reale più grande che c'è già. *Provato* su tre ricette.
+5. Disegno come stati voluti: il caso reale più grande che c'è già. *Fatto* per il cookbook.
 6. Vim come primo caso confinato, insieme al `Grant` e ai gradi.
 7. Affresco: la vista, e il terminale. Compatibile, ma non è il cuore.
 

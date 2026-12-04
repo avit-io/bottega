@@ -1,9 +1,11 @@
 #lang bottega
-; Il mondo degli ambienti della ricetta 08: che cosa vuol dire «rilasciato in staging» e «staging
-; risponde» lo sa questo file, una volta. Il deploy è un echo in un container, per non toccare niente.
-(require bottega/lib/plan disegno/lib/dagger "rilascio.rkt")
+; Gli ambienti della ricetta 08, un mondo scritto da chi usa disegno: sta in una cartella lib,
+; quindi qui il come si può scrivere (PRINCIPLES.md M6). Che cosa vuol dire «rilasciato in
+; staging» e «staging risponde» lo sa questo file, una volta. Il deploy è un echo in un container,
+; per non toccare niente di vero.
+(require bottega/lib/text bottega/lib/plan disegno/lib/dagger disegno/lib/release)
 
-(export deployed has-go-mod answering deploys?)
+(export deployed answering deploys?)
 
 (claim toolbox Container)
 (define toolbox (pipe (container) (from "busybox@sha256:bdf57e528e45e4433820e045b29b4597825a1c9e38353532d90a01445013f82e")))
@@ -11,10 +13,7 @@
 (claim deployed (→ String Want))                 ; il rilascio si trova in questo ambiente
 (define (deployed env) (applied toolbox (list "echo" "deploy" env)))
 
-(claim has-go-mod (→ Dir Check))                 ; il sorgente è un modulo Go
-(define (has-go-mod src) (passing (try-exec (pipe toolbox (with-dir /src src)) (list "test" "-f" "/src/go.mod"))))
-
-(claim answering Check)                          ; l'ambiente di staging risponde
+(claim answering Check)                          ; l'ambiente di staging risponde, quando ci si arriva
 (define answering (probing toolbox (list "true")))
 
 ; Per i teoremi: un evento che rilascia in questo ambiente.

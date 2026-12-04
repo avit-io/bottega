@@ -3,13 +3,13 @@
 ;
 ; Le directory sono valori del motore. Il programma sa che cosa scrive, e lo prova; del
 ; contenuto dei file non sa niente: lo guarda Dagger, in un container, e il programma riceve
-; solo un'osservazione per scegliere il ramo. Il piano contiene entrambi i rami, e i teoremi
+; solo un sì o un no. Il piano contiene entrambi gli esiti, e i teoremi
 ; valgono per tutti e due.
 ;
 ;   racket cookbook/07-file-checks.rkt plan     un piano per ogni esito del controllo
 ;   disegno run  cookbook/07-file-checks.disegno     scrive in cookbook/out/
 
-(require disegno/lib/files)
+(require bottega/lib/paths disegno/lib/release)
 
 ; --- costruire: un sito sotto /site, con un file dato e i sorgenti copiati ---
 
@@ -31,13 +31,13 @@
 (claim doppio (¬ (Disjoint-writes (pipe empty (with-file /a "1") (with-file /a "2")))))
 (define doppio auto)
 
-; --- il contenuto: si sceglie il ramo da ciò che Dagger trova nel file ---
-
-(claim è-un-programma? (→ Dir (Remote Bool)))
-(define (è-un-programma? src) (includes? (file-of src /main.go) "package main"))
+; --- il contenuto: il sito si scrive solo se Dagger trova il testo nel file ---
 
 (claim main (Π ((src (Host "hello"))) (Export Dir)))
 (define (main src)
-  (branch (è-un-programma? src)
-          (overlay "out" (sito src))
-          (overlay "out" (with-file empty /RIFIUTATO "main.go non è un programma\n"))))
+  (realize
+   (release (list (target "sito" (made (dir-at "out" (sito src))) (list "programma"))
+                  (target "programma" (gate (including (file-of src /main.go) "package main")
+                                            (list (dir-at "out" (with-file empty /RIFIUTATO "main.go non è un programma\n"))))
+                          (list)))
+            auto)))

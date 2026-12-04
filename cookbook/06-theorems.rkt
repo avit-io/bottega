@@ -9,7 +9,7 @@
 
 ; --- la politica: un predicato sulle immagini, esteso a ciò che un piano chiede con Described ---
 
-(require disegno/lib/dagger)
+(require bottega/lib/text disegno/lib/release disegno/lib/go)
 
 (claim not-latest? (→ Image Bool))
 (define (not-latest? i) (not (contains? (Image.raw i) ":latest")))
@@ -17,27 +17,24 @@
 (claim No-latest (→ (List Any) Type))
 (define (No-latest ns) (All not-latest? (concat-map image-of ns)))
 
-; --- un piano che la rispetta, anche dentro i rami di un branch ---
 
-(claim ci (→ Dir (Export Dir)))
+(claim ci (→ Dir Release))
 (define (ci src)
-  (let ((lint  (pipe (container) (from "golangci/golangci-lint:v2.1") (with-dir /src src)
-                     (try-exec (list "golangci-lint" "run"))))
-        (build (pipe (container) (from "golang:1.25-alpine") (with-dir /src src)
-                     (with-exec (list "go" "build" "./...")) (dir-of /src))))
-    (branch (passes? lint) (overlay "dist" build) (overlay "lint" src))))
+  (release (list (target "dist" (made (dir-at "dist" (compiled src))) (list "lint"))
+                 (target "lint" (gate (passing (linted src)) (list (dir-at "lint" src))) (list)))
+           auto))
 
 ; Per una sorgente qualsiasi la proprietà non vale: src stesso potrebbe essere un piano costruito
 ; con un'immagine :latest, e images lo attraversa. Si prova quindi sulle immagini che ci introduce,
 ; con la sorgente vuota. (montaggi-disgiunti nella ricetta 02 vale invece per ogni sorgente,
 ; perché i montaggi si raccolgono lungo la catena del container senza scendere negli argomenti.)
-(claim ci-senza-latest (Described No-latest (ci empty)))
+(claim ci-senza-latest (Described No-latest (realize (ci empty))))
 (define ci-senza-latest auto)
 
 ; --- in negativo: il teorema che un piano sbagliato non rispetta la politica ---
 
 (claim sbagliato Container)
-(define sbagliato (pipe (container) (from "golang:latest") (with-exec (list "go" "version"))))
+(define sbagliato (pipe (container) (from "golang:latest") (with-workdir /src)))
 
 (claim sbagliato-rifiutato (¬ (No-latest (nodes sbagliato))))
 (define sbagliato-rifiutato auto)

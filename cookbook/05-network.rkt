@@ -9,7 +9,7 @@
 ;   racket cookbook/05-network.rkt plan
 ;   racket cookbook/05-network.rkt run      scrive cookbook/net/network.txt
 
-(require disegno/lib/dagger bottega/lib/time bottega/lib/net)
+(require bottega/lib/text bottega/lib/affine bottega/lib/time bottega/lib/net disegno/lib/release)
 
 (claim vpc Cidr)
 (define vpc "10.0.0.0/16")
@@ -65,4 +65,4 @@
     ((:: s ss) (string-append (Subnet.name s) " = " (render-cidr (Subnet.block s)) "\n" (render ss)))))
 
 (claim main (Π ((src (Host "."))) (Export Dir)))
-(define (main _) (overlay "net" (with-file empty /network.txt (render subnets))))
+(define (main _) (deliver (dir-at "net" (with-file empty /network.txt (render subnets)))))

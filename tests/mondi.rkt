@@ -39,10 +39,6 @@
                                      (string-replace targets "\"image\"))" "\"scan\"))")))
                    "reduces to ⊥"))
 
-;; --- rilascio: the described recipes check, with the theorems of the written ones ---
-(for ([f '("hello.rkt" "flow.rkt" "site.rkt")])
-  (check-not-exn (λ () (dynamic-require `(lib ,(string-append "cookbook/mondi/" f)) #f))))
-
 ;; --- luogo: want makes it so, once; missing-of only asks ---
 (define dir (make-temporary-file "mondi~a" 'directory))
 (make-directory (build-path dir "vecchio"))
@@ -61,35 +57,25 @@
 (delete-directory/files dir)
 
 ;; --- M6: who describes sees a world's vocabulary, not what it is made with ---
+;; (the described recipes of disegno, with their plans, are in tests/disegno.rkt)
 (require bottega/check)
 (check-not-exn (λ () (dynamic-require '(lib "cookbook/mondi/shop.rkt") #f)))
 (define (describes . lines) (check-string (apply string-append (map (λ (l) (string-append l "\n")) lines))))
 
 ;; a description in the world's words checks
 (check-not-exn
- (λ () (describes "(require cookbook/mondi/lib/rilascio)"
-                  "(claim r Does)"
-                  "(define r (made (dir-at \"out\" empty)))")))
-;; the plan's constructors, and the world's raw requests, are not in scope
-(check-exn #rx"then" (λ () (describes "(require cookbook/mondi/lib/rilascio)"
-                                       "(claim x (Export Dir))"
-                                       "(define x (then (realize (delivery (list) auto)) (realize (delivery (list) auto))))")))
-(check-exn #rx"overlay" (λ () (describes "(require cookbook/mondi/lib/rilascio)"
-                                          "(claim x (Export Dir))"
-                                          "(define x (overlay \"out\" empty))")))
+ (λ () (describes "(require disegno/lib/release)"
+                  "(claim r Release)"
+                  "(define r (release (list (target \"out\" (made (dir-at \"out\" empty)) (list))) auto))")))
+;; the plan's constructors, the world's raw requests and its commands are not in scope
+(define (hidden name . lines) (check-exn (regexp (regexp-quote name)) (λ () (apply describes "(require disegno/lib/release disegno/lib/go disegno/lib/aws)" lines)) name))
+(hidden "unknown name: then" "(claim x (Export Dir))" "(define x (then (deliver (dir-at \"a\" empty)) (deliver (dir-at \"b\" empty))))")
+(hidden "unknown name: overlay" "(claim x (Export Dir))" "(define x (overlay \"out\" empty))")
+(hidden "unknown name: branch" "(claim x (→ Dir (Export Dir)))" "(define (x src) (branch (passes? (vetted src)) (deliver (dir-at \"a\" src)) (deliver (dir-at \"b\" src))))")
+(hidden "unknown name: with-exec" "(claim c Container)" "(define c (with-exec (from (container) \"alpine:3.20\") (list \"rm\" \"-rf\" \"/\")))")
+(hidden "unknown name: wanted" "(claim w Want)" "(define w (wanted (deliver (dir-at \"a\" empty))))")
+(hidden "unknown name: s3-sync" "(claim x (→ Aws Bucket (Export Dir)))" "(define (x a b) (s3-sync a empty b /site))")
 (check-exn #rx"has no exec" (λ () (describes "(require (only-in cookbook/mondi/lib/luogo exec))")))
 ;; a world, in a lib directory, is made with all of it
 (check-not-exn (λ () (dynamic-require '(lib "cookbook/mondi/lib/luogo.rkt") #f)))
-
-;; --- rilascio: recipes 03, 08 and 10 described in one world give the plans of the written ones ---
-(require disegno/run racket/runtime-path)
-(define-runtime-path cookbook "../cookbook")
-(define (same-place s)                            ; the directory the file is in, and the nonce of fresh commands
-  (regexp-replace* #rx"<run>-[0-9]+"
-                   (string-replace (string-replace s "cookbook/mondi/../hello" "cookbook/hello") "cookbook/mondi/" "cookbook/")
-                   "<run>-N"))
-(for ([written '("03-release.rkt" "08-release-flow.rkt" "10-aws-static-site.rkt")]
-      [described '("hello.rkt" "flow.rkt" "site.rkt")])
-  (check-equal? (same-place (plan-text (build-path cookbook "mondi" described)))
-                (same-place (plan-text (build-path cookbook written)))
-                described))
+(check-not-exn (λ () (dynamic-require '(lib "cookbook/lib/environments.rkt") #f)))

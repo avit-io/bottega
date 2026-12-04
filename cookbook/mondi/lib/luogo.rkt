@@ -1,7 +1,7 @@
 #lang bottega
 ; Il mondo «luogo», una prova (MONDI.md §7): si dice come deve essere una directory, non che cosa
 ; farle. (want luogo ws) fa solo ciò che manca, e riosserva; (missing-of luogo ws) chiede soltanto.
-(require bottega/lib/text bottega/lib/plan banco/lib/proc banco/lib/cmd "want.rkt")
+(require bottega/lib/text bottega/lib/plan banco/lib/proc banco/lib/cmd bottega/lib/want)
 
 ; ciò che vede chi descrive (M6): gli stati, il mondo, chiedere e volere. exec, holds? e make no
 (export Want dir file gone luogo want missing-of)
@@ -27,7 +27,7 @@
     ((file p s) (then (run (write-to p (exec "echo" (list s)))) skip))
     ((gone p)   (then (run (exec "rm" (list "-rf" p))) skip))))
 
-; il mondo, come valore: want e missing-of sono quelli comuni (want.rkt)
+; il mondo, come valore: want e missing-of sono quelli comuni (bottega/lib/want)
 (claim luogo (World Want))
 (define luogo (world holds? make))
 

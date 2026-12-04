@@ -201,7 +201,8 @@ i `require`.
 
 Una pipeline è un valore: un `Container`, una `Directory`. Il piano si legge prima di eseguirlo,
 e i teoremi parlano di ciò che fa: le porte esposte sono distinte, i montaggi non si
-sovrappongono, il test viene prima della pubblicazione. Le ricette stanno in `cookbook/`.
+sovrappongono, il test viene prima della pubblicazione. Le ricette stanno in `cookbook/`: dicono
+che cosa si vuole e di che cosa ha bisogno (`disegno/lib/release`), e l'ordine viene dai bisogni.
 
 ```
 racket cookbook/02-go-build.rkt plan                          # il piano, in GraphQL
