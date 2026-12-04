@@ -205,6 +205,8 @@ Non è un sistema operativo nuovo. Linux, systemd e NixOS stanno sotto e non cam
   privati, quindi chi usa un mondo vede ciò con cui è fatto, e al prompt di banco `exec` è nello
   scope. Finché è così uno può usare banco come prima, e la descrizione è una scelta di stile.
   M6 dice che non deve essere possibile; il meccanismo è il primo lavoro da fare.
+  Deciso (2026-12-04): l'uscita dal modello vale solo al prompt, un atto alla volta, mai in un
+  file. Con pochi mondi il banco serve a poco: è il prezzo, e spinge a scriverli.
 
 - **Il costo dei mondi.** Luogo sono quaranta righe; un mondo per git è un progetto. Finché mancano,
   quasi tutto passa dal grado confinato e l'idea non si vede.

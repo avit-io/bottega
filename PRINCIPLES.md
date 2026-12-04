@@ -291,7 +291,10 @@ richiedendo un altro mondo. Il come si scrive solo dentro un mondo, dove già st
   domanda, ma sotto `exec` una domanda e un atto non si distinguono: `(go "build")` ha la stessa
   forma. Una domanda è tale perché un mondo la dichiara, con il tipo della risposta.
 - Uscire dal modello (M4, confinato) è un gesto con un nome suo, che si vede nel tipo e nella
-  sessione, e non si compone dentro una descrizione.
+  sessione. Vale solo al prompt, un atto alla volta: non si compone dentro una descrizione e non
+  si scrive in un file. Uno script di comandi non si può più scrivere; ciò che si ripete chiede
+  un mondo. Il prezzo si paga finché i mondi mancano, ed è voluto: una via di fuga comoda è ciò
+  che svuota un modello come questo.
 
 ## Dove i mondi tradiscono i principi oggi
 
@@ -331,7 +334,7 @@ richiedendo un altro mondo. Il come si scrive solo dentro un mondo, dove già st
 | bottega | la ricorsione è strutturale su un argomento solo, senza ricorsione mutua, e un nome dichiarato non è visibile finché non è definito: un albero con una lista di figli non si attraversa. Un `match` su un valore calcolato non richiama la funzione in corso | L3 | da fare nel nucleo, con un caso vero: il controllo di terminazione su più definizioni insieme |
 | tutti | chi scrive un programma scrive il piano: `then` e `bind` sono nel cookbook, negli script di banco, nelle pipeline di disegno | M1 | realizzatori nelle librerie dei mondi. Tre prove: `cookbook/mondi/consegna.rkt` (l'ordine dai bisogni), `luogo.rkt` (uno stato voluto) e `rilascio.rkt` (la ricetta 03 di disegno, descritta), controllate da `tests/mondi.rkt` |
 | bottega | niente nasconde il come: `require` è transitivo e non ci sono nomi privati (riga sotto), quindi chi richiede un mondo vede ciò con cui è fatto. `cookbook/mondi/hello.rkt` richiede `disegno/lib/dagger` e potrebbe scrivere `then` o `with-exec` | M6 | diventa il primo debito: nomi privati e un'esportazione esplicita, e la regola che i costruttori del piano si usano solo in una cartella `lib`, come `extern` |
-| banco | al prompt `exec`, `command` e tutto `banco/lib/posix.rkt` sono nello scope, e uno script di banco è una fila di comandi | M6, M4 | nello scope del banco solo domande dichiarate e stati voluti; l'uscita dal modello come gesto a parte, da decidere se solo al prompt o anche in un file |
+| banco | al prompt `exec`, `command` e tutto `banco/lib/posix.rkt` sono nello scope, e uno script di banco è una fila di comandi | M6, M4 | nello scope del banco solo domande dichiarate e stati voluti; l'uscita dal modello come gesto a parte, solo al prompt. Gli script del cookbook di banco diventano mondi, o descrizioni in un mondo |
 | tutti | non c'è un `want` comune: ogni prova ha il suo `realize` o il suo `want`, e nessuna riosserva alla fine | M3 | da fare, una volta, accanto al piano comune. Da verificare che un mondo come valore non tolga ai teoremi le richieste tipate (`bottegaos/ARCHITECTURE.md` §4) |
 | tutti | nessun tipo dice il grado: un piano descritto e un `exec` hanno lo stesso `Cmd` | M4 | da progettare |
 | banco | il banco di lavoro e il mondo dei processi hanno un nome solo, e `banco/lib/posix.rkt` è il vocabolario di base | M4 | separarli: i processi sono un mondo, il meno garantito |
