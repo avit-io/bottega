@@ -331,12 +331,13 @@ Non è un sistema operativo nuovo. Linux, systemd e NixOS stanno sotto e non cam
 
 È quello di `PRINCIPLES.md`, passi 8–14.
 1. Nascondere il come. *Fatto* per disegno: il meccanismo (`export`, `makes-worlds`), le librerie
-   e il cookbook. Restano `bottega/lib/plan` e banco, cioè il prompt. Senza, il resto è una
-   convenzione.
+   e il cookbook. Restano `bottega/lib/plan` e banco: prima va chiuso il livello di chi descrive al
+   banco (che cosa dà una domanda, `PRINCIPLES.md` M6), poi il prompt.
 2. Il `want` comune. *Fatto* (`bottega/lib/want.rkt`); restano consegna e release, che non osservano.
 3. Smontare una stringa. *Fatto quanto serviva*: `groups`. I lettori dei letterali restano nel nucleo.
 4. Un mondo per git. *Fatto*: `banco/lib/git.rkt`, nel vocabolario del prompt. Decide se il banco
-   si usa davvero solo quando il prompt smette di vedere `exec`: quello è il passo che manca.
+   si usa davvero solo quando il prompt smette di vedere `exec`, e quel passo viene dopo aver
+   chiuso il livello (punto 1).
 5. Disegno come stati voluti: il caso reale più grande che c'è già. *Fatto* per il cookbook.
 6. Vim come primo caso confinato, insieme al `Grant` e ai gradi.
 7. Affresco: la vista, e il terminale. Compatibile, ma non è il cuore.

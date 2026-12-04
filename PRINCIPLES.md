@@ -282,8 +282,14 @@ la passa al suo mondo (L4, B6). Ogni realizzatore è una funzione totale sulla s
 vincolo si risolve tra due mondi: non c'è niente da decidere, quindi comporre non costa niente. Una
 proprietà che attraversa i mondi si enuncia sul piano che ne esce.
 
-**M6. Chi descrive non vede il come.** Un mondo espone solo il suo vocabolario descrittivo: le
-descrizioni, le domande e `want`. Ciò con cui è fatto (i costruttori del piano, i comandi, le
+**M6. Un livello si chiude, e allora chi descrive non vede il come.** Un livello di descrizioni è
+finito quando ciò che dà si combina con i mezzi suoi: le descrizioni si annidano, e ciò che una
+domanda risponde è un dato, che si lavora con le funzioni del linguaggio. Solo allora il livello
+sotto esce dallo scope, e toglierlo non costa niente perché non serve. Nascondere prima di aver
+chiuso è un divieto: lascia in mano a chi descrive un oggetto del livello sotto (un `Cmd`), e ogni
+rimedio è un'eccezione. Lo scopo non è togliere il come: è che non serva.
+
+Un mondo espone solo il suo vocabolario descrittivo: le descrizioni, le domande e `want`. Ciò con cui è fatto (i costruttori del piano, i comandi, le
 descrizioni grezze come `exec` e `with-exec`) non è nello scope di chi lo usa, e non lo diventa
 richiedendo un altro mondo. Il come si scrive solo dentro un mondo, dove già stanno `extern` e
 `builtin` (L3): la cartella `lib`. Un mondo dice che cosa mostra con `(export …)`.
@@ -294,7 +300,9 @@ richiedendo un altro mondo. Il come si scrive solo dentro un mondo, dove già st
   qualunque e i mondi non li scrive nessuno.
 - Al banco di lavoro una riga è una domanda o uno stato voluto. `(go "version")` assomiglia a una
   domanda, ma sotto `exec` una domanda e un atto non si distinguono: `(go "build")` ha la stessa
-  forma. Una domanda è tale perché un mondo la dichiara, con il tipo della risposta.
+  forma. Una domanda è tale perché un mondo la dichiara, con il tipo della risposta. Che cosa
+  una domanda dà a chi descrive non è deciso (debiti): oggi dà un piano, e per questo il prompt
+  vede ancora il come.
 - Uscire dal modello (M4, confinato) è un gesto con un nome suo, che si vede nel tipo e nella
   sessione. Vale solo al prompt, un atto alla volta: non si compone dentro una descrizione e non
   si scrive in un file. Uno script di comandi non si può più scrivere; ciò che si ripete chiede
@@ -338,8 +346,8 @@ richiedendo un altro mondo. Il come si scrive solo dentro un mondo, dove già st
 | bottega | `require` è transitivo (un modulo vede ciò che vedono i moduli che richiede) e non ci sono nomi privati; ogni dipendenza si ricontrolla dal sorgente | L5 | da progettare. `only-in`, `except-in` e `prefix-in` scelgono tra i nomi, ma non tolgono la riesportazione |
 | bottega | la ricorsione è strutturale su un argomento solo, senza ricorsione mutua, e un nome dichiarato non è visibile finché non è definito: un albero con una lista di figli non si attraversa. Un `match` su un valore calcolato non richiama la funzione in corso | L3 | da fare nel nucleo, con un caso vero: il controllo di terminazione su più definizioni insieme |
 | disegno, banco | chi scrive un programma scriveva il piano: `then` e `bind` nel cookbook, negli script di banco, nelle pipeline di disegno | M1 | *fatto per disegno*: le ricette da 01 a 10 sono descrizioni (`disegno/lib/release.rkt`), con gli stessi piani, tranne la 03 che ora usa il binario della 02. Restano gli script di banco, e le prove di `cookbook/mondi` (`consegna.rkt`, `luogo.rkt`) |
-| bottega, banco | il come resta raggiungibile da banco: `(export …)` c'è (`bottega/check.rkt`) e lo usano le librerie di disegno, ma `bottega/lib/plan`, `banco/lib`, `disegno/lib/git` e `argocd` non ne hanno uno, e il prompt di banco si dichiara dalla parte di chi fa mondi (`makes-worlds`, in `banco/main.rkt`). `require` resta transitivo per chi non esporta (riga sotto) | M6 | *fatto per disegno*: una ricetta che scrive `then` o `with-exec` è rifiutata, anche richiedendo `disegno/lib/dagger`. Chi fa mondi lo dice il posto (una cartella `lib`) o chi lancia il controllo. Resta banco, e poi la regola invertita: chi non esporta non mostra niente |
-| banco | al prompt `exec`, `command` e tutto `banco/lib/posix.rkt` sono nello scope, e uno script di banco è una fila di comandi | M6, M4 | nello scope del banco solo domande dichiarate e stati voluti; l'uscita dal modello come gesto a parte, solo al prompt. Gli script del cookbook di banco diventano mondi, o descrizioni in un mondo. Provato il 2026-12-04 e ritirato: tolti `bind` e `fmap` dal prompt, chi descrive resta con le domande di banco in mano, che sono `Cmd` (`(entries ".")`), e non può più lavorare una risposta con le funzioni del linguaggio. Prima di togliere il come al prompt va deciso che cosa una domanda dà a chi descrive. Il tentativo è nella storia del ramo, da 4f2b9fd a 60ea8b0 |
+| bottega, banco | il come resta raggiungibile da banco: `(export …)` c'è (`bottega/check.rkt`) e lo usano le librerie di disegno, ma `bottega/lib/plan`, `banco/lib`, `disegno/lib/git` e `argocd` non ne hanno uno, e il prompt di banco si dichiara dalla parte di chi fa mondi (`makes-worlds`, in `banco/main.rkt`). `require` resta transitivo per chi non esporta (riga sotto) | M6 | *fatto per disegno*: una ricetta che scrive `then` o `with-exec` è rifiutata, anche richiedendo `disegno/lib/dagger`. Chi fa mondi lo dice il posto (una cartella `lib`) o chi lancia il controllo. Resta banco, quando il suo livello è chiuso (riga sotto), e poi la regola invertita: chi non esporta non mostra niente |
+| banco | al prompt `exec`, `command` e tutto `banco/lib/posix.rkt` sono nello scope, e uno script di banco è una fila di comandi | M6, M4 | da decidere per primo: che cosa una domanda dà a chi descrive, perché la risposta sia un dato del suo livello e non un `Cmd` (`(entries ".")` oggi è un piano). Poi, e solo poi: nello scope del banco domande dichiarate e stati voluti, l'uscita dal modello come gesto a parte, gli script del cookbook come mondi o descrizioni. Il 2026-12-04 si è fatto il secondo passo senza il primo, ed è stato ritirato: tolti `bind` e `fmap`, una risposta non si lavorava più. Il tentativo è nella storia del ramo, da 4f2b9fd a 60ea8b0 |
 | tutti | dal `want` comune (`bottega/lib/want.rkt`) passa solo luogo; consegna e release rifanno tutto | M3 | *fatto il `want`*: un mondo come valore non toglie ai teoremi le richieste tipate, perché `Req` resta aperta. Resta dare a release una riflessione: chiedere al registro, al bucket, al Parameter Store |
 | tutti | niente dice il grado: un piano descritto e un `exec` hanno lo stesso `Cmd` | M4 | da progettare, come proposizione sulle storie (al modo di `Precedes`) e non come indice di `Cmd`; quando il permesso di `IDEA.md` la consuma |
 | banco | il banco di lavoro e il mondo dei processi hanno un nome solo, e `banco/lib/posix.rkt` è il vocabolario di base | M4 | separarli: i processi sono un mondo, il meno garantito |
@@ -367,8 +375,8 @@ Ogni passo lascia i test verdi e il cookbook invariato, oppure ne mostra la diff
 7. **Affresco nei due versi.** *Fatto*: `open` porta un programma dentro un piano, cioè dentro
    banco, e `update` restituisce un piano.
 8. **Nascondere il come (M6).** *Fatto* per disegno: `(export …)`, le sue librerie e il suo
-   cookbook. Resta banco, cioè il prompt, e poi la regola invertita. Senza, il resto è una
-   convenzione.
+   cookbook. Resta banco: prima chiudere il suo livello (che cosa dà una domanda), poi il prompt, e poi
+   la regola invertita.
 9. **Il `want` comune (M3).** *Fatto*: `bottega/lib/want.rkt`. Resta chi non osserva.
 10. **Smontare una stringa (L3).** *Fatto quanto serviva*: `groups`, una primitiva generica. I
     lettori dei letterali restano nel nucleo (riga dei debiti).
