@@ -6,6 +6,7 @@
 ; per una lista di alberi. Si scrive con le funzioni dei tag: (div attributi (list figlio …)).
 
 (require bottega/lib/text bottega/lib/plan affresco/lib/page)
+(export all-defined)
 
 ; Un attributo: un valore, o un evento che diventa un messaggio. Il messaggio di un input si
 ; calcola dal testo del campo.

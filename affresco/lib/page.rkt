@@ -5,6 +5,7 @@
 ; could take a Program itself; not done yet.
 
 (require bottega/lib/plan)
+(export all-defined)
 
 (extern Page : (→ Type Type) Page)
 

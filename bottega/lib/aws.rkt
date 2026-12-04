@@ -4,6 +4,7 @@
 ; prospettiva (the configuration).
 
 (require "text.rkt")
+(export all-defined)
 
 ; --- regions: a literal "eu-west-1" expected as a Region is checked while typing ---
 

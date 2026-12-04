@@ -4,6 +4,7 @@
 ; syntax. A literal is checked by what it is: in (list "-l" /out), "-l" is text and /out a path.
 
 (require bottega/lib/text bottega/lib/paths)
+(export all-defined)
 
 (data Arg
   (arg-text String)

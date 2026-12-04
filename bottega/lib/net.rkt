@@ -1,5 +1,6 @@
 #lang bottega
 (require "text.rkt" "affine.rkt")
+(export all-defined)
 
 ; --- IPv4 addresses: points in [0, 2³²). "10.0.0.5" is an Ip, "10.0.0.0/24" a Cidr block ---
 ; The real group is modulo 2³²; Disegno rules out overflow: Ip.⊕ asks for the proof that it stays

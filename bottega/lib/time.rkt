@@ -1,5 +1,6 @@
 #lang bottega
 (require "affine.rkt")
+(export all-defined)
 
 ; --- time: instants and durations, in seconds. "2026-10-15T10:00:00Z" is an instant, "1h30m" a duration ---
 

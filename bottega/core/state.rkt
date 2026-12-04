@@ -169,7 +169,8 @@
 (define (coercions) (unbox (current-coercions)))
 (define (add-coercion! f)
   (set-box! (current-coercions) (cons f (coercions)))
-  (when (and (module-exports) (not (memq (display-name f) (module-exports)))) (hash-set! (current-kept) f #t)))
+  (define shows (or (module-exports) (quote ())))    ; a library that exports nothing keeps it too
+  (unless (or (memq (quote all-defined) shows) (memq (display-name f) shows)) (hash-set! (current-kept) f #t)))
 ;; A coercion its module does not export is kept for who makes worlds: it is inserted only where
 ;; its name could be written (elab.rkt). module-exports: what the module being checked exports,
 ;; or #f if it says nothing (check.rkt).

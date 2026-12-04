@@ -4,6 +4,7 @@
 ; version is below its extensions, "1.24" ≤ "1.24.0". Pre-releases (-beta.2) are not versions.
 
 (require "text.rkt")
+(export all-defined)
 
 (extern raw-version≤? : (→ String String Bool) %version<=?)
 
