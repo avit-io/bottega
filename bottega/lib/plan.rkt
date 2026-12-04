@@ -14,7 +14,9 @@
 ; What who describes sees (PRINCIPLES.md M6): what the world can answer, and what a theorem says of
 ; a plan. Not what a plan is made with (ret, bind, then, branch, or-else, attempt, ask): a plan is
 ; what a world gives for a description, and it is written in a lib directory.
-(export Cmd Outcome done failed Failure exited missing unreadable refused Before Precedes)
+; fmap is shown: it transforms an answer with a function of the language and chooses no step, so
+; an answer is worked on where it is asked, (fmap (filter restarting?) pods).
+(export Cmd Outcome done failed Failure exited missing unreadable refused Before Precedes fmap)
 
 ; --- what the world can answer ---
 

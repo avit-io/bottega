@@ -64,20 +64,19 @@
   (with-fresh-state
    (λ ()
      (parameterize ([loaded (make-hash)] [pending (box '())])
-       (define (read-names) (for/hasheq ([n internal-names]) (values n (resolve n))))
-       (cond
-         [describes?
-          ;; the names the session reads terms by are taken where all of the vocabulary is seen, in
-          ;; a scope of their own; then the session's scope, with what each module exports
-          (define ns (parameterize ([current-scope (make-hasheq)] [current-own (make-hasheq)] [makes-worlds #t])
-                       (check-forms #f all (loaded))
-                       (read-names)))
-          (check-forms #f all (loaded))
-          (parameterize ([names ns]) (with-plan thunk))]
-         [else
-          (parameterize ([makes-worlds #t])
-            (check-forms #f all (loaded))
-            (parameterize ([names (read-names)]) (with-plan thunk)))])))))
+       ;; The names the session reads terms by (exec, out, the parts of the prompt's line) are not
+       ;; all in its scope: a describing session is not shown exec. They are taken from the
+       ;; libraries as they were loaded, where each module sees all it defines: one import.
+       (define (read-names)
+         (for/hasheq ([n internal-names])
+           (define found (remove-duplicates (for*/list ([s (in-hash-values (loaded))] #:when (hash? s)
+                                                        [v (in-value (hash-ref s n #f))] #:when (symbol? v))
+                                              v)))
+           (unless (= (length found) 1) (error 'banco "the session's name ~a: ~a" n (if (null? found) "not found" "ambiguous")))
+           (values n (car found))))
+       (parameterize ([makes-worlds (not describes?)])
+         (check-forms #f all (loaded))
+         (parameterize ([names (read-names)]) (with-plan thunk)))))))
 
 ;; The gesture of the prompt: from here on, in this session, run can be written.
 (define (say-run!)

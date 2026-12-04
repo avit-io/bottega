@@ -21,3 +21,4 @@ un mondo, un modulo in una cartella `lib`. Due stanno qui, in `lib/`.
 | `08-json` | `lib/pacchetto.rkt`: il JSON di uno strumento come record tipato; `or-else` deciso nel mondo |
 | `09-disegno` | una descrizione di disegno (Dagger), dallo stesso script |
 | `10-argomenti` | `args`: gli argomenti dello script |
+| `11-git` | un repository come mondo: `current-branch`, `changes`, `history`, `missing-of`; `fmap` su una risposta |

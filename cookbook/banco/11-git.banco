@@ -1,0 +1,16 @@
+#!/usr/bin/env banco
+; 11 — Un repository è un mondo (banco/lib/git.rkt): gli si chiede com'è, e gli si dice come deve
+; essere. Qui solo domande, sul repository in cui sta questo file: non toccano niente.
+;
+; Volere si scrive allo stesso modo, e fa solo ciò che manca:
+;   (want repo (list (on "lavoro")))                                   il ramo, creato se non c'è
+;   (want repo (list (staged "README.md") (committed "docs: il readme")))
+;   (want repo (list (pushed)))                                        di nuovo: non fa niente
+; Ciò che git sa fare e questo mondo non descrive (un rebase, un conflitto) resta un atto del
+; prompt: (run (git "rebase" "-i" "main")). Nei test è solo controllata: la sandbox non ha un repository.
+
+current-branch
+changes
+(history 5)
+(missing-of repo (list (on "main") (pushed)))
+(fmap (λ (cs) (map Change.path cs)) changes)

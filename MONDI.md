@@ -302,7 +302,9 @@ rifiutata, `unknown name: then`.
   `engine`): la regola è invertita, e una libreria pura dice `(export all-defined)`.
 - I test di banco che provano i teoremi sui piani girano dalla parte di chi fa mondi: lì `then` si
   scrive. Ciò che della casa usa `bind` (un `prompt-line` suo) sta in una cartella `lib` della casa.
-- `banco/IDEA.md` dice ancora che una riga di banco è un passo. Non lo è più: va deciso lì.
+- `fmap` è mostrato a chi descrive (`bottega/lib/plan`): trasforma una risposta con una funzione
+  del linguaggio e non sceglie nessun passo, quindi una risposta si lavora dove la si chiede. È la
+  sola cosa del piano che il prompt ha, ed è una scelta da confermare.
 - Le foglie di consegna sono processi (`does` è un `Proc`), e in release `applied` è un atto, non
   uno stato: lì il che cosa riguarda solo l'ordine.
 - Consegna e release non osservano: rifanno tutto. Da `want` passano i file e git.

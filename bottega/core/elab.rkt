@@ -502,12 +502,13 @@
 (define (writable? f)
   (for/or ([n (in-hash-values (current-scope))]) (if (pair? n) (memq f n) (eq? f n))))
 (define (coerce-into c t found want)
-  (for/or ([f (coercions)] #:when (or (not (kept-coercion? f)) (writable? f)))
+  (for/or ([f (coercions)])
     (define-values (ft fty) (insert c (tglob f) (instance-type f)))
     (match fty
       [(and p (vpi _ 'e dom _ _))
        (and (subtypes? c found dom)
             (subtypes? c (pi-codomain p (evaluate (ctx-env c) t)) want)
+            (or (not (kept-coercion? f)) (writable? f))    ; last: it looks through the scope
             (tapp ft t 'e))]
       [_ #f])))
 

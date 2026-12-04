@@ -308,12 +308,12 @@
 (delete-directory/files term-state)
 
 ;; the cookbook: every recipe checks and runs, from its own directory (cookbook/banco). The one
-;; with disegno is only checked: the sandbox has no Dagger engine.
+;; with disegno is only checked: the sandbox has no Dagger engine. The one with git too: no repository.
 (define-runtime-path recipes "../cookbook/banco")
 (define-runtime-path banco-main "../banco/main.rkt")
 (for ([f (directory-list recipes)] #:when (regexp-match? #rx"^[0-9].*\\.banco$" (path->string f)))
   (parameterize ([current-directory recipes])
-    (if (regexp-match? #rx"disegno" (path->string f))
+    (if (regexp-match? #rx"disegno|git" (path->string f))
         (check-not-exn (λ () (check-session (read-forms f))) (path->string f))
         (check-true (parameterize ([current-output-port (open-output-nowhere)] [current-error-port (open-output-nowhere)])
                       (system* (find-system-path 'exec-file) (path->string banco-main) (path->string f)))
@@ -415,3 +415,7 @@
 (check-exn #rx"unknown name: run" (λ () (replay (list (datum->syntax #f (quote (run (echo "a"))))))))
 (check-exn #rx"unknown name: then" (λ () (replay (list (datum->syntax #f (quote (then (cd "/tmp") (cd "/tmp"))))))))
 (check-true (replay (list (datum->syntax #f (quote (missing-of files (list (dir "/tmp"))))))))
+;; an answer is worked on with the functions of the language: fmap transforms it, and chooses no step
+(let ([out (at-prompt "(want files (list (dir \"a\") (dir \"b\") (file \"c.txt\" \"x\\n\")))"
+                      "(fmap (λ (es) (map Entry.name (filter (λ (e) (match (Entry.kind e) (directory true) (plain false))) es))) (entries \".\"))")])
+  (check-true (says? out "(list \"a\" \"b\") : (List String)")))
