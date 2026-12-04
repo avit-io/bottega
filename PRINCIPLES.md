@@ -240,7 +240,7 @@ Le quattro cose che escono da una riga di banco non vanno confuse:
 
 ## I mondi
 
-Il perché, i due mondi di prova e ciò che resta aperto stanno in [`MONDI.md`](MONDI.md).
+Il perché, le prove e ciò che resta aperto stanno in [`MONDI.md`](MONDI.md).
 
 **M1. Si scrive che cosa si vuole, non come ottenerlo.** Un programma, uno script e una riga del
 prompt sono descrizioni: uno stato voluto, un artefatto con ciò di cui ha bisogno, una macchina, un
@@ -254,7 +254,9 @@ processo che dialoga. Il come è un piano (B1), e lo ricava un mondo:
 
 **M2. Un mondo è un taglio.** Bottega non realizza in generale. Un mondo è un linguaggio ristretto,
 tagliato in modo che realizzare ciò che descrive sia sempre possibile. Porta:
-- **le descrizioni**: un tipo in cui il come non è esprimibile;
+- **le descrizioni**: un tipo in cui l'ordine e il controllo non sono esprimibili. Il taglio è lì,
+  non sulle foglie: ciò che una foglia esegue lo scrive chi fa il mondo, come il builder di una
+  derivazione;
 - **il realizzatore**: una funzione totale di bottega, da una descrizione a un piano. Una
   descrizione che non si può realizzare (un ciclo, un bisogno che nessuno produce) non ha il tipo,
   ed è rifiutata prima di ogni passo;
@@ -276,15 +278,18 @@ Un processo qualunque (`exec`) è confinato. Non è il vocabolario di base: è i
 
 **M5. I mondi si annidano, non decidono insieme.** Una descrizione può contenere, come valore, la
 descrizione di un altro mondo; il realizzatore non la interpreta, emette una richiesta, e `apply`
-la passa al suo mondo (L4, B6). Ogni realizzatore è totale sulla sua parte, e nessun vincolo si
-risolve tra due mondi: per questo comporre non costa la decidibilità. Una proprietà che attraversa
-i mondi si enuncia sul piano che ne esce.
+la passa al suo mondo (L4, B6). Ogni realizzatore è una funzione totale sulla sua parte, e nessun
+vincolo si risolve tra due mondi: non c'è niente da decidere, quindi comporre non costa niente. Una
+proprietà che attraversa i mondi si enuncia sul piano che ne esce.
 
 **M6. Chi descrive non vede il come.** Un mondo espone solo il suo vocabolario descrittivo: le
 descrizioni, le domande e `want`. Ciò con cui è fatto (i costruttori del piano, i comandi, le
 descrizioni grezze come `exec` e `with-exec`) non è nello scope di chi lo usa, e non lo diventa
 richiedendo un altro mondo. Il come si scrive solo dentro un mondo, dove già stanno `extern` e
-`builtin` (L3): la cartella `lib`.
+`builtin` (L3): la cartella `lib`. Un mondo dice che cosa mostra con `(export …)`.
+- Vale verso chi usa un mondo, non verso chi ne scrive uno: scrivere il come è il suo mestiere, e
+  un mondo che espone un comando qualunque si può scrivere. Ciò che lo tiene a bada è che il come
+  sta in un posto solo, che si vede dal percorso, e non in mezzo a una descrizione.
 - Non è una convenzione: se il vocabolario grezzo resta raggiungibile, banco si usa come una shell
   qualunque e i mondi non li scrive nessuno.
 - Al banco di lavoro una riga è una domanda o uno stato voluto. `(go "version")` assomiglia a una
@@ -332,16 +337,17 @@ richiedendo un altro mondo. Il come si scrive solo dentro un mondo, dove già st
 | bottega | il nucleo conosce i mondi: la grammatica di un riferimento a un'immagine, le versioni, i segmenti di un percorso, i lettori di durate, istanti, IP e CIDR stanno in `core/primitives.rkt`, e la loro stampa in `core/print.rkt`. Un tipo con un letterale suo chiede di toccare il codice fidato | L3 | da fare, al primo tipo che lo chiede. La causa è una: bottega non sa smontare una stringa (`re?` risponde sì o no). La strada: poche primitive generiche (i gruppi di un'espressione regolare, da cifre a `Nat`, la divisione intera), i lettori riscritti in bottega nelle loro librerie, e una dichiarazione riservata che lega un tipo al suo lettore e alla sua stampa. Spostare i lettori in file Racket dei mondi non lo risolve: il codice fidato si sposta, non si riduce |
 | bottega | `require` è transitivo (un modulo vede ciò che vedono i moduli che richiede) e non ci sono nomi privati; ogni dipendenza si ricontrolla dal sorgente | L5 | da progettare. `only-in`, `except-in` e `prefix-in` scelgono tra i nomi, ma non tolgono la riesportazione |
 | bottega | la ricorsione è strutturale su un argomento solo, senza ricorsione mutua, e un nome dichiarato non è visibile finché non è definito: un albero con una lista di figli non si attraversa. Un `match` su un valore calcolato non richiama la funzione in corso | L3 | da fare nel nucleo, con un caso vero: il controllo di terminazione su più definizioni insieme |
-| tutti | chi scrive un programma scrive il piano: `then` e `bind` sono nel cookbook, negli script di banco, nelle pipeline di disegno | M1 | realizzatori nelle librerie dei mondi. Tre prove: `cookbook/mondi/consegna.rkt` (l'ordine dai bisogni), `luogo.rkt` (uno stato voluto) e `rilascio.rkt` (la ricetta 03 di disegno, descritta), controllate da `tests/mondi.rkt` |
-| bottega | niente nasconde il come: `require` è transitivo e non ci sono nomi privati (riga sotto), quindi chi richiede un mondo vede ciò con cui è fatto. `cookbook/mondi/hello.rkt` richiede `disegno/lib/dagger` e potrebbe scrivere `then` o `with-exec` | M6 | diventa il primo debito: nomi privati e un'esportazione esplicita, e la regola che i costruttori del piano si usano solo in una cartella `lib`, come `extern` |
+| tutti | chi scrive un programma scrive il piano: `then` e `bind` sono nel cookbook, negli script di banco, nelle pipeline di disegno | M1 | realizzatori nelle librerie dei mondi. Le prove, in `cookbook/mondi/lib`: `consegna.rkt` (l'ordine dai bisogni), `luogo.rkt` (uno stato voluto) e `rilascio.rkt` (le ricette 03, 08 e 10 di disegno, descritte, con lo stesso piano), controllate da `tests/mondi.rkt` |
+| bottega | il come resta raggiungibile: `(export …)` c'è (`bottega/check.rkt`), ma è una scelta del modulo, e `bottega/lib/plan`, `disegno/lib` e `banco/lib` non ne hanno uno. Chi li richiede direttamente vede `then` e `with-exec`; `require` resta transitivo per chi non esporta (riga sotto) | M6 | *fatto il meccanismo*, e provato sui mondi di `cookbook/mondi/lib`: una descrizione che scrive `then` è rifiutata. Resta un `export` per ogni libreria, con il suo cookbook riscritto, e poi la regola invertita: chi non esporta non mostra niente |
 | banco | al prompt `exec`, `command` e tutto `banco/lib/posix.rkt` sono nello scope, e uno script di banco è una fila di comandi | M6, M4 | nello scope del banco solo domande dichiarate e stati voluti; l'uscita dal modello come gesto a parte, solo al prompt. Gli script del cookbook di banco diventano mondi, o descrizioni in un mondo |
-| tutti | non c'è un `want` comune: ogni prova ha il suo `realize` o il suo `want`, e nessuna riosserva alla fine | M3 | da fare, una volta, accanto al piano comune. Da verificare che un mondo come valore non tolga ai teoremi le richieste tipate (`bottegaos/ARCHITECTURE.md` §4) |
-| tutti | nessun tipo dice il grado: un piano descritto e un `exec` hanno lo stesso `Cmd` | M4 | da progettare |
+| tutti | il `want` comune sta nel cookbook (`cookbook/mondi/lib/want.rkt`), e solo luogo ci passa; consegna e rilascio rifanno tutto | M3 | *provato*: un mondo come valore non toglie ai teoremi le richieste tipate, perché `Req` resta aperta. Da portare in `bottega/lib`, accanto al piano comune |
+| tutti | niente dice il grado: un piano descritto e un `exec` hanno lo stesso `Cmd` | M4 | da progettare, come proposizione sulle storie (al modo di `Precedes`) e non come indice di `Cmd`; quando il permesso di `IDEA.md` la consuma |
 | banco | il banco di lavoro e il mondo dei processi hanno un nome solo, e `banco/lib/posix.rkt` è il vocabolario di base | M4 | separarli: i processi sono un mondo, il meno garantito |
 | disegno | costruire è già descrivere (`Container`, `Directory`); consegnare (export, publish, git, ArgoCD, AWS) sono atti messi in fila | M1, M2 | artefatti con ciò di cui hanno bisogno, e dove devono trovarsi |
 | affresco | la vista dice con quali tag, non che cosa si offre | M1 | una vista astratta, con l'HTML e il terminale come proiezioni |
 | bottegaos | la riflessione confronta i nomi, in un verso solo | M2 | dichiarato e vivo, nei due versi |
-| bottega | una descrizione rifiutata dice «reduces to ⊥», non che cosa non va; il teorema d'ordine è provato per un esempio, non per ogni descrizione di un mondo | M2 | decisioni che portano il perché; i teoremi di un realizzatore, per induzione, che chiedono gli alberi (riga sopra) |
+| bottega | una descrizione rifiutata dice «reduces to ⊥», non che cosa non va, e un `want` che riosserva e fallisce non dice quale descrizione non vale | M2 | decisioni che portano il perché. I teoremi per ogni descrizione di un mondo, per induzione, non sono un debito: `auto` su ogni descrizione scritta basta |
+| tutti | ciò che si vuole dipende da una risposta: `(bind (glob "*.go") …)`, `(bind (read-as Package …) …)` negli script di banco. Chi descrive non ha `bind` | M1 | un mondo per quella forma, o un atto confinato (M4). È il limite dell'IFD: va tenuto, non aggirato |
 
 Le righe di bottega dicono dove il nucleo non regge ancora. Il resto (kernel, positività,
 copertura, livelli) ha retto a un giro di programmi scritti per romperlo (2026-12-03).
@@ -360,10 +366,12 @@ Ogni passo lascia i test verdi e il cookbook invariato, oppure ne mostra la diff
 6. **I tre momenti (B7)** in ogni mondo.
 7. **Affresco nei due versi.** *Fatto*: `open` porta un programma dentro un piano, cioè dentro
    banco, e `update` restituisce un piano.
-8. **Nascondere il come (M6)**: nomi privati, esportazione esplicita. Senza, il resto è una
-   convenzione.
-9. **Il `want` comune e i gradi (M3, M4)**, con le prove portate sopra.
-10. **Un mondo per git (M2)**: decide se il banco si usa davvero.
-11. **Disegno come stati voluti (M1).**
-12. **Il primo caso confinato (M4)**: un editor, con il permesso di `IDEA.md`.
-13. **La vista di affresco (M1).**
+8. **Nascondere il come (M6).** *Fatto il meccanismo*: `(export …)`. Resta un `export` per ogni
+   libreria, e poi la regola invertita. Senza, il resto è una convenzione.
+9. **Il `want` comune (M3).** *Provato* nel cookbook; va portato in `bottega/lib`.
+10. **Smontare una stringa (L3)**: il debito delle primitive generiche. Viene prima di git, che
+    risponde a testo.
+11. **Un mondo per git (M2)**: decide se il banco si usa davvero.
+12. **Disegno come stati voluti (M1).** *Provato* su tre ricette.
+13. **Il primo caso confinato e i gradi (M4)**: un editor, con il permesso di `IDEA.md`.
+14. **La vista di affresco (M1).**
