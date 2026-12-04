@@ -5,6 +5,8 @@
 
 (require bottega/lib/text bottega/lib/plan)
 
+(export enter)        ; what who describes sees (PRINCIPLES.md M6): entering a place
+
 ; ponteggio's line of the table of primitives (bottega/lib/plan.rkt); ponteggio/world.rkt answers it.
 (extend Req
   (place : (→ String (Req ⊤))))                ; enter the place of an issue's directory

@@ -68,8 +68,8 @@ Che cosa si può dire di un piano, e che cosa ancora no, sta in [`banco/THEOREMS
 nomi e porte sono distinti. Al prompt di banco, la riflessione dice quali non girano:
 
 ```racket
-❯ (require bottegaos/reflect bottegaos/machine)
-✓ bottegaos/reflect
+❯ (require bottegaos/lib/reflect bottegaos/machine)
+✓ bottegaos/lib/reflect
 ❯ (reflect the-machine)
 (list (service #:name "eco"
                #:exec "/run/current-system/sw/bin/sleep infinity"
@@ -289,7 +289,7 @@ stanno in [`bottegaos/ARCHITECTURE.md`](bottegaos/ARCHITECTURE.md).
 |---|---|---|
 | il termine | `bottegaos/lib.rkt`, `machine.rkt` | una `Machine` è i suoi servizi, con le prove che nomi e porte sono distinti |
 | la proiezione | `project.rkt` → `machine.json` → `module.nix` | i servizi diventano `systemd.user.services`, ciascuno con la sua `PORT`; il file è versionato, e un test prova che è aggiornato |
-| la riflessione | `reflect.rkt` | `(reflect the-machine)` al prompt: i servizi dichiarati che non girano, letti da systemd come termini |
+| la riflessione | `lib/reflect.rkt` | `(reflect the-machine)` al prompt: i servizi dichiarati che non girano, letti da systemd come termini |
 | la sessione | `session.nix` | il terminale e tmux aprono banco; la shell di login resta POSIX |
 
 ```

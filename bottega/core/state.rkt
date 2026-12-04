@@ -8,7 +8,7 @@
          current-scope current-own current-origin resolve scope-ref declare! import-scope! display-name
          name-of builtin-name seal!
          builtin-key-kind builtin builtin? builtin-key bind-builtin!
-         coercions add-coercion!
+         coercions add-coercion! module-exports kept-coercion?
          privileged
          new-meta! meta-solution meta-name meta-type solve-meta! metas-snapshot metas-restore!
          record-signature! signature-of
@@ -167,7 +167,15 @@
 ;; found and their codomain expected (elab.rkt), as Lean's Coe. Newest first.
 (define current-coercions (make-parameter (box '())))
 (define (coercions) (unbox (current-coercions)))
-(define (add-coercion! f) (set-box! (current-coercions) (cons f (coercions))))
+(define (add-coercion! f)
+  (set-box! (current-coercions) (cons f (coercions)))
+  (when (and (module-exports) (not (memq (display-name f) (module-exports)))) (hash-set! (current-kept) f #t)))
+;; A coercion its module does not export is kept for who makes worlds: it is inserted only where
+;; its name could be written (elab.rkt). module-exports: what the module being checked exports,
+;; or #f if it says nothing (check.rkt).
+(define module-exports (make-parameter #f))
+(define current-kept (make-parameter (make-hasheq)))
+(define (kept-coercion? f) (hash-ref (current-kept) f #f))
 
 ;; extern and builtin are reserved to the standard library.
 (define privileged (make-parameter #f))
@@ -214,6 +222,7 @@
                  [current-builtins (make-hasheq)]
                  [current-builtin-of (make-hasheq)]
                  [current-coercions (box '())]
+                 [current-kept (make-hasheq)]
                  [current-metas (make-hasheqv)]
                  [current-signatures (make-hasheq)]
                  [current-schemes (make-hasheq)]

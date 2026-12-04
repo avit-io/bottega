@@ -3,6 +3,12 @@
 
 (require bottega/lib/text bottega/lib/plan bottega/lib/argv banco/lib/proc disegno/lib/engine)
 
+; What who describes sees (PRINCIPLES.md M6): a command as a description, the states of the
+; session (its directory, its variables), the questions, and what a theorem talks about. Not run,
+; which makes a description a step: it is the gesture of the prompt (banco/main.rkt), and no file
+; has it. Not each, for-each and stdout, which compose steps.
+(export Command command Argv word path words cd setenv getenv glob args save load host runs? program?)
+
 ; A program is a description, a Proc; run makes it a step: (run (exec "git" (list "status"))).
 ; Declared as a coercion, run is inserted where a Proc is found and a plan expected, and a line
 ; of banco is a step: (begin (git "add" ".") (git "commit")) and (git "status") run.

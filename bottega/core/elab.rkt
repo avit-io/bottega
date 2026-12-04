@@ -495,9 +495,14 @@
            [_ (and (subtypes? c ty want) tm)]))))
 
 ;; A declared coercion f : A → B (coercion, define.rkt), where an A is found and a B expected:
-;; (f t). The first that fits, newest first. → term, or #f
+;; (f t). The first that fits, newest first. One its module does not export, only where its name
+;; could be written: a coercion
+;; completes what is written, it does not give a vocabulary the module was not shown (run, in a
+;; description that sees banco's processes but not how they are run). → term, or #f
+(define (writable? f)
+  (for/or ([n (in-hash-values (current-scope))]) (if (pair? n) (memq f n) (eq? f n))))
 (define (coerce-into c t found want)
-  (for/or ([f (coercions)])
+  (for/or ([f (coercions)] #:when (or (not (kept-coercion? f)) (writable? f)))
     (define-values (ft fty) (insert c (tglob f) (instance-type f)))
     (match fty
       [(and p (vpi _ 'e dom _ _))

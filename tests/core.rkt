@@ -66,8 +66,8 @@
 ;; --- universe polymorphism: a bare Type that a signature quantifies is at every level ---
 
 (define plan "(require bottega/lib/plan)\n")
-(accepts (string-append plan "(claim steps (List (Cmd ⊤)))\n(define steps (list skip skip))"))  ; a list of plans
-(accepts (string-append plan "(claim both (List (Cmd ⊤)))\n(define both (++ (list skip) (map (the (→ (Cmd ⊤) (Cmd ⊤)) (λ (s) (then s s))) (list skip))))"))
+(parameterize ([makes-worlds #t]) (accepts (string-append plan "(claim steps (List (Cmd ⊤)))\n(define steps (list skip skip))")))  ; a list of plans
+(parameterize ([makes-worlds #t]) (accepts (string-append plan "(claim both (List (Cmd ⊤)))\n(define both (++ (list skip) (map (the (→ (Cmd ⊤) (Cmd ⊤)) (λ (s) (then s s))) (list skip))))")))
 (accepts (string-append plan "(claim plans (Type 1))\n(define plans (List (Cmd ⊤)))"))   ; it lives where its parameter does
 (rejects (string-append plan "(claim plans Type)\n(define plans (List (Cmd ⊤)))") "expected")
 (accepts "(claim n (Type 1))\n(define n Nat)")                                          ; cumulative

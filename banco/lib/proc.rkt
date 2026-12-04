@@ -4,6 +4,10 @@
 
 (require bottega/lib/text bottega/lib/plan)
 
+; What who describes sees (PRINCIPLES.md M6): a process as a description, and how its bytes are
+; piped and kept. Not exec, a program by its bare name and argv, nor the requests.
+(export Proc into write-to append-to read-from errors-to quiet (Out code stdout) process?)
+
 (record Out (code Nat) (stdout String))
 
 ; argv, pipes of bytes between them, and files: (write-to "out.txt" (into (exec "ls" nil) (exec "sort" nil)))

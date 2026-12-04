@@ -69,7 +69,7 @@ generico non si divide. Il `data` aperto le tiene.
    Fatti il termine e la proiezione: `lib.rkt` (`Machine`, con nomi e porte distinti), `machine.rkt`,
    `project.rkt` → `machine.json` → `module.nix`; `tests/bottegaos.rkt` prova il file aggiornato, il
    check `machine` del flake costruisce le unità e ci cerca `PORT`. Fatta anche la riflessione:
-   `reflect.rkt`, al prompt `(reflect the-machine)` dà i servizi dichiarati che non girano. Confronta
+   `lib/reflect.rkt`, al prompt `(reflect the-machine)` dà i servizi dichiarati che non girano. Confronta
    i nomi, non le porte, e in un verso solo.
 3. **La VM.** Fatta: `nix build .#vm -L`, un `nixosTest` che avvia la macchina proiettata, trova i
    servizi con la loro `PORT` e lancia la riflessione con banco dentro la VM (`nil`; fermato `api`,

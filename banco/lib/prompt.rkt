@@ -11,6 +11,8 @@
 
 (require bottega/lib/text bottega/lib/plan)
 
+(export Tone ink muted accent good bad Part cwd git-branch place-issue last-status last-duration painted prompt-line)
+
 (data Tone (ink) (muted) (accent) (good) (bad))   ; Ocra's roles: ink, ink-muted, ocra, terraverde, cinabro
 
 (data Part

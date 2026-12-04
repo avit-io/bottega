@@ -124,6 +124,7 @@
       (define all (load-dependency! file loaded))
       (import-scope! (spec-scope (syntax->datum s) (if sees-how? all (hash-ref shown all all))))))
   (parameterize ([privileged (in-library? path)]
+                 [module-exports (export-names forms)]
                  [current-origin (if path (path->string (file-name-from-path path)) "<string>")])
     (for/list ([d (with-handlers ([exn:fail:bottega:no-claim? suggest-claim]) (parse-program declarations))])
       (check-declaration d)

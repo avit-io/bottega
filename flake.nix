@@ -58,7 +58,7 @@
                     affresco/run.rkt affresco/lib/*.rkt \
                     ponteggio/world.rkt ponteggio/lib/*.rkt \
                     banco/main.rkt banco/lib/*.rkt \
-                    bottegaos/machine.rkt bottegaos/reflect.rkt
+                    bottegaos/machine.rkt bottegaos/lib/reflect.rkt
         '';
         installPhase = ''
           mkdir -p $out/share/bottega
@@ -210,7 +210,7 @@
             services.getty.autologinUser = "u";
           };
           testScript =
-            let reflect = pkgs.writeText "reflect.banco" "(require bottegaos/reflect bottegaos/machine)\n(reflect the-machine)\n";
+            let reflect = pkgs.writeText "reflect.banco" "(require bottegaos/lib/reflect bottegaos/machine)\n(reflect the-machine)\n";
             in ''
               def u(cmd): return machine.succeed(f"su - u -c 'XDG_RUNTIME_DIR=/run/user/1000 {cmd}'")
               machine.wait_for_unit("multi-user.target")

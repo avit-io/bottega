@@ -39,7 +39,7 @@
 (define (reflects units expected)
   (check-false
    (check-source
-    (format "#lang bottega\n(require bottega/lib/text bottegaos/lib bottegaos/machine bottegaos/reflect)
+    (format "#lang bottega\n(require bottega/lib/text bottegaos/lib bottegaos/machine bottegaos/lib/reflect)
 (claim seen (≡ (map Service.name (missing the-machine (list ~a))) (list ~a)))\n(define seen auto)\n"
             units expected))))
 

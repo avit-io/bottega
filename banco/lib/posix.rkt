@@ -8,6 +8,10 @@
 
 (require banco/lib/cmd)
 
+; What who describes sees (PRINCIPLES.md M6): the commands, as descriptions of processes. Not how
+; one is run.
+(export ls cat grep find sed awk sort uniq head tail wc cut tr echo printf mkdir rmdir rm cp mv ln chmod touch pwd date env diff tee xargs basename dirname kill ps df du git )
+
 (claim ls Command)
 (define ls (command "ls"))
 (claim cat Command)
