@@ -9,7 +9,7 @@
 
 ; --- la politica: un predicato sulle immagini, esteso a ciò che un piano chiede con Described ---
 
-(require bottega/lib/text disegno/lib/release disegno/lib/go)
+(require bottega/lib/text disegno/lib/dagger disegno/lib/release disegno/lib/go)
 
 (claim not-latest? (→ Image Bool))
 (define (not-latest? i) (not (contains? (Image.raw i) ":latest")))

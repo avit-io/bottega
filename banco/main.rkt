@@ -54,7 +54,8 @@
 (define (call-with-session thunk)
   (with-fresh-state
    (λ ()
-     (parameterize ([loaded (make-hash)] [pending (box '())])
+     (parameterize ([loaded (make-hash)] [pending (box '())]
+                    [makes-worlds #t])   ; the prompt sees the how of every world: a debt (PRINCIPLES.md M6)
        (check-forms #f (list (datum->syntax #f `(require ,@vocabulary))) (loaded))
        (parameterize ([names (for/hasheq ([n '(Proc Out exec into write-to append-to read-from out cwd git-branch place-issue last-status last-duration ink muted accent good bad)]) (values n (resolve n)))])
          (with-plan thunk))))))

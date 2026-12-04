@@ -9,7 +9,7 @@
 ;   racket cookbook/05-network.rkt plan
 ;   racket cookbook/05-network.rkt run      scrive cookbook/net/network.txt
 
-(require bottega/lib/text bottega/lib/affine bottega/lib/time bottega/lib/net disegno/lib/release)
+(require bottega/lib/text bottega/lib/affine bottega/lib/time bottega/lib/net disegno/lib/dagger disegno/lib/release)
 
 (claim vpc Cidr)
 (define vpc "10.0.0.0/16")

@@ -114,7 +114,7 @@ ogni riga della tabella.
 | `PRINCIPLES.md` | sì | *fatto*: M1–M6, e i rimandi in B1, B2, B7 e L5. B1 resta vero: un realizzatore è una funzione di bottega, quindi il piano lo calcola ancora `eval` |
 | banco, il prompt | poco | la riga resta un termine; `,plan` resta |
 | banco, il vocabolario | molto | `posix.rkt` passa da vocabolario di base a «fuori dal modello»; gli script del cookbook si riscrivono |
-| disegno | molto | *fatto per il cookbook* (§7): le ricette richiedono `disegno/lib/release`, `go` e `aws`, e non vedono `with-exec`, `publish`, `branch`. Restano le librerie senza `export` (`dagger`, `files`, `git`, `argocd`), che chi scrive mondi usa e chi descrive può ancora richiedere |
+| disegno | molto | *fatto* (§7): `dagger`, `files`, `release`, `go` e `aws` esportano, e le ricette non vedono `with-exec`, `publish`, `branch`. Restano `git` e `argocd`, che nessuna ricetta usa |
 | prospettiva | no | — |
 | affresco | medio | la vista |
 | ponteggio, BottegaOS, `IDEA.md`, flussi | vanno già lì | `Goal` è lo stato voluto, il testimone è l'osservazione, `Grant` è il confinamento |
@@ -206,12 +206,20 @@ scritto una volta. Il come sta in tre posti:
   disegno, nella sua cartella `lib`.
 
 **`export`: chi descrive non vede il come (M6).** Un mondo dice che cosa mostra:
-`(export Target target Release release realize …)`. Un modulo fuori da una cartella `lib` che lo
-richiede vede solo quei nomi; un modulo in una cartella `lib`, dove si fanno i mondi, vede tutto.
-Le ricette richiedono `disegno/lib/release`, `go` e `aws`, che esportano: una ricetta che scrive
-`then`, `branch`, `overlay`, `with-exec` o `s3-sync` è rifiutata, `unknown name: then`. I campi
-del motore si risolvono per tipo, quindi si esportano uno per uno: `Container.from` sì,
-`Container.with-exec` no.
+`(export Target target Release release realize …)`. Chi lo richiede da fuori vede solo quei nomi;
+chi fa mondi vede tutto. `disegno/lib/dagger`, `files`, `release`, `go` e `aws` esportano, e le
+ricette richiedono quelli: una che scrive `then`, `branch`, `overlay`, `with-exec` o `s3-sync` è
+rifiutata, `unknown name: then`.
+
+- *I campi di un tipo si esportano sul tipo.* `(from c "alpine")` è `Container.from`, scelto dal
+  tipo di `c`. Il mondo dice quali campi sono vocabolario, una volta:
+  `(export (Container from with-workdir with-entrypoint …))` mostra il tipo e quei campi, non
+  `Container.with-exec`.
+- *Chi fa mondi lo dice il posto, o chi lancia.* Un file in una cartella `lib` è dalla parte di
+  chi fa mondi. Per ciò che non è un file in un posto lo dice chi lancia il controllo
+  (`makes-worlds`): i test di disegno, che provano che un piano sbagliato è rifiutato, e il prompt
+  di banco, che oggi vede il come di ogni mondo. Vale per ciò che è lanciato, non per ciò che
+  quello richiede.
 
 **Che cosa hanno misurato.**
 
@@ -229,28 +237,25 @@ del motore si risolvono per tipo, quindi si esportano uno per uno: `Container.fr
   dice una riga, e il container sta in `disegno/lib/go.rkt`. Il cookbook parla a chi descrive:
   come si scrive un mondo non lo insegna più nessuna ricetta, tranne `cookbook/lib/environments.rkt`.
 - *Lo scope faceva due mestieri.* Diceva che cosa si può scrivere e che cosa il controllo sa, e
-  `export` tagliava tutti e due. Tre sintomi: `auto` confutava con i costruttori che vedeva chi
-  scriveva (la 07 richiedeva `bottega/lib/paths` solo per questo); la prova che i bersagli
-  trovano posto andava scritta, un `auto` in fondo a ogni descrizione; i campi del motore si
-  esportano uno per uno. La regola: **lo scope riguarda ciò che si scrive; ciò che completa quello
-  che è scritto lavora per identità**, come già le coercioni e le chiavi dei gestori. I primi due
-  sono pagati: `auto` nomina i costruttori per identità, e dove è attesa una descrizione le prove
-  che le mancano le dà il controllo, come già per un letterale. Resta il terzo.
+  `export` tagliava tutti e due. Due sintomi: `auto` confutava con i costruttori che vedeva chi
+  scriveva (la 07 richiedeva `bottega/lib/paths` solo per questo), e la prova che i bersagli
+  trovano posto andava scritta, un `auto` in fondo a ogni descrizione. La regola: **lo scope
+  riguarda ciò che si scrive; ciò che completa quello che è scritto lavora per identità**, come
+  già le coercioni e le chiavi dei gestori. Ora `auto` nomina i costruttori per identità, e dove è
+  attesa una descrizione le prove che le mancano le dà il controllo, come già per un letterale.
+  Il nome corto di un campo, invece, è una cosa che si scrive: è giusto che lo governi lo scope,
+  e bastava poterlo dire sul tipo.
 
 **Dove le prove non sono ancora l'idea.**
 
-- `disegno/lib/dagger`, `files`, `git` e `argocd`, `bottega/lib/plan` e `banco/lib` non hanno un
-  `export`: una ricetta che li richiede direttamente vede ancora il come. Per `dagger` lo
-  impediscono i test che lo richiedono da fuori una `lib` per provare che un piano sbagliato è
-  rifiutato: serve prima un modo per dire che un test sta dalla parte di chi scrive mondi.
+- `disegno/lib/git` e `argocd`, `bottega/lib/plan` e `banco/lib` non hanno un `export`: chi li
+  richiede direttamente vede ancora il come. E il prompt di banco lo vede tutto, per dichiarazione.
 - Le foglie di consegna sono processi (`does` è un `Proc`), e in release `applied` è un atto, non
   uno stato: lì il che cosa riguarda solo l'ordine.
 - Consegna e release non osservano: rifanno tutto. Solo luogo passa da `want`.
 - Un cancello che risponde no ferma anche i bersagli che non ne avevano bisogno.
 - Ciò che è indipendente esce nello stesso giro, ma il piano lo mette in fila.
 - Un `want` che riosserva e fallisce non dice quale descrizione non vale.
-- I campi del motore si risolvono cercando un nome nello scope di chi scrive, quindi si esportano
-  uno per uno. Dovrebbe dirli il tipo, e il mondo quali di essi sono vocabolario.
 - I teoremi d'ordine sono provati per ogni sorgente di una descrizione, non per ogni descrizione
   di un mondo. Per l'uso basta: una descrizione si controlla quando la si scrive.
 
@@ -307,9 +312,9 @@ Non è un sistema operativo nuovo. Linux, systemd e NixOS stanno sotto e non cam
 ## 10. L'ordine
 
 È quello di `PRINCIPLES.md`, passi 8–14.
-1. Nascondere il come. *Fatto il meccanismo* (`export`) e *fatto per il cookbook di disegno*;
-   restano `disegno/lib/dagger` e le sue vicine, `bottega/lib/plan` e banco. Senza, il resto è
-   una convenzione.
+1. Nascondere il come. *Fatto* per disegno: il meccanismo (`export`, `makes-worlds`), le librerie
+   e il cookbook. Restano `bottega/lib/plan` e banco, cioè il prompt. Senza, il resto è una
+   convenzione.
 2. Il `want` comune. *Fatto* (`bottega/lib/want.rkt`); restano consegna e release, che non osservano.
 3. Smontare una stringa: le primitive generiche già a debito. Viene prima di git, che risponde a testo.
 4. Un mondo per git: è quello che decide se il banco si usa davvero.

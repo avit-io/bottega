@@ -10,7 +10,7 @@
 ;
 ; (run pubblicherebbe davvero l'immagine: cambia l'indirizzo del registry prima di provarlo.)
 
-(require disegno/lib/release disegno/lib/go)
+(require disegno/lib/dagger disegno/lib/release disegno/lib/go)
 
 (claim rilascio (→ Dir Release))
 (define (rilascio src)

@@ -152,7 +152,7 @@
 ; immagini del piano, All chiede che il predicato valga per ognuna.
 
 ; Il piano, le immagini e i loro nomi stanno nel modulo dagger della libreria.
-(require disegno/lib/dagger)
+(require bottega/lib/text disegno/lib/dagger)
 
 (claim senza-latest? (→ Image Bool))
 (define (senza-latest? i) (not (contains? (Image.raw i) ":latest")))
@@ -161,7 +161,7 @@
 (define build
   (pipe (container)
         (from "golang:1.25-alpine")
-        (with-exec (list "go" "build" "./..."))))
+        (with-workdir /src)))
 
 (claim build-è-fissato (All senza-latest? (images build)))
 (define build-è-fissato auto)

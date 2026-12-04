@@ -16,7 +16,7 @@
 ; LocalStack gira come service di Dagger: un bersaglio (made (started localstack)), di cui gli altri
 ; hanno bisogno, lo tiene vivo tra un passo e l'altro.
 
-(require bottega/lib/text bottega/lib/paths disegno/lib/release disegno/lib/go disegno/lib/aws)
+(require bottega/lib/text bottega/lib/paths disegno/lib/dagger disegno/lib/release disegno/lib/go disegno/lib/aws)
 
 ; La configurazione: nomi come percorsi, valori come testo; la password è un segreto. Ogni
 ; parametro ha bisogno di ciò che gli si dice: niente da solo, il test dentro un rilascio.

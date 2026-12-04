@@ -10,7 +10,7 @@
 
 ; --- immagini: un tag è un punto mobile, un digest un punto fisso ---
 
-(require bottega/lib/text bottega/lib/paths bottega/lib/net bottega/lib/affine bottega/lib/time bottega/lib/version disegno/lib/release)
+(require bottega/lib/text bottega/lib/paths bottega/lib/net bottega/lib/affine bottega/lib/time bottega/lib/version disegno/lib/dagger disegno/lib/release)
 
 (claim builder Image)
 (define builder "golang:1.25-alpine")

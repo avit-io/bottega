@@ -64,11 +64,11 @@
 
 ;; a description in the world's words checks
 (check-not-exn
- (λ () (describes "(require disegno/lib/release)"
+ (λ () (describes "(require disegno/lib/dagger disegno/lib/release)"
                   "(claim r Release)"
                   "(define r (release (list (target \"out\" (made (dir-at \"out\" empty)) (list)))))")))
 ;; the plan's constructors, the world's raw requests and its commands are not in scope
-(define (hidden name . lines) (check-exn (regexp (regexp-quote name)) (λ () (apply describes "(require disegno/lib/release disegno/lib/go disegno/lib/aws)" lines)) name))
+(define (hidden name . lines) (check-exn (regexp (regexp-quote name)) (λ () (apply describes "(require disegno/lib/dagger disegno/lib/release disegno/lib/go disegno/lib/aws)" lines)) name))
 (hidden "unknown name: then" "(claim x (Export Dir))" "(define x (then (deliver (dir-at \"a\" empty)) (deliver (dir-at \"b\" empty))))")
 (hidden "unknown name: overlay" "(claim x (Export Dir))" "(define x (overlay \"out\" empty))")
 (hidden "unknown name: branch" "(claim x (→ Dir (Export Dir)))" "(define (x src) (branch (passes? (vetted src)) (deliver (dir-at \"a\" src)) (deliver (dir-at \"b\" src))))")
@@ -83,19 +83,36 @@
 ;; --- what completes a description goes by identity, not by the scope of who writes it ---
 ;; the proof that every target finds its place is not written; written, it is still taken
 (check-not-exn
- (λ () (describes "(require disegno/lib/release)"
+ (λ () (describes "(require disegno/lib/dagger disegno/lib/release)"
                   "(claim r Release)"
                   "(define r (release (list (target \"out\" (made (dir-at \"out\" empty)) (list))) auto))")))
 ;; two targets with one name
 (check-exn #rx"no proof of \\(Holds \\(once\\? "
-           (λ () (describes "(require disegno/lib/release)"
+           (λ () (describes "(require disegno/lib/dagger disegno/lib/release)"
                             "(claim r Release)"
                             "(define r (release (list (target \"a\" (made (dir-at \"a\" empty)) (list)) (target \"a\" (made (dir-at \"b\" empty)) (list)))))")))
 ;; where something else is expected, the error is about the type, not about a proof
 (check-exn #rx"expected Nat, found"
-           (λ () (describes "(require disegno/lib/release)" "(claim n Nat)" "(define n (release (list)))")))
+           (λ () (describes "(require disegno/lib/dagger disegno/lib/release)" "(claim n Nat)" "(define n (release (list)))")))
 ;; auto refutes with constructors the description does not see (⋔-here, of bottega/lib/paths)
 (check-not-exn
- (λ () (describes "(require disegno/lib/release)"
+ (λ () (describes "(require disegno/lib/dagger disegno/lib/files)"
                   "(claim twice (¬ (Disjoint-writes (pipe empty (with-file /a \"1\") (with-file /a \"2\")))))"
                   "(define twice auto)")))
+
+;; --- who makes worlds: a lib directory, or what the launcher says ---
+;; the raw library of disegno shows a description its data, not its commands
+(check-exn #rx"unknown name: with-exec"
+           (λ () (describes "(require disegno/lib/dagger)" "(claim c Container)"
+                            "(define c (with-exec (from (container) \"alpine:3.20\") (list \"true\")))")))
+(check-exn #rx"unknown name: publish"
+           (λ () (describes "(require disegno/lib/dagger)" "(claim x (→ Container (Export Dir)))"
+                            "(define (x c) (publish c \"registry.example.com/hello:1\"))")))
+;; a test of a world says it is on that side, and sees it all
+(check-not-exn
+ (λ () (parameterize ([makes-worlds #t])
+         (describes "(require disegno/lib/dagger)" "(claim c Container)"
+                    "(define c (with-exec (from (container) \"alpine:3.20\") (list \"true\")))"))))
+;; a type's fields are exported on the type: the type, and those fields only
+(check-not-exn (λ () (describes "(require disegno/lib/dagger)" "(claim c Container)"
+                                "(define c (with-workdir (from (container) \"alpine:3.20\") /src))")))

@@ -3,6 +3,17 @@
 
 (require bottega/lib/text bottega/lib/paths bottega/lib/net bottega/lib/plan "values.rkt" "engine.rkt")
 
+; What who describes sees (PRINCIPLES.md M6): containers and directories as data, the fields of
+; the engine that say what a container is, and what a theorem talks about. Not what runs a
+; command (with-exec, try-exec, a Dockerfile), not the requests (export, publish, apply, passes?,
+; probe) and not the plan's control. Those are for who makes a world: a lib directory.
+(export Image Dir Directory File Secret Service Any Export Host Host-secret Host-env Host-choice
+        (Container from with-workdir with-entrypoint with-default-args with-exposed-port with-label with-user
+                   with-mounted-cache with-mounted-directory with-mounted-file with-mounted-secret as-service)
+        container empty cache-volume with-file with-executable with-dir with-env dir-of without sub put
+        Before Precedes test? publish? apply? Described nodes image-of images pinned?
+        (Image raw) mounts Disjoint-mounts ports Distinct-ports)
+
 ; Two times, two conditionals: if (in the prelude) decides on known values when the plan is built;
 ; branch (the common plan's) on observations, which exist only during execution. A (Remote Bool)
 ; is not a Bool: it is a step of the plan that asks the world.

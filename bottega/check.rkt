@@ -9,7 +9,7 @@
          "core/state.rkt" "core/surface.rkt" "core/define.rkt" "core/ast.rkt" "core/eval.rkt" "core/print.rkt"
          (only-in "core/elab.rkt" infer show empty-ctx) (only-in "core/level.rkt" levels-snapshot levels-restore!))
 (provide check-module check-file check-string call-with-checked-file call-with-prelude check-forms
-         split-requires spec-module prelude?)
+         split-requires spec-module prelude? makes-worlds)
 
 (define-runtime-path lib-dir "lib")
 (define-runtime-path prelude-path "lib/prelude.rkt")
@@ -53,11 +53,24 @@
 ;; What a world shows to who describes (PRINCIPLES.md M6): (export x …) names its descriptive
 ;; vocabulary, its own names or ones it requires. A module outside a lib directory that requires it
 ;; sees those names only; a module in a lib directory, where worlds are made, sees all of it.
+;; A type's fields are written short, (from c "alpine") for Container.from, so a world says which
+;; of them are vocabulary on the type, once: (export (Container from with-workdir)) shows
+;; Container, Container.from and Container.with-workdir, and not Container.with-exec.
+;;
+;; Who is on the side of who makes worlds: a file in a lib directory, and what a launcher says is
+;; (makes-worlds): a test of a world, banco's prompt. It holds for what is launched, not for what
+;; that requires.
 ;; ponytail: opt-in. A module without export shows all it sees, as before; when the libraries of
 ;; plan, disegno and banco each have their export line, no export should mean nothing shown.
 (define (export-names forms)                     ; → the names, or #f: no export form
   (define es (filter (headed? 'export) forms))
-  (and (pair? es) (append-map (λ (e) (cdr (syntax->datum e))) es)))
+  (define (names x)
+    (match x
+      [(? symbol?) (list x)]
+      [(list (? symbol? T) (? symbol? fs) ...) (cons T (for/list ([f fs]) (string->symbol (format "~a.~a" T f))))]
+      [_ (oops "export: ~s is not a name, or a type with its fields" x)]))
+  (and (pair? es) (append-map names (append-map (λ (e) (cdr (syntax->datum e))) es))))
+(define makes-worlds (make-parameter #f))
 (define shown (make-weak-hasheq))                ; a module's scope → the part it exports
 (define (in-lib-directory? path)
   (and path (let-values ([(_ name __) (split-path (path-only (normal path)))])
@@ -101,6 +114,7 @@
 ;; in one scope: it imports the prelude once, then passes #:prelude #f.
 (define (check-forms path forms loaded #:prelude [with-prelude? (not (prelude? path))])
   (define-values (specs declarations) (split-requires forms))
+  (define sees-how? (or (makes-worlds) (in-lib-directory? path)))
   (when with-prelude? (import-prelude! loaded))
   (for ([s specs])
     (at (syntax-loc s)
@@ -108,7 +122,7 @@
                      (resolve-module-path (spec-module (syntax->datum s)) (and path (normal path)))))
       (unless (and file (file-exists? file)) (oops "require: module ~s not found" (spec-module (syntax->datum s))))
       (define all (load-dependency! file loaded))
-      (import-scope! (spec-scope (syntax->datum s) (if (in-lib-directory? path) all (hash-ref shown all all))))))
+      (import-scope! (spec-scope (syntax->datum s) (if sees-how? all (hash-ref shown all all))))))
   (parameterize ([privileged (in-library? path)]
                  [current-origin (if path (path->string (file-name-from-path path)) "<string>")])
     (for/list ([d (with-handlers ([exn:fail:bottega:no-claim? suggest-claim]) (parse-program declarations))])
@@ -154,7 +168,7 @@
   (define seen (hash-ref loaded key #f))
   (when (eq? seen 'checking) (oops "require: ~a requires itself" path))
   (or seen
-      (parameterize ([current-scope (make-hasheq)] [current-own (make-hasheq)])
+      (parameterize ([current-scope (make-hasheq)] [current-own (make-hasheq)] [makes-worlds #f])
         (hash-set! loaded key 'checking)
         (define forms (read-module-forms path))
         (check-forms path forms loaded)

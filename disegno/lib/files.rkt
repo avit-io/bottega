@@ -5,6 +5,10 @@
 
 (require "dagger.rkt")
 
+; What who describes sees (PRINCIPLES.md M6): files and directories as data, and what they write.
+; Not what looks at the contents (includes?, matches?): a question becomes a Check in release.rkt.
+(export file file-of put-file merge only except writes Disjoint-writes Writes-within)
+
 ; --- building ---
 
 ; A file with its name: the name is a Segment, so "a/b" or "" do not pass.

@@ -13,7 +13,7 @@
 ;   racket cookbook/08-release-flow.rkt plan     una sequenza di uscite per ogni esito
 ;   racket cookbook/08-release-flow.rkt run
 
-(require disegno/lib/release disegno/lib/go "lib/environments.rkt")
+(require disegno/lib/dagger disegno/lib/release disegno/lib/go "lib/environments.rkt")
 
 (claim rilascio (→ Dir Release))
 (define (rilascio src)

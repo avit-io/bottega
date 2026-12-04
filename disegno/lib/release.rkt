@@ -12,16 +12,11 @@
 
 (require bottega/lib/plan bottega/lib/order "dagger.rkt" "files.rkt")
 
-; What who describes sees: targets and needs, containers and directories as data, and what a
-; theorem talks about. Not publish, overlay, apply, probe, with-exec, branch, then.
+; What who describes sees: targets and needs, what is wanted and what must answer yes. Not wanted
+; and checked, which make a leaf from a request, nor branch and then. Containers and directories
+; as data are dagger.rkt's and files.rkt's, which export them.
 (export Target target Release release realize deliver Does made gate
-        Want image-at dir-at applied started  Check passing probing including
-        Dir Container Image Secret Service Host Host-secret Export Any
-        container Container.from empty with-file with-dir Container.with-workdir with-env
-        Container.with-entrypoint Container.with-exposed-port
-        Container.with-mounted-cache cache-volume dir-of file put-file put only file-of
-        Before Precedes test? publish? apply? Described nodes image-of Image.raw images pinned?
-        Disjoint-mounts Distinct-ports Disjoint-writes Writes-within)
+        Want image-at dir-at applied started  Check passing probing including)
 
 (data Want : (Type 1)                      ; what must be where
   (wanted : (→ (Cmd ⊤) Want)))

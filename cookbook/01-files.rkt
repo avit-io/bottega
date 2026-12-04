@@ -8,7 +8,7 @@
 ;   racket cookbook/01-files.rkt plan     il piano: un documento GraphQL
 ;   racket cookbook/01-files.rkt run     lo scrive in cookbook/out/
 
-(require bottega/lib/text bottega/lib/net disegno/lib/release)
+(require bottega/lib/text bottega/lib/net disegno/lib/dagger disegno/lib/release)
 
 (claim web Port)
 (define web 8080)

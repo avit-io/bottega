@@ -10,7 +10,7 @@
 ;   racket cookbook/02-go-build.rkt plan
 ;   racket cookbook/02-go-build.rkt run     scrive cookbook/bin/hello
 
-(require bottega/lib/paths disegno/lib/release disegno/lib/go)
+(require bottega/lib/paths disegno/lib/dagger disegno/lib/release disegno/lib/go)
 
 (claim main (Π ((src (Host "hello"))) (Export Dir)))
 (define (main src) (deliver (dir-at "bin" (binary src))))

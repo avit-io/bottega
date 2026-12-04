@@ -9,7 +9,7 @@
 ;   racket cookbook/07-file-checks.rkt plan     un piano per ogni esito del controllo
 ;   disegno run  cookbook/07-file-checks.disegno     scrive in cookbook/out/
 
-(require disegno/lib/release)
+(require disegno/lib/dagger disegno/lib/files disegno/lib/release)
 
 ; --- costruire: un sito sotto /site, con un file dato e i sorgenti copiati ---
 

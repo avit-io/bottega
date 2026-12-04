@@ -57,7 +57,7 @@
 
 ; 4. Una politica, e il teorema che il piano la rispetta.
 
-(require disegno/lib/dagger)
+(require bottega/lib/text disegno/lib/dagger)
 
 (claim golang? (→ Image Bool))
 (define (golang? i) (contains? (Image.raw i) "golang"))
@@ -66,7 +66,7 @@
 (define build
   (pipe (container)
         (from "golang:1.25-alpine")
-        (with-exec (list "go" "build" "./..."))))
+        (with-workdir /src)))
 
 (claim tutto-golang (All golang? (images build)))
 (define tutto-golang auto)

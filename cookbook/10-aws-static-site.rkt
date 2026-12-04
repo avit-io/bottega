@@ -13,7 +13,7 @@
 ; Per provarla senza un account: (emulated localstack) al posto di cloud, con due bersagli di cui
 ; il sito ha bisogno, (made (started localstack)) e (made (bucket-at a b)): LocalStack parte vuoto.
 
-(require disegno/lib/release disegno/lib/aws)
+(require disegno/lib/dagger disegno/lib/files disegno/lib/release disegno/lib/aws)
 
 (claim sito (→ Dir Dir))
 (define (sito src)

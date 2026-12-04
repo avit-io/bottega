@@ -26,7 +26,8 @@
 
 (define (rejects src expected)
   (define msg (with-handlers ([exn:fail? exn-message])
-                (let () (check-string (string-append "(require disegno/lib/dagger)\n" src)))
+                (parameterize ([makes-worlds #t])    ; these are tests of the world, from its side
+                  (check-string (string-append "(require disegno/lib/dagger)\n" src)))
                 #f))
   (check-true (and msg (string-contains? msg expected) #t) (format "~a\n  expected «~a», got ~s" src expected msg)))
 

@@ -338,7 +338,7 @@ richiedendo un altro mondo. Il come si scrive solo dentro un mondo, dove già st
 | bottega | `require` è transitivo (un modulo vede ciò che vedono i moduli che richiede) e non ci sono nomi privati; ogni dipendenza si ricontrolla dal sorgente | L5 | da progettare. `only-in`, `except-in` e `prefix-in` scelgono tra i nomi, ma non tolgono la riesportazione |
 | bottega | la ricorsione è strutturale su un argomento solo, senza ricorsione mutua, e un nome dichiarato non è visibile finché non è definito: un albero con una lista di figli non si attraversa. Un `match` su un valore calcolato non richiama la funzione in corso | L3 | da fare nel nucleo, con un caso vero: il controllo di terminazione su più definizioni insieme |
 | disegno, banco | chi scrive un programma scriveva il piano: `then` e `bind` nel cookbook, negli script di banco, nelle pipeline di disegno | M1 | *fatto per disegno*: le ricette da 01 a 10 sono descrizioni (`disegno/lib/release.rkt`), con gli stessi piani, tranne la 03 che ora usa il binario della 02. Restano gli script di banco, e le prove di `cookbook/mondi` (`consegna.rkt`, `luogo.rkt`) |
-| bottega | il come resta raggiungibile: `(export …)` c'è (`bottega/check.rkt`) ed è usato da `disegno/lib/release`, `go` e `aws`, ma è una scelta del modulo. `disegno/lib/dagger`, `files`, `git`, `argocd`, `bottega/lib/plan` e `banco/lib` non ne hanno uno: chi li richiede direttamente vede `then` e `with-exec`; `require` resta transitivo per chi non esporta (riga sotto) | M6 | *fatto il meccanismo*, e per il cookbook di disegno: una ricetta che scrive `then` è rifiutata. Resta un `export` per le altre librerie, un modo per dire che un test sta dalla parte di chi scrive mondi, e poi la regola invertita: chi non esporta non mostra niente |
+| bottega, banco | il come resta raggiungibile da banco: `(export …)` c'è (`bottega/check.rkt`) e lo usano le librerie di disegno, ma `bottega/lib/plan`, `banco/lib`, `disegno/lib/git` e `argocd` non ne hanno uno, e il prompt di banco si dichiara dalla parte di chi fa mondi (`makes-worlds`, in `banco/main.rkt`). `require` resta transitivo per chi non esporta (riga sotto) | M6 | *fatto per disegno*: una ricetta che scrive `then` o `with-exec` è rifiutata, anche richiedendo `disegno/lib/dagger`. Chi fa mondi lo dice il posto (una cartella `lib`) o chi lancia il controllo. Resta banco, e poi la regola invertita: chi non esporta non mostra niente |
 | banco | al prompt `exec`, `command` e tutto `banco/lib/posix.rkt` sono nello scope, e uno script di banco è una fila di comandi | M6, M4 | nello scope del banco solo domande dichiarate e stati voluti; l'uscita dal modello come gesto a parte, solo al prompt. Gli script del cookbook di banco diventano mondi, o descrizioni in un mondo |
 | tutti | dal `want` comune (`bottega/lib/want.rkt`) passa solo luogo; consegna e release rifanno tutto | M3 | *fatto il `want`*: un mondo come valore non toglie ai teoremi le richieste tipate, perché `Req` resta aperta. Resta dare a release una riflessione: chiedere al registro, al bucket, al Parameter Store |
 | tutti | niente dice il grado: un piano descritto e un `exec` hanno lo stesso `Cmd` | M4 | da progettare, come proposizione sulle storie (al modo di `Precedes`) e non come indice di `Cmd`; quando il permesso di `IDEA.md` la consuma |
@@ -346,7 +346,7 @@ richiedendo un altro mondo. Il come si scrive solo dentro un mondo, dove già st
 | disegno | costruire è già descrivere (`Container`, `Directory`); consegnare (export, publish, git, ArgoCD, AWS) sono atti messi in fila | M1, M2 | artefatti con ciò di cui hanno bisogno, e dove devono trovarsi |
 | affresco | la vista dice con quali tag, non che cosa si offre | M1 | una vista astratta, con l'HTML e il terminale come proiezioni |
 | bottegaos | la riflessione confronta i nomi, in un verso solo | M2 | dichiarato e vivo, nei due versi |
-| bottega | un `want` che riosserva e fallisce non dice quale descrizione non vale; i campi di un tipo del motore si risolvono per nome nello scope di chi scrive, quindi un mondo li esporta uno per uno | M2, M6 | *fatto* per le descrizioni: una che non si può realizzare dice quale bersaglio non trova posto (`bottega/lib/order.rkt`), la prova non si scrive (dove è attesa una descrizione la dà il controllo), e `auto` confuta per identità. La regola sotto: lo scope riguarda ciò che si scrive, ciò che lo completa lavora per identità. Restano i campi, che dovrebbe dire il tipo |
+| bottega | un `want` che riosserva e fallisce non dice quale descrizione non vale | M2 | *fatto* per le descrizioni: una che non si può realizzare dice quale bersaglio non trova posto (`bottega/lib/order.rkt`), la prova non si scrive (dove è attesa una descrizione la dà il controllo), e `auto` confuta per identità. La regola sotto: lo scope riguarda ciò che si scrive, ciò che lo completa lavora per identità |
 | tutti | ciò che si vuole dipende da una risposta: `(bind (glob "*.go") …)`, `(bind (read-as Package …) …)` negli script di banco. Chi descrive non ha `bind` | M1 | un mondo per quella forma, o un atto confinato (M4). È il limite dell'IFD: va tenuto, non aggirato |
 
 Le righe di bottega dicono dove il nucleo non regge ancora. Il resto (kernel, positività,
@@ -366,9 +366,9 @@ Ogni passo lascia i test verdi e il cookbook invariato, oppure ne mostra la diff
 6. **I tre momenti (B7)** in ogni mondo.
 7. **Affresco nei due versi.** *Fatto*: `open` porta un programma dentro un piano, cioè dentro
    banco, e `update` restituisce un piano.
-8. **Nascondere il come (M6).** *Fatto il meccanismo*, `(export …)`, e *fatto per il cookbook di
-   disegno*. Resta un `export` per le altre librerie, e poi la regola invertita. Senza, il resto è
-   una convenzione.
+8. **Nascondere il come (M6).** *Fatto* per disegno: `(export …)`, le sue librerie e il suo
+   cookbook. Resta banco, cioè il prompt, e poi la regola invertita. Senza, il resto è una
+   convenzione.
 9. **Il `want` comune (M3).** *Fatto*: `bottega/lib/want.rkt`. Resta chi non osserva.
 10. **Smontare una stringa (L3)**: il debito delle primitive generiche. Viene prima di git, che
     risponde a testo.
