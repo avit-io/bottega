@@ -3,6 +3,9 @@
 ; farle. (want luogo ws) fa solo ciò che manca, e riosserva; (missing-of luogo ws) chiede soltanto.
 (require bottega/lib/text bottega/lib/plan banco/lib/proc banco/lib/cmd "want.rkt")
 
+; ciò che vede chi descrive (M6): gli stati, il mondo, chiedere e volere. exec, holds? e make no
+(export Want dir file gone luogo want missing-of)
+
 (data Want
   (dir String)                        ; c'è questa directory
   (file String String)                ; c'è questo file, con questa riga

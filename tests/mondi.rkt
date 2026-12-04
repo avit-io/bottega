@@ -22,7 +22,7 @@
   (string-append "(list (target \"deploy\" (exec \"kubectl\" (list \"apply\")) (list \"test\" \"image\"))"
                  " (target \"image\" (exec \"docker\" (list \"push\")) (list))"
                  " (target \"test\" (exec \"go\" (list \"test\")) (list)))"))
-(define (consegna . lines) (apply session "(require cookbook/mondi/consegna)" lines))
+(define (consegna . lines) (apply session "(require cookbook/mondi/lib/consegna)" lines))
 
 (let ([out (consegna (format "(claim d Delivery)\n(define d (delivery ~a auto))" targets)
                      "(claim tested (Precedes (program? \"go\" \"test\") (program? \"kubectl\" \"apply\") (deliver d)))"
@@ -46,7 +46,7 @@
 (define dir (make-temporary-file "mondi~a" 'directory))
 (make-directory (build-path dir "vecchio"))
 (define casa "(claim casa (List Want))\n(define casa (list (dir \"note\") (file \"note/oggi.txt\" \"una riga\") (gone \"vecchio\")))")
-(define (luogo . lines) (apply session "(require cookbook/mondi/luogo)" (format "(cd ~s)" (path->string dir)) casa lines))
+(define (luogo . lines) (apply session "(require cookbook/mondi/lib/luogo)" (format "(cd ~s)" (path->string dir)) casa lines))
 
 (check-true (says? (luogo "(missing-of luogo casa)") "(gone \"vecchio\")"))
 (check-true (directory-exists? (build-path dir "vecchio")))              ; asking touched nothing
@@ -58,3 +58,24 @@
 (void (luogo "(want luogo casa)"))                                               ; again: it is already so
 (check-equal? (file-or-directory-modify-seconds (build-path dir "note" "oggi.txt")) stamp)
 (delete-directory/files dir)
+
+;; --- M6: who describes sees a world's vocabulary, not what it is made with ---
+(require bottega/check)
+(check-not-exn (λ () (dynamic-require '(lib "cookbook/mondi/shop.rkt") #f)))
+(define (describes . lines) (check-string (apply string-append (map (λ (l) (string-append l "\n")) lines))))
+
+;; a description in the world's words checks
+(check-not-exn
+ (λ () (describes "(require cookbook/mondi/lib/rilascio)"
+                  "(claim r Release)"
+                  "(define r (release #:passing (list) #:wants (list (dir-at \"out\" empty)) #:otherwise (list)))")))
+;; the plan's constructors, and the world's raw requests, are not in scope
+(check-exn #rx"then" (λ () (describes "(require cookbook/mondi/lib/rilascio)"
+                                       "(claim x (Export Dir))"
+                                       "(define x (then (realize (release #:passing (list) #:wants (list) #:otherwise (list))) (overlay \"out\" empty)))")))
+(check-exn #rx"overlay" (λ () (describes "(require cookbook/mondi/lib/rilascio)"
+                                          "(claim x (Export Dir))"
+                                          "(define x (overlay \"out\" empty))")))
+(check-exn #rx"has no exec" (λ () (describes "(require (only-in cookbook/mondi/lib/luogo exec))")))
+;; a world, in a lib directory, is made with all of it
+(check-not-exn (λ () (dynamic-require '(lib "cookbook/mondi/lib/luogo.rkt") #f)))

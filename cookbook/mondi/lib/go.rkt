@@ -4,6 +4,8 @@
 ; questo file, una volta. È il posto di buildGoModule in nixpkgs.
 (require disegno/lib/dagger)
 
+(export vetted binary serving)      ; ciò che vede chi descrive (M6): pipe, from e with-exec no
+
 (claim golang (→ Dir Container))
 (define (golang src) (pipe (container) (from "golang:1.25-alpine") (with-dir /src src) (with-workdir /src)))
 

@@ -3,6 +3,11 @@
 ; Si dice che cosa deve trovarsi dove, e che cosa deve passare prima; branch e then non si scrivono.
 (require bottega/lib/plan disegno/lib/dagger)
 
+; ciò che vede chi descrive (M6): che cosa si vuole e dove, le directory come dati, e di che cosa
+; parlare in un teorema. publish, overlay, branch e then no
+(export Release release Want image-at dir-at realize
+        Dir Host Export empty with-file Before test? publish?)
+
 ; che cosa deve trovarsi dove
 (data Want
   (image-at Container Image)       ; questa immagine, a questo indirizzo

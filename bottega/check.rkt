@@ -44,11 +44,24 @@
     (define stx (read-syntax name in))
     (if (eof-object? stx) (reverse acc) (loop (cons stx acc)))))
 
-;; (require m …) forms apart from the declarations. → (values module-paths declarations)
+;; (require m …) and (export x …) forms apart from the declarations. → (values module-paths declarations)
+(define (headed? name) (λ (f) (let ([d (syntax->datum f)]) (and (pair? d) (eq? (car d) name)))))
 (define (split-requires forms)
-  (define-values (requires declarations)
-    (partition (λ (f) (let ([d (syntax->datum f)]) (and (pair? d) (eq? (car d) 'require)))) forms))
+  (define-values (requires declarations) (partition (headed? 'require) (filter-not (headed? 'export) forms)))
   (values (append-map (λ (r) (cdr (syntax->list r))) requires) declarations))
+
+;; What a world shows to who describes (PRINCIPLES.md M6): (export x …) names its descriptive
+;; vocabulary, its own names or ones it requires. A module outside a lib directory that requires it
+;; sees those names only; a module in a lib directory, where worlds are made, sees all of it.
+;; ponytail: opt-in. A module without export shows all it sees, as before; when the libraries of
+;; plan, disegno and banco each have their export line, no export should mean nothing shown.
+(define (export-names forms)                     ; → the names, or #f: no export form
+  (define es (filter (headed? 'export) forms))
+  (and (pair? es) (append-map (λ (e) (cdr (syntax->datum e))) es)))
+(define shown (make-weak-hasheq))                ; a module's scope → the part it exports
+(define (in-lib-directory? path)
+  (and path (let-values ([(_ name __) (split-path (path-only (normal path)))])
+              (and (path? name) (equal? (path->string name) "lib")))))
 
 ;; A require spec: a module, or a part of what it shows, as in Racket: (only-in m x …),
 ;; (except-in m x …), (prefix-in p: m). Two libraries may well define the same name.
@@ -94,7 +107,8 @@
       (define file (with-handlers ([exn:fail? (λ (_) #f)])
                      (resolve-module-path (spec-module (syntax->datum s)) (and path (normal path)))))
       (unless (and file (file-exists? file)) (oops "require: module ~s not found" (spec-module (syntax->datum s))))
-      (import-scope! (spec-scope (syntax->datum s) (load-dependency! file loaded)))))
+      (define all (load-dependency! file loaded))
+      (import-scope! (spec-scope (syntax->datum s) (if (in-lib-directory? path) all (hash-ref shown all all))))))
   (parameterize ([privileged (in-library? path)]
                  [current-origin (if path (path->string (file-name-from-path path)) "<string>")])
     (for/list ([d (with-handlers ([exn:fail:bottega:no-claim? suggest-claim]) (parse-program declarations))])
@@ -142,7 +156,13 @@
   (or seen
       (parameterize ([current-scope (make-hasheq)] [current-own (make-hasheq)])
         (hash-set! loaded key 'checking)
-        (check-forms path (read-module-forms path) loaded)
+        (define forms (read-module-forms path))
+        (check-forms path forms loaded)
+        (define names (export-names forms))
+        (when names
+          (hash-set! shown (current-scope)
+                     (for/hasheq ([x names])
+                       (values x (hash-ref (current-scope) x (λ () (oops "export: ~a has no ~a" path x)))))))
         (hash-set! loaded key (current-scope))
         (current-scope))))
 

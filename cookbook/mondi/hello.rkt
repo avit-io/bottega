@@ -4,7 +4,7 @@
 ;
 ;   racket cookbook/mondi/hello.rkt plan      lo stesso piano della ricetta 03
 
-(require disegno/lib/dagger "go.rkt" "rilascio.rkt")
+(require "lib/go.rkt" "lib/rilascio.rkt")
 
 (claim hello (→ Dir Release))
 (define (hello src)

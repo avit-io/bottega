@@ -1,7 +1,7 @@
 #lang bottega
 ; Una consegna descritta nel mondo di consegna.rkt: solo bersagli e bisogni, scritti apposta al
 ; contrario. Il piano lo ricava il realizzatore; al prompt di banco: ,plan (deliver shop)
-(require bottega/lib/text bottega/lib/plan banco/lib/proc banco/lib/cmd "consegna.rkt")
+(require "lib/consegna.rkt")
 
 (claim go Command)      (define go (command "go"))
 (claim docker Command)  (define docker (command "docker"))

@@ -3,6 +3,9 @@
 ; dipende, e l'ordine non si scrive. È la metà di disegno che oggi si scrive come pipeline.
 (require bottega/lib/text bottega/lib/plan banco/lib/proc banco/lib/cmd)
 
+; ciò che vede chi descrive (M6): bersagli, bisogni, e di che cosa parlare in un teorema. then e run no
+(export Target target Delivery delivery deliver Command command Precedes program?)
+
 ; --- 1. il linguaggio delle descrizioni: qui il «come» non si può dire ---
 (record Target
   (name String)
