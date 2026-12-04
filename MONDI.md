@@ -1,7 +1,7 @@
 # I mondi come tagli: si descrive, non si dice come
 
 Stato: **proposta** (2026-12-04). Tre prove girano (§7); il resto è da fare. I principi che ne
-seguono sono in `PRINCIPLES.md`, M1–M5, con i debiti di ciò che c'è oggi. Unisce `IDEA.md` e
+seguono sono in `PRINCIPLES.md`, M1–M6, con i debiti di ciò che c'è oggi. Unisce `IDEA.md` e
 `bottegaos/ARCHITECTURE.md`, non li sostituisce.
 
 ## 1. In una frase
@@ -96,7 +96,7 @@ ogni riga della tabella.
 | nucleo | no | i debiti già scritti diventano urgenti: gli alberi (ricorsione mutua), e decisioni che dicano perché falliscono, non solo ⊥ |
 | `Cmd`, `apply`, storie | poco | restano, come uscita dei realizzatori; serve un costruttore per ciò che è indipendente |
 | gestori Racket | no | restano le foglie |
-| `PRINCIPLES.md` | sì | *fatto*: M1–M5, e i rimandi in B1, B2, B7 e L5. B1 resta vero: un realizzatore è una funzione di bottega, quindi il piano lo calcola ancora `eval` |
+| `PRINCIPLES.md` | sì | *fatto*: M1–M6, e i rimandi in B1, B2, B7 e L5. B1 resta vero: un realizzatore è una funzione di bottega, quindi il piano lo calcola ancora `eval` |
 | banco, il prompt | poco | la riga resta un termine; `,plan` resta |
 | banco, il vocabolario | molto | `posix.rkt` passa da vocabolario di base a «fuori dal modello»; gli script del cookbook si riscrivono |
 | disegno | medio | export, publish, git, ArgoCD, AWS: da atti in fila a stati voluti |
@@ -200,6 +200,11 @@ Non è un sistema operativo nuovo. Linux, systemd e NixOS stanno sotto e non cam
 - Limiti di oggi: il flake è solo `x86_64-linux`, e la proiezione della macchina chiede NixOS.
 
 ## 9. Che cosa può farla fallire
+
+- **Il come che resta raggiungibile.** È il rischio più vicino, e oggi è vero: bottega non ha nomi
+  privati, quindi chi usa un mondo vede ciò con cui è fatto, e al prompt di banco `exec` è nello
+  scope. Finché è così uno può usare banco come prima, e la descrizione è una scelta di stile.
+  M6 dice che non deve essere possibile; il meccanismo è il primo lavoro da fare.
 
 - **Il costo dei mondi.** Luogo sono quaranta righe; un mondo per git è un progetto. Finché mancano,
   quasi tutto passa dal grado confinato e l'idea non si vede.

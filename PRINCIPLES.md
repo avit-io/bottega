@@ -5,7 +5,7 @@ affresco, ponteggio, banco. Un mondo può aggiungere principi suoi, ma non contr
 oggi un mondo li tradisce, il punto è segnato in fondo come debito da pagare, con l'ordine in cui
 pagarlo.*
 
-*2026-12-04: aggiunti i principi dei mondi, M1–M5, da `MONDI.md`. Dicono dove si va: quasi tutto
+*2026-12-04: aggiunti i principi dei mondi, M1–M6, da `MONDI.md`. Dicono dove si va: quasi tutto
 ciò che c'è oggi li tradisce, e i debiti sono in fondo con gli altri.*
 
 Bottega dà un **substrato comune**. Ogni mondo porta soltanto ciò che è suo: le descrizioni del
@@ -280,6 +280,19 @@ la passa al suo mondo (L4, B6). Ogni realizzatore è totale sulla sua parte, e n
 risolve tra due mondi: per questo comporre non costa la decidibilità. Una proprietà che attraversa
 i mondi si enuncia sul piano che ne esce.
 
+**M6. Chi descrive non vede il come.** Un mondo espone solo il suo vocabolario descrittivo: le
+descrizioni, le domande e `want`. Ciò con cui è fatto (i costruttori del piano, i comandi, le
+descrizioni grezze come `exec` e `with-exec`) non è nello scope di chi lo usa, e non lo diventa
+richiedendo un altro mondo. Il come si scrive solo dentro un mondo, dove già stanno `extern` e
+`builtin` (L3): la cartella `lib`.
+- Non è una convenzione: se il vocabolario grezzo resta raggiungibile, banco si usa come una shell
+  qualunque e i mondi non li scrive nessuno.
+- Al banco di lavoro una riga è una domanda o uno stato voluto. `(go "version")` assomiglia a una
+  domanda, ma sotto `exec` una domanda e un atto non si distinguono: `(go "build")` ha la stessa
+  forma. Una domanda è tale perché un mondo la dichiara, con il tipo della risposta.
+- Uscire dal modello (M4, confinato) è un gesto con un nome suo, che si vede nel tipo e nella
+  sessione, e non si compone dentro una descrizione.
+
 ## Dove i mondi tradiscono i principi oggi
 
 | | che cosa | principio | lo spostamento |
@@ -317,6 +330,8 @@ i mondi si enuncia sul piano che ne esce.
 | bottega | `require` è transitivo (un modulo vede ciò che vedono i moduli che richiede) e non ci sono nomi privati; ogni dipendenza si ricontrolla dal sorgente | L5 | da progettare. `only-in`, `except-in` e `prefix-in` scelgono tra i nomi, ma non tolgono la riesportazione |
 | bottega | la ricorsione è strutturale su un argomento solo, senza ricorsione mutua, e un nome dichiarato non è visibile finché non è definito: un albero con una lista di figli non si attraversa. Un `match` su un valore calcolato non richiama la funzione in corso | L3 | da fare nel nucleo, con un caso vero: il controllo di terminazione su più definizioni insieme |
 | tutti | chi scrive un programma scrive il piano: `then` e `bind` sono nel cookbook, negli script di banco, nelle pipeline di disegno | M1 | realizzatori nelle librerie dei mondi. Tre prove: `cookbook/mondi/consegna.rkt` (l'ordine dai bisogni), `luogo.rkt` (uno stato voluto) e `rilascio.rkt` (la ricetta 03 di disegno, descritta), controllate da `tests/mondi.rkt` |
+| bottega | niente nasconde il come: `require` è transitivo e non ci sono nomi privati (riga sotto), quindi chi richiede un mondo vede ciò con cui è fatto. `cookbook/mondi/hello.rkt` richiede `disegno/lib/dagger` e potrebbe scrivere `then` o `with-exec` | M6 | diventa il primo debito: nomi privati e un'esportazione esplicita, e la regola che i costruttori del piano si usano solo in una cartella `lib`, come `extern` |
+| banco | al prompt `exec`, `command` e tutto `banco/lib/posix.rkt` sono nello scope, e uno script di banco è una fila di comandi | M6, M4 | nello scope del banco solo domande dichiarate e stati voluti; l'uscita dal modello come gesto a parte, da decidere se solo al prompt o anche in un file |
 | tutti | non c'è un `want` comune: ogni prova ha il suo `realize` o il suo `want`, e nessuna riosserva alla fine | M3 | da fare, una volta, accanto al piano comune. Da verificare che un mondo come valore non tolga ai teoremi le richieste tipate (`bottegaos/ARCHITECTURE.md` §4) |
 | tutti | nessun tipo dice il grado: un piano descritto e un `exec` hanno lo stesso `Cmd` | M4 | da progettare |
 | banco | il banco di lavoro e il mondo dei processi hanno un nome solo, e `banco/lib/posix.rkt` è il vocabolario di base | M4 | separarli: i processi sono un mondo, il meno garantito |
@@ -342,7 +357,9 @@ Ogni passo lascia i test verdi e il cookbook invariato, oppure ne mostra la diff
 6. **I tre momenti (B7)** in ogni mondo.
 7. **Affresco nei due versi.** *Fatto*: `open` porta un programma dentro un piano, cioè dentro
    banco, e `update` restituisce un piano.
-8. **Il `want` comune e i gradi (M3, M4)**, con le due prove portate sopra.
+8. **Nascondere il come (M6)**: nomi privati, esportazione esplicita. Senza, il resto è una
+   convenzione.
+8b. **Il `want` comune e i gradi (M3, M4)**, con le prove portate sopra.
 9. **Un mondo per git (M2)**: decide se il banco si usa davvero.
 10. **Disegno come stati voluti (M1).**
 11. **Il primo caso confinato (M4)**: un editor, con il permesso di `IDEA.md`.
