@@ -145,8 +145,7 @@ tutti i mondi. `shop.rkt` scrive i bersagli al contrario:
 (define shop
   (delivery (list (target "deploy" (kubectl "apply" "-f" "k8s/") (list "test" "image"))
                   (target "image"  (docker "push" "registry.example.com/shop-api:1") (list))
-                  (target "test"   (go "test" "./...") (list)))
-            auto))
+                  (target "test"   (go "test" "./...") (list)))))
 ```
 
 ```
@@ -155,8 +154,10 @@ tutti i mondi. `shop.rkt` scrive i bersagli al contrario:
       (then (run (go "test" "./..."))
             (then (run (kubectl "apply" "-f" "k8s/")) skip)))
 ```
-
 `Precedes` del test e del push sull'apply li prova `auto`, su un piano che nessuno ha scritto. Un
+ciclo, o un bisogno che nessuno produce, non è una `Delivery`: la riga è rifiutata prima di ogni
+passo, e l'errore dice quale bersaglio non trova posto e quali sì:
+`no proof of (Holds (placed? (:: "test" nil)) "deploy")`.
 ciclo, o un bisogno che nessuno produce, non è una `Delivery`: la riga è rifiutata prima di ogni passo.
 
 **`bottega/lib/want.rkt` e `cookbook/mondi/lib/luogo.rkt`: chiedere e volere, una volta.** Un mondo
@@ -189,8 +190,7 @@ che vogliono o ciò che deve rispondere sì, e di che cosa hanno bisogno. La 08,
                  (target "staging"  (made (deployed "staging")) (list "test"))
                  (target "test"     (gate (has-go-mod src)
                                           (list (dir-at "out" (with-file empty /RIFIUTATO "il test non è passato\n"))))
-                         (list)))
-           auto))
+                         (list)))))
 ```
 
 Sette piani su otto sono gli stessi di prima, byte per byte (`tests/golden`), e i teoremi delle
@@ -228,9 +228,14 @@ del motore si risolvono per tipo, quindi si esportano uno per uno: `Container.fr
 - *Che cosa si perde.* La ricetta 02 insegnava a scrivere un container con i suoi comandi; ora
   dice una riga, e il container sta in `disegno/lib/go.rkt`. Il cookbook parla a chi descrive:
   come si scrive un mondo non lo insegna più nessuna ricetta, tranne `cookbook/lib/environments.rkt`.
-- *Un bisogno di troppo.* Una descrizione che ha bisogno di un teorema negativo richiede la
-  libreria dei costruttori che `auto` usa per confutare (`bottega/lib/paths` nella 07): la ricerca
-  di `auto` passa dallo scope di chi scrive.
+- *Lo scope faceva due mestieri.* Diceva che cosa si può scrivere e che cosa il controllo sa, e
+  `export` tagliava tutti e due. Tre sintomi: `auto` confutava con i costruttori che vedeva chi
+  scriveva (la 07 richiedeva `bottega/lib/paths` solo per questo); la prova che i bersagli
+  trovano posto andava scritta, un `auto` in fondo a ogni descrizione; i campi del motore si
+  esportano uno per uno. La regola: **lo scope riguarda ciò che si scrive; ciò che completa quello
+  che è scritto lavora per identità**, come già le coercioni e le chiavi dei gestori. I primi due
+  sono pagati: `auto` nomina i costruttori per identità, e dove è attesa una descrizione le prove
+  che le mancano le dà il controllo, come già per un letterale. Resta il terzo.
 
 **Dove le prove non sono ancora l'idea.**
 
@@ -243,9 +248,9 @@ del motore si risolvono per tipo, quindi si esportano uno per uno: `Container.fr
 - Consegna e release non osservano: rifanno tutto. Solo luogo passa da `want`.
 - Un cancello che risponde no ferma anche i bersagli che non ne avevano bisogno.
 - Ciò che è indipendente esce nello stesso giro, ma il piano lo mette in fila.
-- Una descrizione rifiutata dice «reduces to ⊥», non quale bersaglio non trova posto; un `want`
-  che riosserva e fallisce non dice quale descrizione non vale.
-- Ogni descrizione finisce con `auto`, la prova che i bersagli trovano posto: è rumore per chi scrive.
+- Un `want` che riosserva e fallisce non dice quale descrizione non vale.
+- I campi del motore si risolvono cercando un nome nello scope di chi scrive, quindi si esportano
+  uno per uno. Dovrebbe dirli il tipo, e il mondo quali di essi sono vocabolario.
 - I teoremi d'ordine sono provati per ogni sorgente di una descrizione, non per ogni descrizione
   di un mondo. Per l'uso basta: una descrizione si controlla quando la si scrive.
 

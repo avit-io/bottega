@@ -11,8 +11,7 @@
 (define shop
   (delivery (list (target "deploy" (kubectl "apply" "-f" "k8s/") (list "test" "image"))
                   (target "image"  (docker "push" "registry.example.com/shop-api:1") (list))
-                  (target "test"   (go "test" "./...") (list)))
-            auto))
+                  (target "test"   (go "test" "./...") (list)))))
 
 ; il piano che nessuno ha scritto ha la proprietà che volevamo
 (claim tested-first (Precedes (program? "go" "test") (program? "kubectl" "apply") (deliver shop)))

@@ -22,8 +22,7 @@
                  (target "staging"  (made (deployed "staging")) (list "test"))
                  (target "test"     (gate (has-go-mod src)
                                           (list (dir-at "out" (with-file empty /RIFIUTATO "il test non è passato\n"))))
-                         (list)))
-           auto))
+                         (list)))))
 
 (claim main (Π ((src (Host "hello"))) (Export Dir)))
 (define (main src) (realize (rilascio src)))

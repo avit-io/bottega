@@ -24,20 +24,20 @@
                  " (target \"test\" (exec \"go\" (list \"test\")) (list)))"))
 (define (consegna . lines) (apply session "(require cookbook/mondi/lib/consegna)" lines))
 
-(let ([out (consegna (format "(claim d Delivery)\n(define d (delivery ~a auto))" targets)
+(let ([out (consegna (format "(claim d Delivery)\n(define d (delivery ~a))" targets)
                      "(claim tested (Precedes (program? \"go\" \"test\") (program? \"kubectl\" \"apply\") (deliver d)))"
                      "(define tested auto)"
                      "(claim pushed (Precedes (program? \"docker\" \"push\") (program? \"kubectl\" \"apply\") (deliver d)))"
                      "(define pushed auto)")])
   (check-false (says? out "✗") out))
 
-;; a cycle, and a need nobody makes: not a Delivery
-(check-true (says? (consegna (format "(claim d Delivery)\n(define d (delivery ~a auto))"
+;; a cycle, and a need nobody makes: not a Delivery, and the error says which target has no place
+(check-true (says? (consegna (format "(claim d Delivery)\n(define d (delivery ~a))"
                                      (string-replace targets "(list \"push\")) (list))" "(list \"push\")) (list \"deploy\"))")))
-                   "reduces to ⊥"))
-(check-true (says? (consegna (format "(claim d Delivery)\n(define d (delivery ~a auto))"
+                   "no proof of (Holds (placed? (:: \"test\" nil)) \"deploy\")"))
+(check-true (says? (consegna (format "(claim d Delivery)\n(define d (delivery ~a))"
                                      (string-replace targets "\"image\"))" "\"scan\"))")))
-                   "reduces to ⊥"))
+                   "no proof of (Holds (placed? (:: \"image\" (:: \"test\" nil))) \"deploy\")"))
 
 ;; --- luogo: want makes it so, once; missing-of only asks ---
 (define dir (make-temporary-file "mondi~a" 'directory))
@@ -66,7 +66,7 @@
 (check-not-exn
  (λ () (describes "(require disegno/lib/release)"
                   "(claim r Release)"
-                  "(define r (release (list (target \"out\" (made (dir-at \"out\" empty)) (list))) auto))")))
+                  "(define r (release (list (target \"out\" (made (dir-at \"out\" empty)) (list)))))")))
 ;; the plan's constructors, the world's raw requests and its commands are not in scope
 (define (hidden name . lines) (check-exn (regexp (regexp-quote name)) (λ () (apply describes "(require disegno/lib/release disegno/lib/go disegno/lib/aws)" lines)) name))
 (hidden "unknown name: then" "(claim x (Export Dir))" "(define x (then (deliver (dir-at \"a\" empty)) (deliver (dir-at \"b\" empty))))")
@@ -79,3 +79,23 @@
 ;; a world, in a lib directory, is made with all of it
 (check-not-exn (λ () (dynamic-require '(lib "cookbook/mondi/lib/luogo.rkt") #f)))
 (check-not-exn (λ () (dynamic-require '(lib "cookbook/lib/environments.rkt") #f)))
+
+;; --- what completes a description goes by identity, not by the scope of who writes it ---
+;; the proof that every target finds its place is not written; written, it is still taken
+(check-not-exn
+ (λ () (describes "(require disegno/lib/release)"
+                  "(claim r Release)"
+                  "(define r (release (list (target \"out\" (made (dir-at \"out\" empty)) (list))) auto))")))
+;; two targets with one name
+(check-exn #rx"no proof of \\(Holds \\(once\\? "
+           (λ () (describes "(require disegno/lib/release)"
+                            "(claim r Release)"
+                            "(define r (release (list (target \"a\" (made (dir-at \"a\" empty)) (list)) (target \"a\" (made (dir-at \"b\" empty)) (list)))))")))
+;; where something else is expected, the error is about the type, not about a proof
+(check-exn #rx"expected Nat, found"
+           (λ () (describes "(require disegno/lib/release)" "(claim n Nat)" "(define n (release (list)))")))
+;; auto refutes with constructors the description does not see (⋔-here, of bottega/lib/paths)
+(check-not-exn
+ (λ () (describes "(require disegno/lib/release)"
+                  "(claim twice (¬ (Disjoint-writes (pipe empty (with-file /a \"1\") (with-file /a \"2\")))))"
+                  "(define twice auto)")))

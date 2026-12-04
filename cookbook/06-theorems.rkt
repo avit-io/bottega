@@ -21,8 +21,7 @@
 (claim ci (→ Dir Release))
 (define (ci src)
   (release (list (target "dist" (made (dir-at "dist" (compiled src))) (list "lint"))
-                 (target "lint" (gate (passing (linted src)) (list (dir-at "lint" src))) (list)))
-           auto))
+                 (target "lint" (gate (passing (linted src)) (list (dir-at "lint" src))) (list)))))
 
 ; Per una sorgente qualsiasi la proprietà non vale: src stesso potrebbe essere un piano costruito
 ; con un'immagine :latest, e images lo attraversa. Si prova quindi sulle immagini che ci introduce,

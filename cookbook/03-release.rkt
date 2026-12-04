@@ -18,8 +18,7 @@
                          (list "controllo"))
                  (target "controllo" (gate (passing (vetted src))
                                            (list (dir-at "reports" (with-file empty /report.txt "go vet non passa\n"))))
-                         (list)))
-           auto))
+                         (list)))))
 
 (claim main (Π ((src (Host "hello"))) (Export Dir)))
 (define (main src) (realize (rilascio src)))

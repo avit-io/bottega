@@ -357,6 +357,7 @@
       (let ([picked (pick-case c ty2 #f)]) (and picked (subtypes? c picked ty) t))   ; a name alone: (words)
       (coerce-into c t (or (pick-case c ty2 #f) ty2) ty)
       (coerce c e t ty2 ty)
+      (discharge c t ty2 ty)
       (let-values ([(from) (coercible-from c ty)] [(want found note) (show-both c ty ty2)])
         (oops "~s: expected ~s~a, found ~s~a" (unparse e) want
               (if (null? from) "" (format " (or ~a)" (string-join (map (λ (x) (format "~s" x)) from) ", ")))
@@ -475,6 +476,24 @@
               [_ tm])))]
     [_ #f]))
 
+;; A term that only waits for proofs, where what it gives after them is expected: auto gives them.
+;; So (release targets) is a Release: that every target finds its place is checked, not written,
+;; as for a literal (coerce). The shape is looked at first, so auto runs, and says what does not
+;; hold, only where the proofs are all that is missing. → term, or #f
+(define (discharge c t found want)
+  (define (after-proofs ty l)                      ; what it gives after its proofs
+    (match (force ty)
+      [(and p (vpi _ 'e dom _ _)) #:when (proposition? dom l) (after-proofs (pi-codomain p (vvar l)) (+ l 1))]
+      [v v]))
+  (and (match (force found) [(vpi _ 'e dom _ _) (proposition? dom (ctx-level c))] [_ #f])
+       (subtypes? c (after-proofs found (ctx-level c)) want)
+       (let loop ([tm t] [ty (force found)])
+         (match ty
+           [(and p (vpi _ 'e dom _ _)) #:when (proposition? dom (ctx-level c))
+            (define proof (auto c dom))
+            (loop (tapp tm proof 'e) (force (pi-codomain p (evaluate (ctx-env c) proof))))]
+           [_ (and (subtypes? c ty want) tm)]))))
+
 ;; A declared coercion f : A → B (coercion, define.rkt), where an A is found and a B expected:
 ;; (f t). The first that fits, newest first. → term, or #f
 (define (coerce-into c t found want)
@@ -525,7 +544,8 @@
   (tglob name))
 
 ;; → the patterns covering ty with absurdities, or #f. A constructor ruled out by the indices is
-;; not needed; a possible one must be ruled out by one of its refutable fields.
+;; not needed; a possible one must be ruled out by one of its refutable fields. A constructor is
+;; named by identity (name-of), not by what the module that writes auto sees: a world may hide it.
 (define (refute ty depth)
   (match (force ty)
     [(and v (vglob n _)) #:when (and (> depth 0) (global-kind? n 'data) (not (has-meta? (reify 0 v))))
@@ -548,7 +568,7 @@
              [else (for/or ([f fields] [i (in-naturals)])
                      (define ps (refute f (- depth 1)))
                      (and ps (for/list ([p ps])
-                               (cons k (for/list ([j (length fields)]) (if (= i j) p '_))))))])])))
+                               (cons (name-of k) (for/list ([j (length fields)]) (if (= i j) p '_))))))])])))
 
 ;; The first failed goal under a conjunction (×), to say which part does not hold.
 (define blame (make-parameter #f))

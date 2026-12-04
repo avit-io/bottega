@@ -34,8 +34,7 @@
                      (target "test" (gate (has-go-mod src)
                                           (list (dir-at "out" (with-file empty /RIFIUTATO "il test non è passato\n"))))
                              (list)))
-               (configura a password (list "test")))
-           auto))
+               (configura a password (list "test")))))
 
 (claim main (Π ((id (Host-secret "AWS_ACCESS_KEY_ID")) (key (Host-secret "AWS_SECRET_ACCESS_KEY"))
                 (password (Host-secret "DB_PASSWORD")) (src (Host "hello"))) (Export Dir)))
@@ -49,7 +48,7 @@
 (claim test-prima-dei-parametri (Π ((a Aws) (pw Secret) (src Dir)) (Before test? ssm? (realize (rilascio a pw src)))))
 (define (test-prima-dei-parametri a pw src) auto)
 
-(claim nessun-doppione (Π ((a Aws) (pw Secret)) (Pairwise ⋔ (parameters (realize (release (configura a pw (list)) auto))))))
+(claim nessun-doppione (Π ((a Aws) (pw Secret)) (Pairwise ⋔ (parameters (realize (release (configura a pw (list))))))))
 (define (nessun-doppione a pw) auto)
 
 ; Una regione che non esiste non si scrive: «eu-west-9» is not a valid Region.

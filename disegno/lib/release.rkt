@@ -4,8 +4,7 @@
 ; branch are written here, once, and who describes does not see them.
 ;
 ;   (release (list (target "image"  (made (image-at (serving bin) "registry.example.com/hello:1")) (list "vetted"))
-;                  (target "vetted" (gate (passing (vetted src)) (list (dir-at "reports" report))) (list)))
-;            auto)
+;                  (target "vetted" (gate (passing (vetted src)) (list (dir-at "reports" report))) (list))))
 ;
 ; A Want and a Check are opaque to who describes: a library makes them from a request of its
 ; world, (wanted (publish c a)), and exports the function, image-at. So a new kind of leaf (S3, a

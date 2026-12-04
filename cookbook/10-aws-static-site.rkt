@@ -31,8 +31,7 @@
                  (target "sito" (made (synced a (sito src) b /site)) (list "test"))
                  (target "test" (gate (including (file-of src /main.go) "package main")
                                       (list (dir-at "out" (with-file empty /RIFIUTATO "main.go non è un programma\n"))))
-                         (list)))
-           auto))
+                         (list)))))
 
 (claim main (Π ((id (Host-secret "AWS_ACCESS_KEY_ID")) (key (Host-secret "AWS_SECRET_ACCESS_KEY"))
                 (src (Host "hello"))) (Export Dir)))
