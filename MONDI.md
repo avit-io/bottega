@@ -153,19 +153,22 @@ nil : (List Want)
 `mkdir`, la scrittura del file e `rm` stanno nel mondo, una volta. Uno script e una riga del prompt
 sono la stessa cosa: uno stato voluto, con un nome.
 
-**`rilascio.rkt`: una pipeline di disegno, descritta.** `hello.rkt` è la ricetta 03 con gli stessi
-artefatti, parola per parola; al posto di `branch` e `publish` in fila c'è la descrizione:
+**`rilascio.rkt` e `go.rkt`: una pipeline di disegno, descritta.** `hello.rkt` è la ricetta 03 del
+cookbook. Nel file non c'è un comando, un `branch` o un `then`:
 
 ```racket
 (define (hello src)
-  (release #:passing   (list (test src))
-           #:wants     (list (image-at (app-image src) "registry.example.com/hello:1"))
-           #:otherwise (list (dir-at "reports" (report src)))))
+  (release #:passing   (list (vetted src))
+           #:wants     (list (image-at (serving (binary src)) "registry.example.com/hello:1"))
+           #:otherwise (list (dir-at "reports" (with-file empty /report.txt "go vet non passa\n")))))
 ```
 
-`racket cookbook/mondi/hello.rkt plan` stampa lo stesso GraphQL di `cookbook/03-release.rkt plan`
-(cambia solo la directory di `reports`, che è relativa al file), e `test-prima-di-publish` lo prova `auto` come prima. Tolto il test da `#:passing`,
-il teorema è rifiutato.
+Il come sta in due mondi, scritto una volta: `go.rkt` sa quale immagine e quali comandi fanno un
+binario Go (il posto di `buildGoModule` in nixpkgs), `rilascio.rkt` sa che prima si controlla e
+poi si pubblica. `racket cookbook/mondi/hello.rkt plan` stampa lo stesso GraphQL di
+`cookbook/03-release.rkt plan` (cambia solo la directory di `reports`, relativa al file), e
+`test-prima-di-publish` lo prova `auto` come prima. Tolto il controllo da `#:passing`, il teorema
+è rifiutato.
 
 **Dove le prove non sono ancora l'idea.**
 
