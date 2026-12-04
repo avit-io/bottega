@@ -287,8 +287,8 @@ rifiutata, `unknown name: then`.
 
 **Dove le prove non sono ancora l'idea.**
 
-- `disegno/lib/git` e `argocd` non hanno un `export`: chi li richiede direttamente vede ancora il
-  come.
+- Una libreria che non esporta non mostra niente a chi descrive (`disegno/lib/git`, `argocd`,
+  `engine`): la regola è invertita, e una libreria pura dice `(export all-defined)`.
 - Uno script (`banco f`), il cookbook di banco e l'init della casa non sono ancora descrizioni:
   uno script vede tutto, come chi fa mondi, e compone passi. L'init è letto come righe del prompt,
   quindi ciò che usa `bind` (un `prompt-line` suo) va in una cartella `lib` della casa, e l'init

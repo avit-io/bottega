@@ -184,7 +184,7 @@
         '';
       # The site, docs/: Scribble, styled by Ocra. Every example is a banco session that bottega checks
       # and computes while the site is built (docs/doc.rkt), so a broken example breaks the build.
-      site = pkgs.runCommand "bottega-site" { nativeBuildInputs = [ pkgs.racket ]; } ''
+      site = pkgs.runCommand "bottega-site" { nativeBuildInputs = [ pkgs.racket pkgs.git ]; } ''
         export HOME=$TMPDIR PLTCOLLECTS="${bottega}/share/bottega:"
         cp -r ${self}/docs docs && chmod -R u+w docs
         racket ${bottega}/share/bottega/ocra/main.rkt css > ocra.css
