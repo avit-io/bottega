@@ -1,9 +1,0 @@
-#!/usr/bin/env banco
-; 04 — Le funzioni sono le funzioni del linguaggio, non alias: hanno un tipo, e il checker lo
-; controlla prima che parta qualcosa. (banco-files 3) è un errore prima di eseguire.
-
-(claim banco-files (→ String Proc))
-(define (banco-files dir) (into (ls "-1" dir) (grep "\\.banco$")))
-
-(run (banco-files "."))
-(run (into (banco-files ".") (wc "-l")))

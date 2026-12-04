@@ -244,6 +244,17 @@ sessione; eseguirla si dice, `(run (git "status"))`, ed è il solo nome in più 
 ✗ unknown name: then
 ```
 
+**Un file descrive.** Uno script (`banco f`), l'init della casa e la sessione salvata vedono ciò
+che vede il prompt, senza `run` (deciso, 2026-12-04): domande, stati voluti, definizioni. `run` si
+può scrivere solo dopo che l'init è stato letto, al prompt. La sessione salvata tiene un atto detto
+come commento, e rieseguirla non lo riesegue. Il cookbook di banco è riscritto così: dieci script
+di descrizioni e due mondi in `cookbook/banco/lib` (`conta.rkt`, con `glob`, `bind` ed `each`;
+`pacchetto.rkt`, con `read-as` e `or-else`).
+
+Riscrivendolo è uscito un altro caso della regola sull'identità: `read-as` nominava il costruttore
+del record nello scope di chi esegue il piano, e un mondo che non lo esporta non leggeva il proprio
+JSON. Ora il lettore nomina i costruttori per identità e controlla contro il tipo, non il suo nome.
+
 **`export`: chi descrive non vede il come (M6).** Un mondo dice che cosa mostra:
 `(export Target target Release release realize …)`. Chi lo richiede da fuori vede solo quei nomi;
 chi fa mondi vede tutto. `disegno/lib/dagger`, `files`, `release`, `go` e `aws` esportano, e le
@@ -289,10 +300,8 @@ rifiutata, `unknown name: then`.
 
 - Una libreria che non esporta non mostra niente a chi descrive (`disegno/lib/git`, `argocd`,
   `engine`): la regola è invertita, e una libreria pura dice `(export all-defined)`.
-- Uno script (`banco f`), il cookbook di banco e l'init della casa non sono ancora descrizioni:
-  uno script vede tutto, come chi fa mondi, e compone passi. L'init è letto come righe del prompt,
-  quindi ciò che usa `bind` (un `prompt-line` suo) va in una cartella `lib` della casa, e l'init
-  lo nomina. `run` in un file di sessione salvata si riesegue: «mai in un file» non è ancora vero.
+- I test di banco che provano i teoremi sui piani girano dalla parte di chi fa mondi: lì `then` si
+  scrive. Ciò che della casa usa `bind` (un `prompt-line` suo) sta in una cartella `lib` della casa.
 - `banco/IDEA.md` dice ancora che una riga di banco è un passo. Non lo è più: va deciso lì.
 - Le foglie di consegna sono processi (`does` è un `Proc`), e in release `applied` è un atto, non
   uno stato: lì il che cosa riguarda solo l'ordine.
@@ -356,8 +365,8 @@ Non è un sistema operativo nuovo. Linux, systemd e NixOS stanno sotto e non cam
 ## 10. L'ordine
 
 È quello di `PRINCIPLES.md`, passi 8–14.
-1. Nascondere il come. *Fatto* per disegno e per il prompt di banco: `export`, `makes-worlds`, le
-   librerie, il cookbook di disegno. Restano gli script e il cookbook di banco, e l'init.
+1. Nascondere il come. *Fatto* per disegno e per banco (prompt, script, init): `export`, `makes-worlds`, le
+   librerie, i due cookbook.
 2. Il `want` comune. *Fatto* (`bottega/lib/want.rkt`); restano consegna e release, che non osservano.
 3. Smontare una stringa. *Fatto quanto serviva*: `groups`. I lettori dei letterali restano nel nucleo.
 4. Un mondo per git. *Fatto*: `banco/lib/git.rkt`, e con lui `banco/lib/files.rkt`. Il prompt non

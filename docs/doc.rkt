@@ -68,6 +68,7 @@
     (parameterize ([pretty-print-columns 64] [painter mark])   ; the column of the page
       (call-with-session #:describes? #t
        (λ ()
+         (say-run!)                               ; the examples are sessions of the prompt
          (define all (forms text))
          (for/list ([stx all] [i (in-naturals)])
            (define src (substring text (sub1 (syntax-position stx)) (+ (sub1 (syntax-position stx)) (syntax-span stx))))

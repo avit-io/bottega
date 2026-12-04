@@ -1,0 +1,5 @@
+#!/usr/bin/env banco
+; 03 — Chiedere: missing-of dice che cosa manca a uno stato voluto, e non tocca niente. La
+; risposta è una lista delle stesse descrizioni: ciò che want farebbe.
+
+(missing-of files (list (dir "/tmp") (dir "/tmp/banco-non-c-e") (gone "/non/esiste")))

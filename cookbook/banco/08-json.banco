@@ -1,0 +1,8 @@
+#!/usr/bin/env banco
+; 08 — L'uscita JSON di uno strumento si legge come un valore tipato, in un mondo (lib/pacchetto.rkt).
+; Che cosa rispondere se il file non c'è lo decide il mondo, una volta: version-of risponde "?".
+
+(require "lib/pacchetto.rkt")
+(package-of "package.json")
+(version-of "package.json")
+(version-of "non-esiste.json")

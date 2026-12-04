@@ -99,6 +99,21 @@ Requiring the plan does not bring them: a library shows who describes what it ex
 @refused-at-last{(require bottega/lib/plan)
          (then (run (echo "a")) (run (echo "b")))}
 
+@section{A file describes}
+
+A script (@tt{banco file}, or @tt{#!/usr/bin/env banco}) and the home's init see what the prompt
+sees, without @tt{run}: questions, wanted states, definitions. It is checked whole before its first
+line runs. So a file is never a row of commands; what is done again and again asks for a world.
+
+@verbatim|{
+#!/usr/bin/env banco
+(want files (list (dir "notes") (file "notes/today.txt" "write to Vasari\n")))
+(entries "notes")
+}|
+
+The session is saved as such a file. An act said at the prompt is kept in it as what was said, a
+comment: running the session again does not run it again.
+
 @section{From commands to descriptions}
 
 What was a line of commands is now a question, a state, or an act that is said.

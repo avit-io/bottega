@@ -1,0 +1,4 @@
+#!/usr/bin/env banco
+; 10 — Gli argomenti dello script sono una domanda: banco 10-argomenti.banco uno due
+
+args

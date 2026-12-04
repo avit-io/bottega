@@ -170,7 +170,7 @@ descrizione la mostra, non la esegue: eseguirla si dice, `(run (git "status"))`,
 cui si esce dal modello (`PRINCIPLES.md` M6). Al prompt si chiede e si vuole: `changes`,
 `(entries ".")`, `(want files (list (dir "note")))` (`banco/lib/git.rkt`, `banco/lib/files.rkt`); ciò
 con cui è fatto un piano (`then`, `bind`, `for-each`) lo vede chi scrive un mondo, in una cartella
-`lib`, e per ora uno script. `(setenv "K" "v")` e `(cd "dir")` sono
+`lib`; uno script è un file di domande, stati voluti e definizioni, senza `run`. `(setenv "K" "v")` e `(cd "dir")` sono
 passi; `(getenv "K")` e `(glob "*.go")` chiedono al mondo, e la risposta arriva con `bind`:
 `(bind (glob "*.go") (λ (fs) (wc "-l" fs)))`: un argomento è un pezzo di argv, una parola, un
 percorso (`/tmp`) o le parole di una lista (`bottega/lib/argv.rkt`). `for-each` fa un passo per

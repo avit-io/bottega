@@ -3,7 +3,7 @@
 ; if they all hold: raco test compiles it. Ported from disegno's tests/checks.disegno, without
 ; the plan theorems (they come back with #lang disegno, phase 4).
 
-(require bottega/lib/paths bottega/lib/time bottega/lib/net)
+(require bottega/lib/text bottega/lib/affine bottega/lib/paths bottega/lib/time bottega/lib/net)
 ; --- arithmetic and lists ---
 
 

@@ -360,11 +360,12 @@
     (when (eof-object? j) (raise (unreadable "the output is empty")))
     (the-value A (json->term A j '()))))
 
-;; (the A d), checked by the elaborator and again by the kernel. → (done value); raises unreadable
+;; d checked as an A by the elaborator and again by the kernel. → (done value); raises unreadable.
+;; Against the type itself, not its name: who runs the plan may not see the type a world reads.
 (define (the-value A d)
-  (define-values (t _ty)                       ; a literal the type refuses: «x» is not a valid Port
+  (define t                                    ; a literal the type refuses: «x» is not a valid Port
     (with-handlers ([exn:fail:bottega? (λ (x) (raise (unreadable (exn-message x))))])
-      (infer empty-ctx (parse-expr (datum->syntax #f `(the ,(show-term A) ,d))))))
+      (check empty-ctx (parse-expr (datum->syntax #f d)) A)))
   (define tz (zonked 0 '() t))
   (kernel-check '() '() 0 tz A)
   (cons 'done (evaluate '() tz)))

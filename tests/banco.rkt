@@ -126,14 +126,14 @@
   (define in (open-input-string (apply string-append (map (λ (l) (string-append l "\n")) lines))))
   (let loop () (define s (read-syntax 'test in)) (if (eof-object? s) '() (cons s (loop)))))
 
-(define rejected-out
-  (with-output-to-string
-    (λ () (check-exn #rx"expected Nat, found String"
-                     (λ () (replay (forms "(run (exec \"echo\" (list \"non devo partire\")))" "(+ 1 \"x\")")))))))
-(check-false (says? rejected-out "non devo partire"))
-(check-true (parameterize ([current-output-port (open-output-nowhere)]) (replay (forms "(run (exec \"echo\" (list \"uno\")))" "(+ 1 1)"))))
+(define never (make-temporary-file "never~a" 'directory))
+(delete-directory never)
+(check-exn #rx"expected Nat, found String"
+           (λ () (replay (forms (format "(want files (list (dir ~s)))" (path->string never)) "(+ 1 \"x\")"))))
+(check-false (directory-exists? never))          ; checked whole first: nothing ran
+(check-true (parameterize ([current-output-port (open-output-nowhere)]) (replay (forms "(missing-of files (list (dir \"/tmp\")))" "(+ 1 1)"))))
 (check-false (parameterize ([current-output-port (open-output-nowhere)] [current-error-port (open-output-nowhere)])
-               (replay (forms "(run (exec \"ls\" (list \"/non/esiste\")))" "(run (exec \"echo\" (list \"due\")))"))))
+               (replay (forms "(text \"/non/esiste\")" "(+ 1 1)"))))
 
 ;; cd is a step of the plan: the steps after it run there; a directory that is not there is a failure
 (parameterize ([current-directory (current-directory)])
@@ -250,17 +250,19 @@
 ;; not check is said and skipped; the saved session opens with the ones that did.
 (define init (make-temporary-file "init-~a.banco"))
 (with-output-to-file init #:exists 'truncate
-  (λ () (printf "#!/usr/bin/env banco\n(claim saluto (Cmd Out))\n(define saluto (run (echo \"dall'avvio\")))\n(claim bad Nat)\n(define bad \"x\")\n")))
+  (λ () (printf "#!/usr/bin/env banco\n(claim saluto Proc)\n(define saluto (echo \"dall'avvio\"))\n(claim bad Nat)\n(define bad \"x\")\n(claim act (Cmd Out))\n(define act (run (echo \"no\")))\n")))
 (define state (make-temporary-directory))
 (parameterize ([current-environment-variables (environment-variables-copy (current-environment-variables))]
-               [current-input-port (open-input-string "saluto\n")])
+               [current-input-port (open-input-string "(run saluto)\n")])
   (putenv "BANCO_INIT" (path->string init))
   (putenv "XDG_STATE_HOME" (path->string state))
   (define out (with-output-to-string prompt))
   (check-true (says? out "dall'avvio"))
   (check-true (says? out "bad: \"x\": expected Nat, found String"))
   (define saved (file->string (car (directory-list (build-path state "banco") #:build? #t))))
-  (check-true (says? saved "(define saluto (run (echo \"dall'avvio\")))"))
+  (check-true (says? out "unknown name: run"))                    ; the init is a file: run is the prompt's
+  (check-true (says? saved "(define saluto (echo \"dall'avvio\"))"))
+  (check-true (says? saved "; said at the prompt:\n; (run saluto)"))   ; an act is kept as what was said
   (check-false (says? saved "bad")))
 (delete-file init)
 (delete-directory/files state)
@@ -366,18 +368,17 @@
   "(claim guarded-ok (Precedes (program? \"go\" \"test\") (program? \"kubectl\" \"apply\") guarded))"
   "(define guarded-ok auto)"
 ))
-(check-not-exn (λ () (parameterize ([current-output-port (open-output-nowhere)]) (check-session (apply forms theorem-lines)))))
+(check-false (says? (apply session theorem-lines) "✗"))   ; from the side of who makes worlds: then is written
 (check-true (says? (apply session (append (take theorem-lines 10)
                                           (list "(claim careless-ok (Precedes (program? \"go\" \"test\") (program? \"kubectl\" \"apply\") careless))"
                                                 "(define careless-ok auto)")))
                    "reduces to ⊥"))   ; an attempt goes on after the tests fail
 ;; stdout transforms the answer (fmap) and chooses nothing: a plan that reads it still has its histories.
-(check-not-exn (λ () (parameterize ([current-output-port (open-output-nowhere)])
-                       (check-session (apply forms (append (take theorem-lines 4)
+(check-false (says? (apply session (append (take theorem-lines 4)
                                                            (list "(claim read-then (Cmd Out))"
                                                                  "(define read-then (then (stdout (go \"test\" \"./...\")) (kubectl \"apply\" \"-f\" \"k8s/\")))"
                                                                  "(claim read-then-ok (Precedes (program? \"go\" \"test\") (program? \"kubectl\" \"apply\") read-then))"
-                                                                 "(define read-then-ok auto)")))))))
+                                                                 "(define read-then-ok auto)"))) "✗"))
 
 ;; --- the prompt describes (PRINCIPLES.md M6): questions, states, descriptions; run is its gesture ---
 (define (at-prompt . lines)
@@ -410,5 +411,7 @@
   (check-true (says? out "(list (entry #:name \"a.txt\" #:kind plain)) : (List Entry)"))
   (check-true (says? out "\"uno\\n\" : String"))
   (check-true (says? out "(list (gone \"note\")) : (List Files)")))
-;; a script still makes worlds (a debt): it composes steps
-(check-true (says? (session "(then (run (echo \"a\")) (run (echo \"b\")))") "a\nb\n"))
+;; a file describes, and has no run: a script, checked whole, is refused before its first line
+(check-exn #rx"unknown name: run" (λ () (replay (list (datum->syntax #f (quote (run (echo "a"))))))))
+(check-exn #rx"unknown name: then" (λ () (replay (list (datum->syntax #f (quote (then (cd "/tmp") (cd "/tmp"))))))))
+(check-true (replay (list (datum->syntax #f (quote (missing-of files (list (dir "/tmp"))))))))
