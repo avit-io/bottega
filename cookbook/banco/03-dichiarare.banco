@@ -5,5 +5,5 @@
 (claim uname Command)
 (define uname (command "uname"))
 
-(uname "-s")
-((command "uname") "-m")
+(run (uname "-s"))
+(run ((command "uname") "-m"))

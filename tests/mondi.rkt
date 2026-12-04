@@ -129,9 +129,9 @@
             ("GIT_CONFIG_GLOBAL" "/dev/null") ("GIT_CONFIG_SYSTEM" "/dev/null"))])
   (putenv (car kv) (cadr kv)))
 (define (in-repo . lines) (apply session "(require banco/lib/git)" (format "(cd ~s)" (path->string repo-dir)) lines))
-(void (in-repo "(git \"init\" \"-q\" \"-b\" \"main\")"))
+(void (in-repo "(run (git \"init\" \"-q\" \"-b\" \"main\"))"))
 (display-to-file "one\n" (build-path repo-dir "a.txt"))
-(define (commits) (length (regexp-match* #px"(?m:^[0-9a-f]{40}$)" (in-repo "(git \"rev-list\" \"--all\")"))))
+(define (commits) (length (regexp-match* #px"(?m:^[0-9a-f]{40}$)" (in-repo "(run (git \"rev-list\" \"--all\"))"))))
 
 (check-true (says? (in-repo "changes") "(change #:index \"?\" #:tree \"?\" #:path \"a.txt\")"))   ; asking reads git's text as terms
 (check-true (says? (in-repo "current-branch") "\"main\""))
@@ -145,3 +145,13 @@
 (check-true (says? (in-repo "current-branch") "\"work\""))
 (check-true (says? (in-repo "(missing-of repo (list (on \"main\") (on \"work\")))") "(list (on \"main\")) : (List Git)"))
 (delete-directory/files repo-dir)
+
+;; want goes through a world that is a value, and a theorem still sees the typed requests: every
+;; mkdir comes after the directory was asked for, whatever the answer. (Here and not in the
+;; library: the prompt checks its vocabulary at every start.)
+(check-not-exn
+ (λ () (parameterize ([makes-worlds #t])
+         (describes "(require bottega/lib/text bottega/lib/plan bottega/lib/want banco/lib/proc banco/lib/cmd banco/lib/files)"
+                    "(claim asked-first (So (all (earlier (program? \"test\" \"-d\") (program? \"mkdir\" \"-p\") false)"
+                    "                            (histories (want files (list (dir \"notes\")))))))"
+                    "(define asked-first auto)"))))

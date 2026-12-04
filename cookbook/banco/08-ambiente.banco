@@ -3,7 +3,7 @@
 ; una variabile che manca è nothing, non una stringa vuota.
 
 (cd "/tmp")
-(pwd)
+(run (pwd))
 (setenv "SALUTO" "ciao")
 (bind (getenv "SALUTO")
       (λ (v) (match v

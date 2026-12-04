@@ -125,7 +125,7 @@ Da aggiungere al substrato:
   valore: come si osserva, come si ottiene. *Fatto* (§7, `bottega/lib/want.rkt`): la prova di
   `bottegaos/ARCHITECTURE.md` §4 toglieva ai teoremi le richieste tipate perché descriveva le
   richieste come dato comune; qui `Req` resta aperta, e i teoremi le vedono. Il mondo si passa a
-  mano, `(want luogo casa)`, e per ora ci passa solo luogo;
+  mano, `(want files casa)`, e per ora ci passano i file e git;
 - **i gradi**, come proposizione sulle storie di un piano, al modo di `Precedes`, non come indice
   di `Cmd`: l'indice tocca ogni firma e ogni `extend`, e una funzione «grado» su `Req` aperta
   non si estende per mondo. Da fare quando il `Grant` di `IDEA.md` la consuma;
@@ -160,23 +160,23 @@ ciclo, o un bisogno che nessuno produce, non è una `Delivery`: la riga è rifiu
 passo, e l'errore dice quale bersaglio non trova posto e quali sì:
 `no proof of (Holds (placed? (:: "test" nil)) "deploy")`.
 
-**`bottega/lib/want.rkt` e `cookbook/mondi/lib/luogo.rkt`: chiedere e volere, una volta.** Un mondo
+**`bottega/lib/want.rkt`: chiedere e volere, una volta.** Un mondo
 è un valore, `(World D)`: come si chiede se una descrizione vale già, e come la si ottiene. `want`
 e `missing-of` sono scritti una volta per tutti i mondi; `want` fa ciò che manca e poi riosserva
-tutto, e fallisce se qualcosa non vale. Luogo porta solo le sue due funzioni:
+tutto, e fallisce se qualcosa non vale. Il mondo dei file (`banco/lib/files.rkt`) porta solo le sue due funzioni:
 
 ```racket
 ❯ (define casa (list (dir "note") (file "note/oggi.txt" "scrivere a Vasari") (gone "vecchio")))
-❯ (missing-of luogo casa)  ; chiedere: non tocca niente
-(list (dir "note") (file "note/oggi.txt" "scrivere a Vasari") (gone "vecchio")) : (List Want)
-❯ (want luogo casa)        ; volere
-❯ (missing-of luogo casa)
-nil : (List Want)
-❯ (want luogo casa)        ; di nuovo: è già così, non fa niente
+❯ (missing-of files casa)  ; chiedere: non tocca niente
+(list (dir "note") (file "note/oggi.txt" "scrivere a Vasari") (gone "vecchio")) : (List Files)
+❯ (want files casa)        ; volere
+❯ (missing-of files casa)
+nil : (List Files)
+❯ (want files casa)        ; di nuovo: è già così, non fa niente
 ```
 
 Il dubbio del §6 è sciolto: `Req` resta aperta, il mondo-valore porta solo funzioni verso `Cmd`, e
-un teorema vede ancora le richieste tipate attraverso `want` (`asked-first`, in `luogo.rkt`: ogni
+un teorema vede ancora le richieste tipate attraverso `want` (`asked-first`, in `tests/mondi.rkt`: ogni
 `mkdir` viene dopo che si è chiesto se la directory c'è).
 
 **`disegno/lib/release.rkt`: il cookbook di disegno, descritto.** Le ricette da 01 a 10 non
@@ -221,7 +221,28 @@ nil : (List Change)
 
 Per leggere il testo è bastata una primitiva generica nel nucleo, `groups` (ciò che i gruppi di
 un'espressione regolare hanno preso): nessun lettore di git in Racket. Il mondo è nel vocabolario
-del prompt di banco. Non ha `export` che conti, lì: il prompt vede ancora tutto.
+del prompt di banco.
+
+**`banco/lib/files.rkt`: il mondo dei file.** È la prova «luogo», promossa: `current-directory`,
+`(entries ".")` e `(text "f")` rispondono con termini; `dir`, `file` e `gone` sono stati del mondo
+`files`. Un file c'è con esattamente il suo testo.
+
+**Il prompt descrive.** Il prompt interattivo di banco vede ciò che ogni mondo esporta, e basta:
+`then`, `bind`, `for-each`, `exec` sono `unknown name`, anche dopo `(require bottega/lib/plan)`.
+Una riga che è la descrizione di un processo, `(git "status")`, la mostra e non la esegue, in ogni
+sessione; eseguirla si dice, `(run (git "status"))`, ed è il solo nome in più che il prompt ha.
+
+```racket
+❯ current-branch
+"main" : String
+❯ (want files (list (dir "note") (file "note/oggi.txt" "scrivere a Vasari\n")))
+❯ (git "status" "-sb")
+(exec "git" (list "status" "-sb")) : Proc
+❯ (run (git "status" "-sb"))
+## main...origin/main
+❯ (then (run (echo "a")) (run (echo "b")))
+✗ unknown name: then
+```
 
 **`export`: chi descrive non vede il come (M6).** Un mondo dice che cosa mostra:
 `(export Target target Release release realize …)`. Chi lo richiede da fuori vede solo quei nomi;
@@ -266,11 +287,18 @@ rifiutata, `unknown name: then`.
 
 **Dove le prove non sono ancora l'idea.**
 
-- `disegno/lib/git` e `argocd`, `bottega/lib/plan` e `banco/lib` non hanno un `export`: chi li
-  richiede direttamente vede ancora il come. E il prompt di banco lo vede tutto, per dichiarazione.
+- `disegno/lib/git` e `argocd` non hanno un `export`: chi li richiede direttamente vede ancora il
+  come.
+- Uno script (`banco f`), il cookbook di banco e l'init della casa non sono ancora descrizioni:
+  uno script vede tutto, come chi fa mondi, e compone passi. L'init è letto come righe del prompt,
+  quindi ciò che usa `bind` (un `prompt-line` suo) va in una cartella `lib` della casa, e l'init
+  lo nomina. `run` in un file di sessione salvata si riesegue: «mai in un file» non è ancora vero.
+- Un `Proc` si stampa come `(exec "git" …)`, che al prompt non si può riscrivere: lì ciò che si
+  vede non si rilegge (B8).
+- `banco/IDEA.md` dice ancora che una riga di banco è un passo. Non lo è più: va deciso lì.
 - Le foglie di consegna sono processi (`does` è un `Proc`), e in release `applied` è un atto, non
   uno stato: lì il che cosa riguarda solo l'ordine.
-- Consegna e release non osservano: rifanno tutto. Solo luogo passa da `want`.
+- Consegna e release non osservano: rifanno tutto. Da `want` passano i file e git.
 - Un cancello che risponde no ferma anche i bersagli che non ne avevano bisogno.
 - Ciò che è indipendente esce nello stesso giro, ma il piano lo mette in fila.
 - Un `want` che riosserva e fallisce non dice quale descrizione non vale.
@@ -286,7 +314,7 @@ Non è un sistema operativo nuovo. Linux, systemd e NixOS stanno sotto e non cam
   Per i pacchetti e per la macchina il realizzatore è lui: bottega calcola la descrizione e la
   prova (`Machine`, `Place`), Nix la realizza. La regola resta quella di oggi: niente IFD, un file
   versionato e un test che lo prova aggiornato (`machine.json`).
-- **Ciò che Nix ha e gli altri mondi no** è l'atomicità. Un `want` di luogo che fallisce a metà
+- **Ciò che Nix ha e gli altri mondi no** è l'atomicità. Un `want` sui file che fallisce a metà
   lascia uno stato intermedio. Dove serve, il mondo va costruito sopra Nix o deve dirlo.
 - **Due velocità.** Al prompt una descrizione si controlla e si realizza in secondi. Ciò che deve
   restare sulla macchina passa da Nix, e `nixos-rebuild` resta il collo di bottiglia già scritto.
@@ -330,13 +358,12 @@ Non è un sistema operativo nuovo. Linux, systemd e NixOS stanno sotto e non cam
 ## 10. L'ordine
 
 È quello di `PRINCIPLES.md`, passi 8–14.
-1. Nascondere il come. *Fatto* per disegno: il meccanismo (`export`, `makes-worlds`), le librerie
-   e il cookbook. Restano `bottega/lib/plan` e banco, cioè il prompt. Senza, il resto è una
-   convenzione.
+1. Nascondere il come. *Fatto* per disegno e per il prompt di banco: `export`, `makes-worlds`, le
+   librerie, il cookbook di disegno. Restano gli script e il cookbook di banco, e l'init.
 2. Il `want` comune. *Fatto* (`bottega/lib/want.rkt`); restano consegna e release, che non osservano.
 3. Smontare una stringa. *Fatto quanto serviva*: `groups`. I lettori dei letterali restano nel nucleo.
-4. Un mondo per git. *Fatto*: `banco/lib/git.rkt`, nel vocabolario del prompt. Decide se il banco
-   si usa davvero solo quando il prompt smette di vedere `exec`: quello è il passo che manca.
+4. Un mondo per git. *Fatto*: `banco/lib/git.rkt`, e con lui `banco/lib/files.rkt`. Il prompt non
+   vede più `exec`: se il banco si usa davvero lo dice l'uso, da adesso.
 5. Disegno come stati voluti: il caso reale più grande che c'è già. *Fatto* per il cookbook.
 6. Vim come primo caso confinato, insieme al `Grant` e ai gradi.
 7. Affresco: la vista, e il terminale. Compatibile, ma non è il cuore.

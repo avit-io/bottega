@@ -243,17 +243,10 @@
   (define-values (t ty) (infer empty-ctx (parse-expr form)))
   (values (evaluate '() (zonked 0 '() t)) (force ty)))
 
-;; A line of banco is a step (banco/IDEA.md): a value that is not a plan, but that a declared
-;; coercion makes one ((ls "-la"), a Proc, by run), is that plan. Otherwise it is the value.
-(define (compute-step form)
-  (define-values (t ty) (infer empty-ctx (parse-expr form)))
-  (define cmd (resolve 'Cmd))
-  (define step
-    (and cmd (not (eq? (head ty) cmd))
-         (coerce-into empty-ctx t ty (vglob cmd (list (cons (meta-value (new-meta! #f #f)) 'e))))))
-  (if step
-      (let ([tz (zonked 0 '() step)]) (values (evaluate '() tz) (force (kernel-infer '() '() 0 tz))))
-      (values (evaluate '() (zonked 0 '() t)) (force ty))))
+;; A line of banco is its value, and a plan among them is a step. A description of a process,
+;; (ls "-la"), is a value like any other: it is shown, not run. Running it is said, (run (ls "-la")):
+;; leaving the model is a gesture with its own name (PRINCIPLES.md M6), the same in every session.
+(define (compute-step form) (compute form))
 
 ;; --- the plan's names ---
 

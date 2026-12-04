@@ -24,14 +24,21 @@ claim is missing, the error says the one to write.
 
 @section{Programs are descriptions}
 
-A command is a function of its arguments: @tt{(git "status")} is a description of a process,
-and running it is a step. @tt{,plan} shows the plan a line computes, without running it: its
-normal form, written back with the names in scope, so the steps show (@tt{run}) and what a name
-stands for does not.
+A command is a function of its arguments: @tt{(git "status")} is a description of a process. A
+line that is a description shows it; running it is said, @tt{(run (git "status"))}: one act, the
+gesture that leaves what banco can describe. @tt{,plan} shows the plan a line computes, without
+running it: its normal form, written back with the names in scope.
 
-@example{,plan (git "status")
-         ,plan (into (git "log" "--oneline") (grep "fix"))
-         ,plan (then (cd "src") (ls "-la"))}
+@example{(git "status")
+         ,plan (run (git "status"))
+         ,plan (run (into (git "log" "--oneline") (grep "fix")))}
+
+At the prompt one asks and wants. A world answers a question with terms, and is told how it must
+be: it does only what is missing.
+
+@example{,type changes
+         ,type (entries ".")
+         ,plan (want files (list (dir "notes")))}
 
 @section{Data from the world}
 

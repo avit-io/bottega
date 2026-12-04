@@ -338,9 +338,9 @@ richiedendo un altro mondo. Il come si scrive solo dentro un mondo, dove già st
 | bottega | `require` è transitivo (un modulo vede ciò che vedono i moduli che richiede) e non ci sono nomi privati; ogni dipendenza si ricontrolla dal sorgente | L5 | da progettare. `only-in`, `except-in` e `prefix-in` scelgono tra i nomi, ma non tolgono la riesportazione |
 | bottega | la ricorsione è strutturale su un argomento solo, senza ricorsione mutua, e un nome dichiarato non è visibile finché non è definito: un albero con una lista di figli non si attraversa. Un `match` su un valore calcolato non richiama la funzione in corso | L3 | da fare nel nucleo, con un caso vero: il controllo di terminazione su più definizioni insieme |
 | disegno, banco | chi scrive un programma scriveva il piano: `then` e `bind` nel cookbook, negli script di banco, nelle pipeline di disegno | M1 | *fatto per disegno*: le ricette da 01 a 10 sono descrizioni (`disegno/lib/release.rkt`), con gli stessi piani, tranne la 03 che ora usa il binario della 02. Restano gli script di banco, e le prove di `cookbook/mondi` (`consegna.rkt`, `luogo.rkt`) |
-| bottega, banco | il come resta raggiungibile da banco: `(export …)` c'è (`bottega/check.rkt`) e lo usano le librerie di disegno, ma `bottega/lib/plan`, `banco/lib`, `disegno/lib/git` e `argocd` non ne hanno uno, e il prompt di banco si dichiara dalla parte di chi fa mondi (`makes-worlds`, in `banco/main.rkt`). `require` resta transitivo per chi non esporta (riga sotto) | M6 | *fatto per disegno*: una ricetta che scrive `then` o `with-exec` è rifiutata, anche richiedendo `disegno/lib/dagger`. Chi fa mondi lo dice il posto (una cartella `lib`) o chi lancia il controllo. Resta banco, e poi la regola invertita: chi non esporta non mostra niente |
-| banco | al prompt `exec`, `command` e tutto `banco/lib/posix.rkt` sono nello scope, e uno script di banco è una fila di comandi | M6, M4 | nello scope del banco solo domande dichiarate e stati voluti; l'uscita dal modello come gesto a parte, solo al prompt. Gli script del cookbook di banco diventano mondi, o descrizioni in un mondo |
-| tutti | dal `want` comune (`bottega/lib/want.rkt`) passa solo luogo; consegna e release rifanno tutto | M3 | *fatto il `want`*: un mondo come valore non toglie ai teoremi le richieste tipate, perché `Req` resta aperta. Resta dare a release una riflessione: chiedere al registro, al bucket, al Parameter Store |
+| bottega, banco | il come resta raggiungibile da uno script di banco: `banco f`, il cookbook di banco e i test girano dalla parte di chi fa mondi (`makes-worlds`, in `banco/main.rkt`), e l'init della casa è letto come righe del prompt. `require` resta transitivo per chi non esporta (riga sotto): un modulo senza `export` mostra tutto ciò che vede, ed è bastato dimenticarne uno (`bottega/lib/want`) per riportare `then` al prompt | M6 | *fatto* per disegno e per il prompt interattivo: `bottega/lib/plan` e le librerie di banco esportano, una coercione che un modulo non esporta (`run`) si inserisce solo dove il suo nome si può scrivere. Restano gli script, e la regola invertita: chi non esporta non mostra niente |
+| banco | uno script di banco è una fila di comandi, e la sessione salvata, che contiene i `run` detti al prompt, si riesegue come script | M6, M4 | *fatto* il prompt: nello scope solo domande dichiarate, stati voluti e descrizioni; l'uscita dal modello è `run`, detto, e una riga che è un `Proc` lo mostra soltanto. Gli script del cookbook di banco diventano mondi, o descrizioni in un mondo; da decidere che cosa fa una sessione salvata |
+| tutti | dal `want` comune (`bottega/lib/want.rkt`) passano i file e git (`banco/lib`); consegna e release rifanno tutto | M3 | *fatto il `want`*: un mondo come valore non toglie ai teoremi le richieste tipate, perché `Req` resta aperta. Resta dare a release una riflessione: chiedere al registro, al bucket, al Parameter Store |
 | tutti | niente dice il grado: un piano descritto e un `exec` hanno lo stesso `Cmd` | M4 | da progettare, come proposizione sulle storie (al modo di `Precedes`) e non come indice di `Cmd`; quando il permesso di `IDEA.md` la consuma |
 | banco | il banco di lavoro e il mondo dei processi hanno un nome solo, e `banco/lib/posix.rkt` è il vocabolario di base | M4 | separarli: i processi sono un mondo, il meno garantito |
 | disegno | costruire è già descrivere (`Container`, `Directory`); consegnare (export, publish, git, ArgoCD, AWS) sono atti messi in fila | M1, M2 | artefatti con ciò di cui hanno bisogno, e dove devono trovarsi |
@@ -366,14 +366,13 @@ Ogni passo lascia i test verdi e il cookbook invariato, oppure ne mostra la diff
 6. **I tre momenti (B7)** in ogni mondo.
 7. **Affresco nei due versi.** *Fatto*: `open` porta un programma dentro un piano, cioè dentro
    banco, e `update` restituisce un piano.
-8. **Nascondere il come (M6).** *Fatto* per disegno: `(export …)`, le sue librerie e il suo
-   cookbook. Resta banco, cioè il prompt, e poi la regola invertita. Senza, il resto è una
-   convenzione.
+8. **Nascondere il come (M6).** *Fatto* per disegno e per il prompt di banco. Restano gli script di
+   banco, e poi la regola invertita. Senza, il resto è una convenzione.
 9. **Il `want` comune (M3).** *Fatto*: `bottega/lib/want.rkt`. Resta chi non osserva.
 10. **Smontare una stringa (L3).** *Fatto quanto serviva*: `groups`, una primitiva generica. I
     lettori dei letterali restano nel nucleo (riga dei debiti).
-11. **Un mondo per git (M2).** *Fatto*: `banco/lib/git.rkt`, sul `want` comune. Resta il prompt:
-    finché vede `exec`, il mondo è una scelta e non l'unica strada.
+11. **Un mondo per git (M2).** *Fatto*: `banco/lib/git.rkt`, e `banco/lib/files.rkt` per i file. Il
+    prompt non vede più `exec`.
 12. **Disegno come stati voluti (M1).** *Fatto* per il cookbook: `disegno/lib/release.rkt`.
 13. **Il primo caso confinato e i gradi (M4)**: un editor, con il permesso di `IDEA.md`.
 14. **La vista di affresco (M1).**

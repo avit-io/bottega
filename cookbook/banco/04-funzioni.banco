@@ -5,5 +5,5 @@
 (claim banco-files (→ String Proc))
 (define (banco-files dir) (into (ls "-1" dir) (grep "\\.banco$")))
 
-(banco-files ".")
-(into (banco-files ".") (wc "-l"))
+(run (banco-files "."))
+(run (into (banco-files ".") (wc "-l")))

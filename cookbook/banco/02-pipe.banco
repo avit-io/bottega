@@ -1,8 +1,8 @@
 #!/usr/bin/env banco
 ; 02 — Un programma è una descrizione, e si compone: into è la pipe, write-to e append-to sono > e >>,
-; read-from è <. Niente parte finché la riga non è un passo.
+; read-from è <. Niente parte finché non lo si dice: run.
 
-(into (ls "-1" ".") (grep "banco"))
-(write-to "/tmp/banco-ricette.txt" (echo "prima riga"))
-(append-to "/tmp/banco-ricette.txt" (echo "seconda riga"))
-(read-from "/tmp/banco-ricette.txt" (wc "-l"))
+(run (into (ls "-1" ".") (grep "banco")))
+(run (write-to "/tmp/banco-ricette.txt" (echo "prima riga")))
+(run (append-to "/tmp/banco-ricette.txt" (echo "seconda riga")))
+(run (read-from "/tmp/banco-ricette.txt" (wc "-l")))

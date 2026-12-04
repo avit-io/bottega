@@ -4,6 +4,9 @@
 ; Req, so a theorem sees them through want.
 (require bottega/lib/plan)
 
+; What who describes sees (PRINCIPLES.md M6): asking and wanting. A world is made in a lib directory.
+(export World want missing-of)
+
 (record (World D) : (Type 1)
   (holds? (→ D (Cmd Bool)))          ; the reflection: does it hold already? It touches nothing
   (make   (→ D (Cmd ⊤))))            ; the means, used only if it does not

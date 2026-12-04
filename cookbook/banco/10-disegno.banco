@@ -15,4 +15,4 @@
         (with-exec (list "go" "build" "-o" "/out/hello" "."))
         (dir-of /out)))
 (overlay "bin" (go-build (host "hello")))
-((command "./bin/hello"))
+(run ((command "./bin/hello")))
