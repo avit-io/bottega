@@ -237,7 +237,7 @@ sessione; eseguirla si dice, `(run (git "status"))`, ed è il solo nome in più 
 "main" : String
 ❯ (want files (list (dir "note") (file "note/oggi.txt" "scrivere a Vasari\n")))
 ❯ (git "status" "-sb")
-(exec "git" (list "status" "-sb")) : Proc
+(git "status" "-sb") : Proc
 ❯ (run (git "status" "-sb"))
 ## main...origin/main
 ❯ (then (run (echo "a")) (run (echo "b")))
@@ -293,8 +293,6 @@ rifiutata, `unknown name: then`.
   uno script vede tutto, come chi fa mondi, e compone passi. L'init è letto come righe del prompt,
   quindi ciò che usa `bind` (un `prompt-line` suo) va in una cartella `lib` della casa, e l'init
   lo nomina. `run` in un file di sessione salvata si riesegue: «mai in un file» non è ancora vero.
-- Un `Proc` si stampa come `(exec "git" …)`, che al prompt non si può riscrivere: lì ciò che si
-  vede non si rilegge (B8).
 - `banco/IDEA.md` dice ancora che una riga di banco è un passo. Non lo è più: va deciso lì.
 - Le foglie di consegna sono processi (`does` è un `Proc`), e in release `applied` è un atto, non
   uno stato: lì il che cosa riguarda solo l'ordine.

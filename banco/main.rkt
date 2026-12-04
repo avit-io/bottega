@@ -154,8 +154,10 @@
      (report (apply-plan v #t) (and (not (memq (head a) (list (N 'Out) (builtin 'unit)))) a))]
     [else (print-value v ty) 'done]))
 
+;; A description of a process is shown as it is written, folded back on the names in scope (as
+;; ,plan does): (git "status"), not (exec "git" …), which the prompt could not read back (B8).
 (define (print-value v ty)
-  (printf "~a ~a ~a\n" (paint 'syn-value (pretty (show-term v))) (paint 'ink-muted ":")
+  (printf "~a ~a ~a\n" (paint 'syn-value (pretty (if (eq? (head ty) (N 'Proc)) (show-plan v) (show-term v)))) (paint 'ink-muted ":")
           (paint 'syn-type (pretty (show-term ty)) #:italic #t)))
 
 ;; The prompt always handles the outcome, both cases. → 'done or 'failed

@@ -29,7 +29,7 @@
 (check-true (says? (session "(run (echo \"ciao\"))") "ciao\n"))                ; banco/lib/posix declares it
 (check-true (says? (session "(run (exec \"echo\" (list \"x\")))") "x\n"))
 ;; a description of a process is a value: a line shows it, and run, said, makes it a step (M6)
-(check-true (says? (session "(echo \"ciao\")") "(exec \"echo\" (list \"ciao\")) : Proc"))
+(check-true (says? (session "(echo \"ciao\")") "(echo \"ciao\") : Proc"))   ; as it is written: it reads back
 (check-false (says? (session "(echo \"ciao\")") "ciao\n"))
 
 ;; a program as a function of as many arguments as it is given (Fn): declared, never guessed
