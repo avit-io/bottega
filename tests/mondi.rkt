@@ -39,21 +39,27 @@
                                      (string-replace targets "\"image\"))" "\"scan\"))")))
                    "no proof of (Holds (placed? (:: \"image\" (:: \"test\" nil))) \"deploy\")"))
 
-;; --- luogo: want makes it so, once; missing-of only asks ---
+;; --- files: want makes it so, once; missing-of and the questions only ask ---
 (define dir (make-temporary-file "mondi~a" 'directory))
 (make-directory (build-path dir "vecchio"))
-(define casa "(claim casa (List Want))\n(define casa (list (dir \"note\") (file \"note/oggi.txt\" \"una riga\") (gone \"vecchio\")))")
-(define (luogo . lines) (apply session "(require cookbook/mondi/lib/luogo)" (format "(cd ~s)" (path->string dir)) casa lines))
+(define casa "(claim casa (List Files))\n(define casa (list (dir \"note\") (file \"note/oggi.txt\" \"una riga\\n\") (gone \"vecchio\")))")
+(define (luogo . lines) (apply session "(require banco/lib/files)" (format "(cd ~s)" (path->string dir)) casa lines))
 
-(check-true (says? (luogo "(missing-of luogo casa)") "(gone \"vecchio\")"))
+(check-true (says? (luogo "(missing-of files casa)") "(gone \"vecchio\")"))
 (check-true (directory-exists? (build-path dir "vecchio")))              ; asking touched nothing
-(check-true (says? (luogo "(want luogo casa)" "(missing-of luogo casa)") "nil : (List Want)"))
+(check-true (says? (luogo "(entries \".\")") "(list (entry #:name \"vecchio\" #:kind directory)) : (List Entry)"))
+(check-true (says? (luogo "(want files casa)" "(missing-of files casa)") "nil : (List Files)"))
 (check-equal? (file->string (build-path dir "note" "oggi.txt")) "una riga\n")
 (check-false (directory-exists? (build-path dir "vecchio")))
+(check-true (says? (luogo "(text \"note/oggi.txt\")") "\"una riga\\n\" : String"))
+(check-true (says? (luogo "(entries \"note\")") "(entry #:name \"oggi.txt\" #:kind plain)"))
+(check-true (says? (luogo "current-directory") (path->string (resolve-path dir))))
 (define stamp (file-or-directory-modify-seconds (build-path dir "note" "oggi.txt")))
 (sleep 1.1)
-(void (luogo "(want luogo casa)"))                                               ; again: it is already so
+(void (luogo "(want files casa)"))                                               ; again: it is already so
 (check-equal? (file-or-directory-modify-seconds (build-path dir "note" "oggi.txt")) stamp)
+(void (luogo "(want files (list (file \"note/oggi.txt\" \"un'altra\\n\")))"))    ; another text: it is written
+(check-equal? (file->string (build-path dir "note" "oggi.txt")) "un'altra\n")
 (delete-directory/files dir)
 
 ;; --- M6: who describes sees a world's vocabulary, not what it is made with ---
@@ -75,9 +81,9 @@
 (hidden "unknown name: with-exec" "(claim c Container)" "(define c (with-exec (from (container) \"alpine:3.20\") (list \"rm\" \"-rf\" \"/\")))")
 (hidden "unknown name: wanted" "(claim w Want)" "(define w (wanted (deliver (dir-at \"a\" empty))))")
 (hidden "unknown name: s3-sync" "(claim x (→ Aws Bucket (Export Dir)))" "(define (x a b) (s3-sync a empty b /site))")
-(check-exn #rx"has no exec" (λ () (describes "(require (only-in cookbook/mondi/lib/luogo exec))")))
+(check-exn #rx"has no exec" (λ () (describes "(require (only-in banco/lib/files exec))")))
 ;; a world, in a lib directory, is made with all of it
-(check-not-exn (λ () (dynamic-require '(lib "cookbook/mondi/lib/luogo.rkt") #f)))
+(check-not-exn (λ () (dynamic-require '(lib "banco/lib/files.rkt") #f)))
 (check-not-exn (λ () (dynamic-require '(lib "cookbook/lib/environments.rkt") #f)))
 
 ;; --- what completes a description goes by identity, not by the scope of who writes it ---

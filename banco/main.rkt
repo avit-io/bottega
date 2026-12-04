@@ -49,7 +49,7 @@
 ;; affresco's handler, loaded at the first page: its web server is half of banco's start.
 (register-request! 'page (λ (r tty?) ((dynamic-require 'affresco/run 'serve-page) r tty?)))
 
-(define vocabulary '(bottega/lib/plan bottega/lib/want banco/lib/proc banco/lib/cmd banco/lib/posix banco/lib/git banco/lib/prompt disegno/lib/dagger ponteggio/lib/place))
+(define vocabulary '(bottega/lib/plan bottega/lib/want banco/lib/proc banco/lib/cmd banco/lib/posix banco/lib/files banco/lib/git banco/lib/prompt disegno/lib/dagger ponteggio/lib/place))
 
 (define (call-with-session thunk)
   (with-fresh-state
