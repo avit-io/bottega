@@ -1,6 +1,6 @@
 # I mondi come tagli: si descrive, non si dice come
 
-Stato: **proposta** (2026-12-04). Due prove girano (§7); il resto è da fare. I principi che ne
+Stato: **proposta** (2026-12-04). Tre prove girano (§7); il resto è da fare. I principi che ne
 seguono sono in `PRINCIPLES.md`, M1–M5, con i debiti di ciò che c'è oggi. Unisce `IDEA.md` e
 `bottegaos/ARCHITECTURE.md`, non li sostituisce.
 
@@ -113,7 +113,7 @@ Da aggiungere al substrato:
 - **i gradi nel tipo**;
 - **riosservare alla fine**, come parte di `want`.
 
-## 7. Due prove, che girano
+## 7. Tre prove, che girano
 
 Stanno in `cookbook/mondi/`, e `tests/mondi.rkt` le controlla. Nessuna tocca il nucleo.
 
@@ -152,6 +152,20 @@ nil : (List Want)
 
 `mkdir`, la scrittura del file e `rm` stanno nel mondo, una volta. Uno script e una riga del prompt
 sono la stessa cosa: uno stato voluto, con un nome.
+
+**`rilascio.rkt`: una pipeline di disegno, descritta.** `hello.rkt` è la ricetta 03 con gli stessi
+artefatti, parola per parola; al posto di `branch` e `publish` in fila c'è la descrizione:
+
+```racket
+(define (hello src)
+  (release #:passing   (list (test src))
+           #:wants     (list (image-at (app-image src) "registry.example.com/hello:1"))
+           #:otherwise (list (dir-at "reports" (report src)))))
+```
+
+`racket cookbook/mondi/hello.rkt plan` stampa lo stesso GraphQL di `cookbook/03-release.rkt plan`
+(cambia solo la directory di `reports`, che è relativa al file), e `test-prima-di-publish` lo prova `auto` come prima. Tolto il test da `#:passing`,
+il teorema è rifiutato.
 
 **Dove le prove non sono ancora l'idea.**
 

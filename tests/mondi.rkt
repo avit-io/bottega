@@ -39,6 +39,9 @@
                                      (string-replace targets "\"image\"))" "\"scan\"))")))
                    "reduces to ⊥"))
 
+;; --- rilascio: recipe 03 described; its theorem holds on the plan the realizer gives ---
+(check-not-exn (λ () (dynamic-require '(lib "cookbook/mondi/hello.rkt") #f)))
+
 ;; --- luogo: want makes it so, once; missing-of only asks ---
 (define dir (make-temporary-file "mondi~a" 'directory))
 (make-directory (build-path dir "vecchio"))
