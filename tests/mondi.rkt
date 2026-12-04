@@ -48,13 +48,13 @@
 (define casa "(claim casa (List Want))\n(define casa (list (dir \"note\") (file \"note/oggi.txt\" \"una riga\") (gone \"vecchio\")))")
 (define (luogo . lines) (apply session "(require cookbook/mondi/luogo)" (format "(cd ~s)" (path->string dir)) casa lines))
 
-(check-true (says? (luogo "(missing-of casa)") "(gone \"vecchio\")"))
+(check-true (says? (luogo "(missing-of luogo casa)") "(gone \"vecchio\")"))
 (check-true (directory-exists? (build-path dir "vecchio")))              ; asking touched nothing
-(check-true (says? (luogo "(want casa)" "(missing-of casa)") "nil : (List Want)"))
+(check-true (says? (luogo "(want luogo casa)" "(missing-of luogo casa)") "nil : (List Want)"))
 (check-equal? (file->string (build-path dir "note" "oggi.txt")) "una riga\n")
 (check-false (directory-exists? (build-path dir "vecchio")))
 (define stamp (file-or-directory-modify-seconds (build-path dir "note" "oggi.txt")))
 (sleep 1.1)
-(void (luogo "(want casa)"))                                               ; again: it is already so
+(void (luogo "(want luogo casa)"))                                               ; again: it is already so
 (check-equal? (file-or-directory-modify-seconds (build-path dir "note" "oggi.txt")) stamp)
 (delete-directory/files dir)

@@ -1,7 +1,7 @@
 #lang bottega
 ; Il mondo «luogo», una prova (MONDI.md §7): si dice come deve essere una directory, non che cosa
-; farle. (want ws) fa solo ciò che manca; (missing-of ws) chiede, e non tocca niente.
-(require bottega/lib/text bottega/lib/plan banco/lib/proc banco/lib/cmd)
+; farle. (want luogo ws) fa solo ciò che manca, e riosserva; (missing-of luogo ws) chiede soltanto.
+(require bottega/lib/text bottega/lib/plan banco/lib/proc banco/lib/cmd "want.rkt")
 
 (data Want
   (dir String)                        ; c'è questa directory
@@ -24,15 +24,12 @@
     ((file p s) (then (run (write-to p (exec "echo" (list s)))) skip))
     ((gone p)   (then (run (exec "rm" (list "-rf" p))) skip))))
 
-(claim want (→ (List Want) (Cmd ⊤)))
-(define (want ws)
-  (match ws
-    (nil         skip)
-    ((:: w more) (then (branch (holds? w) skip (make w)) (want more)))))
+; il mondo, come valore: want e missing-of sono quelli comuni (want.rkt)
+(claim luogo (World Want))
+(define luogo (world holds? make))
 
-; che cosa manca: una domanda, non tocca niente
-(claim missing-of (→ (List Want) (Cmd (List Want))))
-(define (missing-of ws)
-  (match ws
-    (nil         (ret (list)))
-    ((:: w more) (bind (holds? w) (λ (ok) (fmap (λ (r) (if ok r (:: w r))) (missing-of more)))))))
+; want è passato da un mondo-valore, e il teorema vede ancora le richieste tipate: ogni mkdir viene
+; dopo che si è chiesto se la directory c'è, qualunque sia stata la risposta.
+(claim asked-first (So (all (earlier (program? "test" "-d") (program? "mkdir" "-p") false)
+                            (histories (want luogo (list (dir "note")))))))
+(define asked-first auto)
