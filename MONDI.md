@@ -410,7 +410,9 @@ e l'altro passano percorsi scritti a mano.
 1. Ciò che un mondo produce è denotato dal termine che lo descrive, mai da una maniglia. Stesso
    termine, stessa cosa.
 2. Il piano resta un termine calcolato da `eval`. Ciò che compone i mondi è una libreria di
-   bottega, non un pezzo dell'esecutore.
+   bottega, non un pezzo dell'esecutore. Un'eccezione sola, e detta: riempire i parametri di una
+   funzione (§12.3) è un atto di chi lancia, come oggi per `main`; ciò che ne esce è un piano
+   che `,plan` mostra.
 3. Niente scatole opache. Una `λ` dentro un termine va bene: si stampa e si rilegge.
 
 E una sulla forma: **la riga è quella che si direbbe; il design sta nei tipi delle parole.**
@@ -429,8 +431,9 @@ perde in due punti: tutti gli effetti hanno un genere solo, `export`, e `Want` a
 sono posti vuoti che riempie il mondo: `(host "hello")` è la directory com'è adesso, `(staged "f")`
 il file com'è adesso, `(from "golang:1.25-alpine")` un tag che si muove, `(committed "m")` ciò che
 è in stage adesso sul commit di adesso. La satura un'osservazione del suo mondo. È il termine
-saturo che ha un'identità, che `,plan` mostra e che la sessione salva. Per le immagini la nozione
-c'è già: `pinned?`. Un termine si satura una volta sola per realizzazione: il test e la build
+saturo che ha un'identità, ed è lui che `,plan` mostra. La sessione resta la riga scritta, come
+vuole la regola di banco: rieseguirla è la stessa intenzione, e richiede. Il saturo lo tiene
+accanto, come già tiene un atto detto. Per le immagini la nozione c'è già: `pinned?`. Un termine si satura una volta sola per realizzazione: il test e la build
 vedono lo stesso sorgente.
 
 **Il criterio per dire «saturo» è l'idempotenza:** realizzata due volte, la seconda non fa niente,
@@ -507,6 +510,13 @@ che lo riempie; chi esegue chiede e applica.** È ciò che `main` fa già in dis
 `(Host "hello")` e `(Host-env "TAG" "")`: «il piano è una funzione dei suoi parametri, e i teoremi
 valgono per ogni valore». Il banco fa per una riga ciò che il runner fa per `main`.
 
+**Essere riempita è una proprietà del posto, non del tipo.** Si riempiono `main` e la riga del
+banco, cioè le radici da cui parte una realizzazione. Altrove una funzione è una funzione: passata
+a un'altra, non la riempie nessuno. Tutti i fatti entrano dalla radice, come `dagger.rkt` dice già
+dell'host («the user reads the host only through main's signature»). Per questo `(Answer q)` può
+ridursi al tipo della risposta: la domanda la legge chi lancia, dalla firma scritta, e nessuna
+libreria ha bisogno di vederla.
+
 ```racket
 (λ ((es (Answer (entries ".")))) (filter go? es))
 
@@ -537,9 +547,11 @@ Le tre risposte possibili alla stessa domanda, e perché questa: il fatto come v
 operazione (Pulumi) è un secondo linguaggio accanto al primo; vietarlo (Bazel) obbliga il mondo a
 prevedere ogni filtro. La funzione con il parametro tipato dice lo stadio senza aggiungere niente.
 
-Dubbi: una riga al prompt resta più lunga che in una shell; `,plan` su una funzione deve
-chiedere per mostrare il termine saturo («chiede e non fa», non più «non tocca»), e oggi niente
-distingue una domanda da un atto: hanno lo stesso `Cmd` (M4, §12.6).
+Dubbi: una riga al prompt resta più lunga che in una shell; un'intenzione insatura usata dentro
+un'altra va ridichiarata nei parametri di quella esterna, perché i posti vuoti non salgono da
+soli; `,plan` su una funzione deve chiedere per mostrare il termine saturo («chiede e non fa», non
+più «non tocca»), e oggi niente distingue una domanda da un atto: hanno lo stesso `Cmd` (M4,
+§12.6).
 
 ### 12.4 Chi esegue
 
@@ -586,3 +598,21 @@ Nessuno tocca il kernel.
 4. Due intenti che si contraddicono o si pestano (`IDEA.md` §4: se danno ⊥ erano due intenti).
 5. Gli atti senza prodotto, e ritirare un intento.
 6. Riallineare §1–§11, L2 e M1–M6 a queste frasi, a partire dalla parola «mondo».
+
+### 12.7 Come ci si arriva: fette che girano
+
+Una frase regge finché nessuno la mette contro un'altra; un design regge quando un pezzo di codice
+passa i test. Ogni fetta prova una decisione sul codice e finisce con i test verdi. Se una fetta
+non si riesce a scrivere senza violare una regola, è sbagliata la decisione, e si cambia lì.
+
+1. **Disegno dice che cosa produce** (§12.1). I generi degli effetti al posto del solo `export`;
+   `Want` e `Check` come descrizioni. Prova: i piani di `tests/golden` identici, byte per byte.
+2. **I bisogni come argomenti** (§12.1). L'evidenza, e le ricette 03 e 08 senza liste di nomi.
+   Prova: gli stessi piani, e `Before test? publish?` ancora con `auto`.
+3. **Il banco riempie una riga che è una funzione** (§12.3). Prova: righe al prompt in
+   `tests/banco.rkt`.
+4. **Il linguaggio di descrizioni dell'host**, e git come funzioni (§12.4). Prima una pagina di
+   design, poi il codice.
+5. **Un confine attraversato** (§12.2): host e Dagger nella stessa riga.
+
+Il codice di una fetta sta su un ramo suo e arriva qui con i test verdi.
