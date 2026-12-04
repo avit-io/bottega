@@ -490,8 +490,7 @@ descrive, sulla riga.
   dipende da nessun mondo. In parte c'è (`bottega/lib/paths`, `net`, i riferimenti a immagini), e
   una parte sta nel nucleo come debito.
 - BottegaOS è il mondo di ciò che sta agli indirizzi dell'host.
-- Sugli stessi indirizzi cadono ciò che un intento legge e tocca (`needs`, `touches`) e i permessi
-  di `IDEA.md`.
+- Sugli stessi indirizzi cadono ciò che un intento legge e tocca e i permessi di `IDEA.md`.
 
 Dubbi: esportare e reimportare la stessa cosa costa (una legge sui termini, dopo); due vocabolari
 dello stesso dominio nello stesso scope si pestano sui nomi (L5: nomi diversi, o sceglie il tipo
@@ -517,7 +516,16 @@ valgono per ogni valore». Il banco fa per una riga ciò che il runner fa per `m
 - Nessun tipo per «noto dopo» e nessuna operazione per lavorarlo: è una `λ`, il linguaggio stesso.
 - Nel corpo Scheme è intero: `es` è una lista, `c` un commit. La funzione si chiama anche con un
   valore dato a mano, quindi si prova senza toccare il mondo.
-- `(length (entries "."))` è rifiutata dal tipo, e il tipo della funzione dice che cosa legge.
+- `(length (entries "."))` è rifiutata dal tipo. Che cosa la riga legge lo dice la firma scritta;
+  la garanzia è del `Cmd` che chi esegue costruisce quando la riempie: la risposta trasformata se
+  il corpo rende un dato, un passo che dipende dalla risposta se rende un intento. La `λ` da sola è
+  pura, e il suo tipo lo dice. `(Answer q)` nomina la domanda, come `Host`: non è lui la garanzia.
+- Chi risponde è mondo per mondo (le righe di `Req` e il loro gestore); che cosa si fa della
+  risposta è uno solo, perché la funzione non sa chi ha risposto. La funzione non si manda al
+  mondo perché la valuti: servirebbe un linguaggio di interrogazione per ogni mondo.
+- Quando il corpo rende un intento, le storie del piano intero non si conoscono prima di chiedere.
+  È un limite accettato: dove il mondo entra, i teoremi si provano sulla funzione, per ogni valore
+  del parametro, e non sul piano intero.
 - Un parametro lo riempie una domanda o il prodotto di un altro intento: è la regola dei bisogni.
 - Un parametro la cui domanda dipende da uno precedente è permesso, e la profondità è il numero
   dei parametri scritti: non si ricorre attraverso il mondo. È il taglio di questo strato.
@@ -525,13 +533,13 @@ valgono per ogni valore». Il banco fa per una riga ciò che il runner fa per `m
   debiti), diventano domande come le altre.
 
 Le tre risposte possibili alla stessa domanda, e perché questa: il fatto come valore normale
-(Terraform; la prova di stamattina) toglie lo stadio dal tipo; un tipo esplicito con la sua
+(Terraform) toglie lo stadio dal tipo; un tipo esplicito con la sua
 operazione (Pulumi) è un secondo linguaggio accanto al primo; vietarlo (Bazel) obbliga il mondo a
 prevedere ogni filtro. La funzione con il parametro tipato dice lo stadio senza aggiungere niente.
 
-Dubbi: una riga al prompt resta più lunga che in una shell; `(Answer q)` si riduce al tipo della
-risposta, come `Host` a `Directory`, quindi informa chi esegue e non vieta altro; `,plan` su una
-funzione deve chiedere per mostrare il termine saturo («chiede e non fa», non più «non tocca»).
+Dubbi: una riga al prompt resta più lunga che in una shell; `,plan` su una funzione deve
+chiedere per mostrare il termine saturo («chiede e non fa», non più «non tocca»), e oggi niente
+distingue una domanda da un atto: hanno lo stesso `Cmd` (M4, §12.6).
 
 ### 12.4 Chi esegue
 
@@ -570,8 +578,11 @@ Nessuno tocca il kernel.
 
 ### 12.6 Che cosa resta, in ordine di quanto blocca
 
-1. Il linguaggio di descrizioni del mondo host.
-2. Un'identità comune tra mondi (un digest), per fare solo ciò che manca attraverso un confine.
-3. Due intenti che si contraddicono o si pestano (`IDEA.md` §4: se danno ⊥ erano due intenti).
-4. Gli atti senza prodotto, e ritirare un intento.
-5. Riallineare §1–§11, L2 e M1–M6 a queste frasi, a partire dalla parola «mondo».
+1. Il linguaggio di descrizioni del mondo host. È dove il controllo può rientrare un costruttore
+   alla volta (§9).
+2. Dire, riga per riga di `Req`, quali richieste sono domande: leggono e non fanno (M4). Senza,
+   `(Answer p)` accetta un atto.
+3. Un'identità comune tra mondi (un digest), per fare solo ciò che manca attraverso un confine.
+4. Due intenti che si contraddicono o si pestano (`IDEA.md` §4: se danno ⊥ erano due intenti).
+5. Gli atti senza prodotto, e ritirare un intento.
+6. Riallineare §1–§11, L2 e M1–M6 a queste frasi, a partire dalla parola «mondo».
