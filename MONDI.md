@@ -154,11 +154,11 @@ tutti i mondi. `shop.rkt` scrive i bersagli al contrario:
       (then (run (go "test" "./..."))
             (then (run (kubectl "apply" "-f" "k8s/")) skip)))
 ```
+
 `Precedes` del test e del push sull'apply li prova `auto`, su un piano che nessuno ha scritto. Un
 ciclo, o un bisogno che nessuno produce, non è una `Delivery`: la riga è rifiutata prima di ogni
 passo, e l'errore dice quale bersaglio non trova posto e quali sì:
 `no proof of (Holds (placed? (:: "test" nil)) "deploy")`.
-ciclo, o un bisogno che nessuno produce, non è una `Delivery`: la riga è rifiutata prima di ogni passo.
 
 **`bottega/lib/want.rkt` e `cookbook/mondi/lib/luogo.rkt`: chiedere e volere, una volta.** Un mondo
 è un valore, `(World D)`: come si chiede se una descrizione vale già, e come la si ottiene. `want`
