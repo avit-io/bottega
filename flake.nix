@@ -14,11 +14,19 @@
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
 
+      # What the checks and the site read: the language, its tests and book, Ocra, the site. Not the
+      # whole repository: flake.lock may be rewritten while the flake is evaluated, and a source that
+      # changes under evaluation stops Nix.
+      source = pkgs.lib.fileset.toSource {
+        root = ./.;
+        fileset = pkgs.lib.fileset.unions [ ./bottega ./tests ./book ./ocra ./doc ./logo.svg ];
+      };
+
       # The site, doc/: Scribble in the colours of Ocra. Every module it shows is checked by the
       # kernel while it is built, and the Emacs Lisp it shows is computed then (doc/common.rkt).
       site = pkgs.runCommand "bottega-site" { } ''
         export HOME=$TMPDIR
-        cp -r ${self} src && chmod -R u+w src && cd src
+        cp -r ${source} src && chmod -R u+w src && cd src
         export PLTCOLLECTS="$PWD:"
         ${pkgs.racket}/bin/racket ocra/main.rkt css > ocra.css
         ${pkgs.racket}/bin/raco scribble --htmls ++style ocra.css ++style doc/style.css \
@@ -34,7 +42,7 @@
       # Emacs: tests/elisp.rkt runs the code the Emacs Lisp backend generates.
       checks.${system}.tests = pkgs.runCommand "bottega-tests" { nativeBuildInputs = [ pkgs.emacs-nox ]; } ''
         export HOME=$TMPDIR
-        cp -r ${self} src && chmod -R u+w src && cd src
+        cp -r ${source} src && chmod -R u+w src && cd src
         PLTCOLLECTS="$PWD:" ${pkgs.racket}/bin/raco test tests/ bottega/core/primitives.rkt ocra/main.rkt
         touch $out
       '';
