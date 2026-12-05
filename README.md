@@ -57,12 +57,37 @@ nix flake check                     # gli stessi, da zero
   con una marca.
 - **`extern` e `builtin`** stanno solo in `bottega/lib`.
 
+## Verso Emacs
+
+Un modulo controllato si può compilare in Emacs Lisp:
+
+```
+racket -l bottega/elisp -- modulo.rkt nome > nome.el
+```
+
+Il modulo passa prima dal kernel, lo stesso di `raco make`: un errore o un `TODO` fermano la
+compilazione. Poi ogni `define` diventa una `defun` (`nome-x` per quelle del modulo, `nome--x` per
+quelle prese dalle librerie). Curry–Howard resta dov'è, nel controllo: si cancellano solo gli
+argomenti di tipo e i teoremi, che non calcolano nulla e finiscono, con il loro enunciato, nel
+commento in testa al file. Una prova che è un dato resta un valore.
+
+I valori sono quelli di Emacs, così il codice compilato e quello scritto a mano si parlano senza
+traduzioni: `Nat` è un intero, `Bool` è `t`/`nil`, `List` è una lista, `Maybe` è `nil` o una lista
+di un elemento, un altro costruttore è `(nome argomento …)`. `tests/elisp.rkt` fa calcolare a Emacs
+gli stessi fatti che `tests/elisp/esempi.rkt` dimostra, e controlla che il codice si compili senza
+un avviso.
+
+Che cosa si lascia: gli effetti (un modulo restituisce dati, e il codice di Emacs li esegue), la
+modifica dal vivo di una funzione, le chiamate in coda (Emacs Lisp non le garantisce), e per ora gli
+extern che non hanno ancora una traduzione (`re?`, `image-ref?`, `version≤?`, `show-ip`).
+
 ## Il repository
 
 | | |
 |---|---|
 | `bottega/core/` | il nucleo: kernel, elaborazione, universi, valutazione, stampa |
 | `bottega/check.rkt` | il controllo di un modulo, e `#lang bottega` (`language.rkt`) |
+| `bottega/elisp.rkt` | il backend Emacs Lisp: un modulo controllato, compilato |
 | `bottega/lib/` | il prelude e le librerie: testo, percorsi, rete, tempo, versioni |
 | `book/` | nove capitoli sui tipi dipendenti, con le soluzioni degli esercizi |
 | `tests/` | che cosa il nucleo accetta, che cosa rifiuta e perché |

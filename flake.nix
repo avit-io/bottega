@@ -18,7 +18,8 @@
       packages.${system} = storico.packages.${system};
 
       # nix flake check: the test suite, from scratch.
-      checks.${system}.tests = pkgs.runCommand "bottega-tests" { } ''
+      # Emacs: tests/elisp.rkt runs the code the Emacs Lisp backend generates.
+      checks.${system}.tests = pkgs.runCommand "bottega-tests" { nativeBuildInputs = [ pkgs.emacs-nox ]; } ''
         export HOME=$TMPDIR
         cp -r ${self} src && chmod -R u+w src && cd src
         PLTCOLLECTS="$PWD:" ${pkgs.racket}/bin/raco test tests/ bottega/core/primitives.rkt ocra/main.rkt
