@@ -237,23 +237,22 @@
 
 ;; --- defines ---
 
-(define fast                                      ; the accelerated library defines (eval.rkt)
+;; The accelerated library defines (eval.rkt): the arithmetic of Nat, as Emacs's integers do it.
+;; Another accelerated define is compiled from its body, as any other.
+(define fast
   (hasheq 'plus (λ (a b) `(+ ,a ,b)) 'monus (λ (a b) `(max 0 (- ,a ,b))) 'times (λ (a b) `(* ,a ,b))
-          'leq? (λ (a b) `(<= ,a ,b)) 'lt? (λ (a b) `(< ,a ,b)) 'nat-eq? (λ (a b) `(= ,a ,b))
-          'pow2 (λ (k) `(expt 2 ,k))))
+          'leq? (λ (a b) `(<= ,a ,b)) 'lt? (λ (a b) `(< ,a ,b)) 'nat-eq? (λ (a b) `(= ,a ,b))))
 
+;; The externs that have a translation: those of bottega/lib/text.rkt that a module written for
+;; Emacs needs. A module that uses another extern does not compile, and the error names it.
 (define externs                                   ; primitive → (params body)
   (hasheq '%concat '((a b) (concat a b))
           '%show '((n) (number-to-string n))
           '%contains? '((s x) (and (string-search x s) t))
           '%distinct? '((a b) (not (string= a b)))
-          '%trim '((s) (string-trim s))
           '%string-length '((s) (length s))
           '%substring '((s a b) (let* ((n (length s)) (a (min a n))) (substring s a (max a (min b n)))))
-          '%split '((s sep) (split-string s (regexp-quote sep)))
-          '%lines '((s) (let ((s (string-remove-suffix "\n" (string-remove-prefix "\n" s))))
-                          (if (string= s "") nil (split-string s "\n"))))
-          '%segment? '((s) (and (> (length s) 0) (not (string-search "/" s)) (not (member s '("." ".."))) t))))
+          '%split '((s sep) (split-string s (regexp-quote sep)))))
 
 (define (compile-global n)
   (define g (lookup n))

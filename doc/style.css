@@ -1,0 +1,34 @@
+/* Bottega's site in Ocra, like garzoncello's book: every colour and typeface is a token of
+   ocra.css, which comes first. Here we only say where things go. */
+body, .maincolumn, .main, .tocset, .tocview, .tocsub, .versionbox, .navsettop, .navsetbottom {
+  background: var(--surface); color: var(--ink); font-family: var(--font-serif);
+}
+.maincolumn { font-size: 19px; line-height: 31px; }
+h1, h2, h3, h4, .tocviewtitle, .tocviewlink, .tocviewselflink {
+  font-family: var(--font-display); color: var(--ink);
+}
+a, a:visited, .tocviewlink, .tocsubseclink { color: var(--syn-apply); }
+.tocviewselflink { background: var(--selection); }
+.stt, tt, code, .SVerbatim, .RktBlk, .SCodeFlow {
+  font-family: var(--font-mono); font-size: 0.85em;
+}
+.versionbox { display: none; }
+
+/* Code blocks and diagrams: the surface of the prompt. */
+.SVerbatim, .SCodeFlow {
+  background: var(--surface-sunken); color: var(--ink); line-height: 24px;
+  padding: var(--space-4) var(--space-6); overflow-x: auto; border: none;
+}
+
+/* Tables: the first row leads, with Ocra's second colour. */
+.boxed { background: var(--surface-raised); border: none; }
+.boxed td { padding: var(--space-1) var(--space-2); vertical-align: top; }
+.boxed tr:first-child td { background: var(--surface-lead); }
+
+.tocset, .navsettop, .navsetbottom, .nonavigation, .navleft, .navright, .nosearchform {
+  background: var(--surface-lead); color: var(--ink-muted);
+}
+.tocset { border-right: 3px solid var(--syn-apply); }
+.tocview, .tocsub, .tocviewlist, .tocsublist, .tocviewsublist { background: transparent; }
+.tocset .tocviewselflink { background: var(--surface-lead-strong); color: var(--ink); }
+h2, h3 { border-bottom: 2px solid var(--surface-lead-strong); padding-bottom: var(--space-1); }

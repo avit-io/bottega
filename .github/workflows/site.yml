@@ -1,0 +1,42 @@
+# The site, https://avit-io.github.io/bottega/: nix build .#site, then GitHub Pages.
+# The build is the one of nix flake check: every module the site shows is checked by the kernel,
+# and the Emacs Lisp it shows is computed while it is built.
+# It runs at every push on main, and by hand from Actions → site → Run workflow.
+name: site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages:    write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - name: build
+        run: nix build .#site --out-link result && cp -rL result site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url:  ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: deploy
+        id: deployment
+        uses: actions/deploy-pages@v4

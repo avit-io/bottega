@@ -3,8 +3,10 @@
 # Bottega
 
 Un linguaggio totale con tipi dipendenti, nella forma di Pie (*The Little Typer*), scritto in
-Racket. Qui c'è solo il linguaggio: il controllo dei tipi, la libreria di base e un libro per
-impararlo.
+Racket. Qui c'è solo il linguaggio: il controllo dei tipi, la libreria di base, un libro per
+impararlo, e una strada verso Emacs.
+
+Il sito è https://avit-io.github.io/bottega/.
 
 ```racket
 #lang bottega
@@ -29,7 +31,8 @@ Serve [Nix](https://nixos.org) con i flake.
 nix develop
 raco make book/03-functions.rkt     # un modulo si controlla compilandolo
 raco test tests/ ocra/main.rkt      # i test del linguaggio e di Ocra
-nix flake check                     # gli stessi, da zero
+nix flake check                     # gli stessi, da zero, e il sito
+nix build .#site                    # il sito, in result/index.html
 ```
 
 ## Il linguaggio
@@ -78,8 +81,14 @@ gli stessi fatti che `tests/elisp/esempi.rkt` dimostra, e controlla che il codic
 un avviso.
 
 Che cosa si lascia: gli effetti (un modulo restituisce dati, e il codice di Emacs li esegue), la
-modifica dal vivo di una funzione, le chiamate in coda (Emacs Lisp non le garantisce), e per ora gli
-extern che non hanno ancora una traduzione (`re?`, `image-ref?`, `version≤?`, `show-ip`).
+modifica dal vivo di una funzione, le chiamate in coda (Emacs Lisp non le garantisce), e gli extern
+senza traduzione. Ne hanno una soltanto quelli del testo che servono a chi scrive per Emacs
+(`concat`, `show`, `contains?`, `distinct?`, `string-length`, `substring`, `split`); un modulo che ne
+usa un altro non si compila, e l'errore dice quale.
+
+Chi lo usa è [Scalpello](https://github.com/avit-io/scalpello), un Emacs già configurato che scrive
+così i suoi pezzi: comandi, applicazioni, il modello di ciò che gira su un cluster. È lui che ha detto
+che cosa serviva qui, e nient'altro.
 
 ## Il repository
 
@@ -91,6 +100,7 @@ extern che non hanno ancora una traduzione (`re?`, `image-ref?`, `version≤?`, 
 | `bottega/lib/` | il prelude e le librerie: testo, percorsi, rete, tempo, versioni |
 | `book/` | nove capitoli sui tipi dipendenti, con le soluzioni degli esercizi |
 | `tests/` | che cosa il nucleo accetta, che cosa rifiuta e perché |
+| `doc/` | il sito, in Scribble: ogni modulo che mostra è controllato mentre si costruisce |
 | `ocra/` | Ocra, il sistema visivo: i colori come dati, e i temi che ne escono |
 | `tools/logo.rkt` | il logo, disegnato a puntini |
 

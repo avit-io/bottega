@@ -13,9 +13,22 @@
       # ponytail: x86_64-linux only; genAttrs over systems when needed.
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
+
+      # The site, doc/: Scribble in the colours of Ocra. Every module it shows is checked by the
+      # kernel while it is built, and the Emacs Lisp it shows is computed then (doc/common.rkt).
+      site = pkgs.runCommand "bottega-site" { } ''
+        export HOME=$TMPDIR
+        cp -r ${self} src && chmod -R u+w src && cd src
+        export PLTCOLLECTS="$PWD:"
+        ${pkgs.racket}/bin/racket ocra/main.rkt css > ocra.css
+        ${pkgs.racket}/bin/raco scribble --htmls ++style ocra.css ++style doc/style.css \
+          --dest out doc/bottega.scrbl
+        cp -r out/bottega $out
+      '';
     in {
       inherit (storico) lib nixosModules templates;
-      packages.${system} = storico.packages.${system};
+      # The site is this branch's; the rest is handed on from storico.
+      packages.${system} = storico.packages.${system} // { inherit site; };
 
       # nix flake check: the test suite, from scratch.
       # Emacs: tests/elisp.rkt runs the code the Emacs Lisp backend generates.
@@ -25,6 +38,7 @@
         PLTCOLLECTS="$PWD:" ${pkgs.racket}/bin/raco test tests/ bottega/core/primitives.rkt ocra/main.rkt
         touch $out
       '';
+      checks.${system}.site = site;
 
       # PLTCOLLECTS: the repository is the bottega collection, without raco pkg install.
       devShells.${system}.default = pkgs.mkShell {
