@@ -57,8 +57,16 @@
 
 (define (mask-of n) (take (erasure-mask (global-type (lookup n))) (global-arity n)))
 
-;; theorems and type formers compile to nothing
-(define (theorem? n) (proposition? (global-type (lookup n))))
+;; theorems and type formers compile to nothing. A theorem: its type is a proposition, or it ends in
+;; (So b), which is ⊤ or ⊥ whatever b is (So is a name of the core: no module redefines it).
+(define (theorem? n)
+  (define type (global-type (lookup n)))
+  (or (proposition? type)
+      (let loop ([v (force type)] [l 0])
+        (match v
+          [(vpi _ _ _ _ _) (loop (force (pi-codomain v (vvar l))) (+ l 1))]
+          [(vglob s _) (eq? (display-name s) 'So)]
+          [_ #f]))))
 (define (computes? n)
   (define g (lookup n))
   (and (memq (global-kind g) '(def con extern))
