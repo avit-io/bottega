@@ -72,6 +72,27 @@
   (and (memq (global-kind g) '(def con extern))
        (not (type-former? (global-type g)))))
 
+;; A call to a theorem does not run. In a total language a closed proof of (So b) or ⊤ can only be
+;; tt, and one of an equality only refl (canonicity): the call compiles to that value, and the
+;; proof's recursion, on a number as large as a buffer, never happens at run time.
+;; → (binders . value), or #f where the global is not such a theorem.
+;; ponytail: refl's own argument is 'prova; a pattern that took a value out of a refl would get it.
+(define (canonical-proof n)
+  (define g (lookup n))
+  (and g (eq? (global-kind g) 'def)
+       (let loop ([v (force (global-type g))] [l 0])
+         (match v
+           [(vpi _ _ _ _ _) (loop (force (pi-codomain v (vvar l))) (+ l 1))]
+           [(vglob s _)
+            (define value
+              (cond [(and (builtin 'tt) (or (eq? (display-name s) 'So) (builtin? s 'unit)))
+                     (construct (builtin 'tt) '())]
+                    [(and (builtin 'refl) (builtin? s 'eq))
+                     (construct (builtin 'refl) (for/list ([e (mask-of (builtin 'refl))] #:unless e) ''prova))]
+                    [else #f]))
+            (and value (cons l value))]
+           [_ #f]))))
+
 ;; --- names ---
 
 (define current-names (make-parameter #f))     ; internal name → Emacs Lisp symbol
@@ -121,7 +142,11 @@
      `(lambda (,(if (occurs? v b) v (string->symbol (format "_~a" v)))) ,b)]
     [(or (tmeta _) (timeta _)) (error 'elisp "an unsolved metavariable reached the compiler")]
     [_ (let-values ([(head args) (spine t)])
-         (compile-application head (map (λ (a) (compile-term a env)) args) env))]))
+         (define proof (and (tglob? head) (canonical-proof (tglob-name head))))
+         (if proof                                     ; its arguments are not even compiled
+             (for/fold ([b (cdr proof)]) ([_ (max 0 (- (car proof) (length args)))])
+               `(lambda (,(string->symbol (format "_~a" (fresh 'p)))) ,b))
+             (compile-application head (map (λ (a) (compile-term a env)) args) env)))]))
 
 (define (funcall-all f args)
   (for/fold ([f f]) ([a args]) `(funcall ,f ,a)))
@@ -224,6 +249,8 @@
           '%distinct? '((a b) (not (string= a b)))
           '%trim '((s) (string-trim s))
           '%string-length '((s) (length s))
+          '%substring '((s a b) (let* ((n (length s)) (a (min a n))) (substring s a (max a (min b n)))))
+          '%split '((s sep) (split-string s (regexp-quote sep)))
           '%lines '((s) (let ((s (string-remove-suffix "\n" (string-remove-prefix "\n" s))))
                           (if (string= s "") nil (split-string s "\n"))))
           '%segment? '((s) (and (> (length s) 0) (not (string-search "/" s)) (not (member s '("." ".."))) t))))

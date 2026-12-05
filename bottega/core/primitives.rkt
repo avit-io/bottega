@@ -19,7 +19,11 @@
           '%segment?  (list 1 (λ (s) (segment? s)))
           '%lines     (list 1 (λ (s) (string-split s "\n")))   ; the empty ends do not count: "a\nb\n" is two
           '%trim      (list 1 string-trim)
-          '%string-length (list 1 string-length)))
+          '%string-length (list 1 string-length)
+          ;; the part from a to b, both brought inside the string: never an error
+          '%substring (list 3 (λ (s a b) (let* ([n (string-length s)] [a (min a n)]) (substring s a (max a (min b n))))))
+          ;; the pieces between the separators, the empty ones too: "a|" is two, "" is one
+          '%split     (list 2 (λ (s sep) (let ([r (string-split s sep #:trim? #f)]) (if (null? r) (list "") r))))))
 
 ;; A regular expression matched against the whole string. A malformed pattern is a type error.
 (define (re? pattern s)

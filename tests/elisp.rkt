@@ -37,7 +37,12 @@
     ("(esempi-più-n 10 (list 1 2))" "(11 12)")
     ("(esempi-quante-a (list \"a\" \"b\" \"a\"))" "2")
     ("(esempi-saluta \"Emacs\")" "\"ciao Emacs\"")
-    ("(esempi-misura \"città\")" "5")))                ; f-misura: characters, not bytes
+    ("(esempi-misura \"città\")" "5")                  ; f-misura: characters, not bytes
+    ("(esempi-pezzi \"a|b|\")" "3")                     ; f-pezzi
+    ("(esempi-pezzi \"\")" "1")                         ; the empty text is one piece, in Racket and in Emacs
+    ("(esempi-mezzo \"città\")" "\"ittà\"")
+    ;; a proof in a value is tt, with no recursion: a million would end Emacs's stack otherwise
+    ("(esempi-fino-a 1000000)" "(limite 1000000 (tt))")))
 
 (define emacs (find-executable-path "emacs"))
 

@@ -57,5 +57,28 @@
 
 (claim f-misura (≡ (misura "città") 5))
 (define f-misura auto)
+; A proof inside a value: at run time it is tt, and the theorem's recursion on n never runs.
+(claim sempre (Π ((n Nat)) (So (≤? n n))))
+(define (sempre n)
+  (match n
+    (zero tt)
+    ((add1 k) (sempre k))))
+
+(record Limite
+  (n Nat)
+  (ok (So (≤? n n))))
+
+(claim fino-a (→ Nat Limite))
+(define (fino-a n) (limite n (sempre n)))
+
+(claim pezzi (→ String Nat))
+(define (pezzi s) (length (split s "|")))
+(claim mezzo (→ String String))
+(define (mezzo s) (substring s 1 99))
+
+(claim f-pezzi (≡ (pezzi "a|b|") 3))
+(define f-pezzi auto)
+(claim f-mezzo (≡ (mezzo "città") "ittà"))
+(define f-mezzo auto)
 (claim f-quante-a (≡ (quante-a (:: "a" (:: "b" (:: "a" nil)))) 2))
 (define f-quante-a auto)
