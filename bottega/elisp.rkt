@@ -115,7 +115,10 @@
     [(tstr s) s]
     [(tnum n) n]
     [(or (tpi _ _ _ _) (ttype _)) ''tipo]
-    [(tlam x _ body) (let ([v (fresh x)]) `(lambda (,v) ,(compile-term body (cons v env))))]
+    [(tlam x _ body)
+     (define v (fresh x))
+     (define b (compile-term body (cons v env)))
+     `(lambda (,(if (occurs? v b) v (string->symbol (format "_~a" v)))) ,b)]
     [(or (tmeta _) (timeta _)) (error 'elisp "an unsolved metavariable reached the compiler")]
     [_ (let-values ([(head args) (spine t)])
          (compile-application head (map (λ (a) (compile-term a env)) args) env))]))
@@ -220,6 +223,7 @@
           '%contains? '((s x) (and (string-search x s) t))
           '%distinct? '((a b) (not (string= a b)))
           '%trim '((s) (string-trim s))
+          '%string-length '((s) (length s))
           '%lines '((s) (let ((s (string-remove-suffix "\n" (string-remove-prefix "\n" s))))
                           (if (string= s "") nil (split-string s "\n"))))
           '%segment? '((s) (and (> (length s) 0) (not (string-search "/" s)) (not (member s '("." ".."))) t))))
@@ -285,7 +289,12 @@
 (define (module->elisp path feature)
   (call-with-checked-file path
     (λ ()
-      (define own (for/list ([x (module-declaration-order path)] #:when (lookup (scope-ref x))) (scope-ref x)))
+      ;; the module's own names: as written first, then those a declaration makes (a record's
+      ;; constructor and projections), in alphabetical order
+      (define written (module-declaration-order path))
+      (define made (sort (filter (λ (x) (not (memq x written))) (hash-keys (current-own)))
+                         string<? #:key symbol->string))
+      (define own (for/list ([x (append written made)] #:when (lookup (scope-ref x))) (scope-ref x)))
       (define theorems (filter (λ (n) (and (global-kind? n 'def) (theorem? n))) own))
       (define exported (filter (λ (n) (and (global-kind? n 'def) (computes? n) (not (theorem? n)))) own))
       (parameterize ([current-names (make-hasheq)]
@@ -342,7 +351,10 @@
 
 (define (atom-text x)
   (cond [(symbol? x) (symbol-text x)]
-        [(string? x) (string-append "\"" (string-replace (string-replace x "\\" "\\\\") "\"" "\\\"") "\"")]
+        [(string? x) (string-append "\""
+                                    (for/fold ([s x]) ([r '(("\\" "\\\\") ("\"" "\\\"") ("\n" "\\n") ("\t" "\\t"))])
+                                      (string-replace s (car r) (cadr r)))
+                                    "\"")]
         [(exact-integer? x) (number->string x)]
         [else (error 'elisp "cannot print ~s" x)]))
 

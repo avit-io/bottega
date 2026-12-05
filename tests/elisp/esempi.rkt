@@ -52,5 +52,10 @@
 (define f-primo auto)
 (claim f-più-n (≡ (più-n 10 (:: 1 (:: 2 nil))) (:: 11 (:: 12 nil))))
 (define f-più-n auto)
+(claim misura (→ String Nat))
+(define (misura s) (string-length s))
+
+(claim f-misura (≡ (misura "città") 5))
+(define f-misura auto)
 (claim f-quante-a (≡ (quante-a (:: "a" (:: "b" (:: "a" nil)))) 2))
 (define f-quante-a auto)

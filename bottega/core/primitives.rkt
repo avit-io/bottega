@@ -18,7 +18,8 @@
           '%version<=? (list 2 (λ (a b) (version<=? a b)))
           '%segment?  (list 1 (λ (s) (segment? s)))
           '%lines     (list 1 (λ (s) (string-split s "\n")))   ; the empty ends do not count: "a\nb\n" is two
-          '%trim      (list 1 string-trim)))
+          '%trim      (list 1 string-trim)
+          '%string-length (list 1 string-length)))
 
 ;; A regular expression matched against the whole string. A malformed pattern is a type error.
 (define (re? pattern s)

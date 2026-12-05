@@ -36,7 +36,8 @@
     ("(esempi-primo nil)" "nil")
     ("(esempi-più-n 10 (list 1 2))" "(11 12)")
     ("(esempi-quante-a (list \"a\" \"b\" \"a\"))" "2")
-    ("(esempi-saluta \"Emacs\")" "\"ciao Emacs\"")))
+    ("(esempi-saluta \"Emacs\")" "\"ciao Emacs\"")
+    ("(esempi-misura \"città\")" "5")))                ; f-misura: characters, not bytes
 
 (define emacs (find-executable-path "emacs"))
 
