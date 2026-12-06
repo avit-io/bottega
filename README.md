@@ -61,7 +61,10 @@ check` su quella, e le sue azioni sono fissate al commit.
   usa, e il `require` dice quale si intende, come in Racket: `(prefix-in p: m)`, `(only-in m x …)`,
   `(except-in m x …)`.
 - **Un `data` può essere aperto**: `(data T : … #:open)`, e un altro modulo gli aggiunge
-  costruttori con `(extend T …)`. Un `match` su un `data` aperto ha sempre il caso `_`.
+  costruttori con `(extend T …)`. Un `match` su un `data` aperto ha sempre il caso `_`. Un
+  costruttore aggiunto può nominare tipi definiti dopo `T` che contengono `T`: allora sono una
+  definizione sola, e `T` deve stare in posizione strettamente positiva anche nei loro campi (con le
+  `define` srotolate). È così che il piano di Scalpello contiene un'applicazione, che contiene piani.
 - **Un `data` dice se è una proposizione**: `(data ≤ : (→ Nat Nat Prop) …)`. Oggi `Prop` è `Type`
   con una marca.
 - **`extern` e `builtin`** stanno solo in `bottega/lib`.
@@ -94,6 +97,11 @@ modifica dal vivo di una funzione, e le chiamate in coda (Emacs Lisp non le gara
 (`concat`, `show`, `contains?`, `distinct?`, `string-length`, `substring`, `split`), e hanno tutti
 la loro traduzione.
 
+Per un prompt che parla bottega c'è `lisp/bottega-line.el`: una riga scritta dopo un modulo è
+dichiarazioni, controllate con lui, o un termine, di cui il kernel dà il tipo; `bottega-line-value`
+la calcola, e `bottega-show-value` riscrive come termine il valore che torna da Emacs Lisp, dove i
+tipi sono cancellati. È ciò che usa il banco di Scalpello.
+
 Chi lo usa è [Scalpello](https://github.com/avit-io/scalpello), un Emacs già configurato che scrive
 così i suoi pezzi: comandi, applicazioni, il modello di ciò che gira su un cluster. È lui che ha detto
 che cosa serviva qui, e nient'altro.
@@ -113,9 +121,11 @@ che cosa serviva qui, e nient'altro.
 ## I tentativi
 
 Sopra questo linguaggio sono state provate delle applicazioni: una shell, pipeline di build, un
-modello di configurazione, programmi interattivi. Non sono qui. Stanno nei rami, come tentativi:
-`storico` è l'ultimo stato in cui c'erano tutte. Il flake di questo ramo passa ancora le loro uscite
+modello di configurazione, programmi interattivi, ciascuna come un mondo suo. Qui non sono più: il
+ramo `storico` è l'ultimo stato in cui c'erano tutte, e il flake passa ancora le loro uscite
 (`lib.ponteggio`, `lib.banco`, `packages.bottega`) così come le dà `storico`, per chi le prende da qui.
+La shell e le pipeline sono rinate in Scalpello, il banco e disegno, come applicazioni di un mondo
+solo: un piano, un esecutore, e Emacs sotto.
 
 ## Racket
 
