@@ -1,9 +1,9 @@
 ;;; bottega-reader.el --- reading bottega, with positions  -*- lexical-binding: t -*-
 
 ;;; Commentary:
-;; Racket's read-syntax, for what bottega writes: lists in ( ) or [ ], strings, numbers,
+;; The reader, for what bottega writes: lists in ( ) or [ ], strings, numbers,
 ;; symbols, #:keywords, comments (; #| |# #;). Every datum comes with its position, so that an
-;; error stops at its line and column, as in raco make. Emacs's own reader cannot do this: it
+;; error stops at its line and column, as a compiler says it. Emacs's own reader cannot do this: it
 ;; gives no positions, and it reads nil, ?x and #:x as something else.
 
 ;;; Code:

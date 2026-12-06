@@ -14,46 +14,43 @@
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
 
-      # What the checks and the site read: the language, its tests and book, Ocra, the site. Not the
+      # What the checks and the site read: the language, its tests and book, the site. Not the
       # whole repository: flake.lock may be rewritten while the flake is evaluated, and a source that
       # changes under evaluation stops Nix.
       source = pkgs.lib.fileset.toSource {
         root = ./.;
-        fileset = pkgs.lib.fileset.unions [ ./bottega ./tests ./book ./ocra ./doc ./logo.svg ];
+        fileset = pkgs.lib.fileset.unions [ ./lisp ./bottega ./tests ./book ./doc ./tools ./logo.svg ./Makefile ];
       };
 
-      # The site, doc/: Scribble in the colours of Ocra. Every module it shows is checked by the
-      # kernel while it is built, and the Emacs Lisp it shows is computed then (doc/common.rkt).
-      site = pkgs.runCommand "bottega-site" { } ''
+      # The site, doc/: Scribble in the colours of Ocra. Every module it shows is checked by Emacs
+      # while it is built, and the Emacs Lisp it shows is computed then (doc/common.rkt). Racket is
+      # here for Scribble only.
+      site = pkgs.runCommand "bottega-site" { nativeBuildInputs = [ pkgs.racket pkgs.emacs-nox ]; } ''
         export HOME=$TMPDIR
         cp -r ${source} src && chmod -R u+w src && cd src
-        export PLTCOLLECTS="$PWD:"
-        ${pkgs.racket}/bin/racket ocra/main.rkt css > ocra.css
-        ${pkgs.racket}/bin/raco scribble --htmls ++style ocra.css ++style doc/style.css \
-          --dest out doc/bottega.scrbl
-        cp -r out/bottega $out
+        make site
+        cp -r _build/bottega $out
       '';
     in {
       inherit (storico) lib nixosModules templates;
       # The site is this branch's; the rest is handed on from storico.
       packages.${system} = storico.packages.${system} // { inherit site; };
 
-      # nix flake check: the test suite, from scratch.
-      # Emacs: tests/elisp.rkt runs the code the Emacs Lisp backend generates.
+      # nix flake check: lisp/ compiles without a warning, and the tests pass (make test), from
+      # scratch: the book, the cases of the core, the backend run by Emacs, the mode, Ocra.
       checks.${system} = {
         tests = pkgs.runCommand "bottega-tests" { nativeBuildInputs = [ pkgs.emacs-nox ]; } ''
           export HOME=$TMPDIR
           cp -r ${source} src && chmod -R u+w src && cd src
-          PLTCOLLECTS="$PWD:" ${pkgs.racket}/bin/raco test tests/ bottega/core/primitives.rkt ocra/main.rkt
+          make test
           touch $out
         '';
         inherit site;
       };
 
-      # PLTCOLLECTS: the repository is the bottega collection, without raco pkg install.
+      # Emacs for the language, Racket for the site.
       devShells.${system}.default = pkgs.mkShell {
-        packages = [ pkgs.racket ];
-        shellHook = ''export PLTCOLLECTS="$(git rev-parse --show-toplevel 2>/dev/null || pwd):"'';
+        packages = [ pkgs.emacs-nox pkgs.racket ];
       };
     };
 }

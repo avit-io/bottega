@@ -1,10 +1,10 @@
 ;;; bottega-elab.el --- the elaborator  -*- lexical-binding: t -*-
 
 ;;; Commentary:
-;; As elab.rkt (untrusted): from surface nodes to terms. It resolves names, inserts implicit
+;; The elaborator (untrusted): from surface nodes to terms. It resolves names, inserts implicit
 ;; arguments as metavariables, reads literals by their expected type and proves auto by
 ;; computation. Every term it produces is rechecked by the kernel (bottega-define.el).
-;; Where Racket returns two values, a cons is returned: (term . type).
+;; Where two values come out, they are a cons: (term . type).
 
 ;;; Code:
 

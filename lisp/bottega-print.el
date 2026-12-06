@@ -1,7 +1,7 @@
 ;;; bottega-print.el --- terms back to s-expressions  -*- lexical-binding: t -*-
 
 ;;; Commentary:
-;; As print.rkt: for error messages, TODO goals, the editor and the headers of compiled files.
+;; Printing terms: for error messages, TODO goals, the editor and the headers of compiled files.
 
 ;;; Code:
 

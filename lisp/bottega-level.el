@@ -1,10 +1,9 @@
 ;;; bottega-level.el --- universe levels  -*- lexical-binding: t -*-
 
 ;;; Commentary:
-;; As level.rkt. A level is a natural, or [lvar id k]: a variable plus k. A constraint x + k ≤ y + j
-;; is kept as val(x) - val(y) ≤ j - k, in a graph y → ((x . c) …). Racket keeps the graph in
-;; immutable hashes, so a snapshot is the graph itself; here it is alists, updated by copying the
-;; path that changes, for the same reason. The graphs are small: one declaration's constraints.
+;; Universe levels. A level is a natural, or [lvar id k]: a variable plus k. A constraint x + k ≤ y + j
+;; is kept as val(x) - val(y) ≤ j - k, in a graph y → ((x . c) …). The graph is alists, updated
+;; by copying the path that changes, so that a snapshot is the graph itself. The graphs are small: one declaration's constraints.
 
 ;;; Code:
 

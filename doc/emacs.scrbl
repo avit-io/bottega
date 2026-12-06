@@ -1,7 +1,7 @@
 #lang scribble/manual
 @(require "common.rkt")
 @(require racket/runtime-path)
-@(define-runtime-path stagioni "esempio-emacs.rkt")
+@(define-runtime-path stagioni "esempio-emacs.bot")
 
 @title[#:tag "emacs"]{Verso Emacs}
 
@@ -10,14 +10,16 @@ con tutte le sue correzioni; sul muro arrivava soltanto lo spolvero, i
 puntini lungo le linee del disegno, quanto bastava per dipingere. Ma il
 disegno sul muro era quello del cartone, perché era stato preso da lì.
 
-Un modulo di bottega si può portare in Emacs allo stesso modo:
+Bottega è scritto in Emacs Lisp, e un suo modulo arriva in Emacs allo
+stesso modo. In un file Emacs Lisp:
 
 @verbatim|{
-racket -l bottega/elisp -- modulo.rkt nome > nome.el
+(eval-when-compile (require 'bottega))
+(bottega-require "modulo.bot" nome)
 }|
 
-Il modulo passa prima dal kernel, lo stesso di @tt{raco make}: un errore
-o un @tt{TODO} fermano la compilazione. Poi ogni @tt{define} diventa una
+Quando il file si compila, il modulo passa dal kernel: un errore o un
+@tt{TODO} fermano la compilazione, alla riga del modulo. Poi ogni @tt{define} diventa una
 @tt{defun}. In Emacs arriva ciò che calcola; le prove restano in bottega,
 con il loro enunciato nel commento in testa al file, perché non calcolano
 niente. Ma restano vere del codice che è arrivato, perché sono state
@@ -32,7 +34,8 @@ passi si torna dove si era.
 @(checked stagioni)
 
 Ecco che cosa ne fa il backend, calcolato mentre questa pagina veniva
-costruita. Il teorema @tt{un-anno} non c'è: è nel commento in testa al
+costruita: è l'espansione di @tt{bottega-require}, e anche il file che
+scrive @tt{emacs --batch -l bottega -f bottega-batch-compile modulo.bot nome}. Il teorema @tt{un-anno} non c'è: è nel commento in testa al
 file, come enunciato.
 
 @(compiled stagioni "stagioni")
@@ -51,9 +54,17 @@ Il codice compilato e quello scritto a mano si parlano senza traduzioni:
 
 Gli argomenti di tipo si cancellano. Una prova che sta dentro un dato
 resta, ma come valore canonico: non si ricalcola mai mentre il programma
-gira. @tt{tests/elisp.rkt} fa calcolare a Emacs gli stessi fatti che
-@tt{tests/elisp/esempi.rkt} dimostra, e controlla che il codice si
-compili senza un avviso.
+gira. @tt{tests/bottega-test.el} fa calcolare a Emacs gli stessi fatti
+che @tt{tests/esempi.bot} dimostra, e controlla che il codice si compili
+senza un avviso.
+
+@section{Mentre si scrive}
+
+Un file @tt{.bot} si apre in @tt{bottega-mode}. A ogni pausa il modulo si
+controlla: gli errori e i @tt{TODO}, con le ipotesi e l'obiettivo,
+compaiono in flymake al loro posto; il tipo della dichiarazione sotto il
+cursore compare in eldoc. I moduli richiesti non si ricontrollano a ogni
+pausa: ciò che lasciano si ricorda finché non cambiano.
 
 @section{Che cosa si lascia}
 

@@ -1,9 +1,9 @@
 ;;; bottega-term.el --- terms, values, surface nodes, syntax  -*- lexical-binding: t -*-
 
 ;;; Commentary:
-;; The data of the checker, as term.rkt, ast.rkt and the syntax objects of Racket give them.
-;; Every node is a vector whose first slot is its tag: (bt-tvar 0) is [tvar 0], so that pcase
-;; takes it apart with `[tvar ,i] and equal compares it, as Racket's transparent structs.
+;; The data of the checker: terms, values, surface nodes, positions. Every node is a vector
+;; whose first slot is its tag: (bt-tvar 0) is [tvar 0], so that pcase takes it apart with
+;; `[tvar ,i] and equal compares it.
 ;;
 ;; Two things Emacs Lisp reads differently from bottega, settled here once:
 ;;   nil      is the empty list in Emacs; in bottega it is the constructor of List. The reader
@@ -69,8 +69,9 @@
 (bt-defnode vtype level)
 (bt-defnode vrigid level spine)
 (bt-defnode vflex meta spine)
-;; A global that does not reduce (yet). Its last slot remembers what forcing it gave: Racket
-;; keeps that in a weak table keyed by the value; a slot of the value itself costs nothing.
+;; A global that does not reduce (yet). Its last slot remembers what forcing it gave: a slot of
+;; the value itself costs nothing, where a weak table keyed by the value made Emacs collect
+;; garbage for 40% of the time.
 (defsubst bt-vglob (name spine) (vector 'vglob name spine nil))
 (defsubst bt-vglob-p (x) (and (vectorp x) (eq (aref x 0) 'vglob)))
 (defsubst bt-vglob-name (x) (aref x 1))
@@ -126,7 +127,7 @@
 (defun bt-id-p (s) (let ((e (bt-stx-e s))) (and e (symbolp e) (not (bt-keyword-p e)))))
 (defun bt-stx-sym (s) (bt-stx-e s))
 
-;;; --- the surface, after reading (ast.rkt): every node has its position in slot 1 ---
+;;; --- the surface, after reading: every node has its position in slot 1 ---
 
 (bt-defnode s-name loc sym)
 (bt-defnode s-lit loc value)
@@ -196,7 +197,7 @@
                                      (bt-s-match-clauses e))))
    (t nil)))
 
-;;; --- printing as Racket does: messages, goals and the generated headers say the same ---
+;;; --- printing as Racket does: messages, goals and the generated headers keep its notation ---
 
 (defun bt-write-string (s)
   (concat "\""

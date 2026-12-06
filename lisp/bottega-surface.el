@@ -1,8 +1,8 @@
 ;;; bottega-surface.el --- the surface: Scheme with types  -*- lexical-binding: t -*-
 
 ;;; Commentary:
-;; As surface.rkt: syntax comes in, surface nodes go out, positions kept on every node.
-;; Racket's syntax-parse patterns are tried here in the same order, by their shape.
+;; The surface: syntax comes in, surface nodes go out, positions kept on every node. The
+;; patterns of each form are tried in order, by their shape.
 
 ;;; Code:
 

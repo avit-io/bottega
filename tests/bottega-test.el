@@ -1,0 +1,284 @@
+;;; bottega-test.el --- bottega's tests  -*- lexical-binding: t -*-
+
+;;; Commentary:
+;; emacs --batch -Q -L lisp -l tests/bottega-test.el -f ert-run-tests-batch-and-exit
+;; (make test, from the repository)
+;;
+;;   the library and the book    every module checks; hover; acceleration agrees with the clauses
+;;   cases.txt                   what the core accepts, what it rejects and why
+;;   TODO and namespaces         goals with their context; what a module sees of another
+;;   the backend                 esempi.bot compiled: the code byte-compiles without a warning,
+;;                               and Emacs computes the facts the module proves
+;;   bottega-require             the same, from an Emacs Lisp file, and a broken proof stops it
+;;   bottega-mode                goals and errors in flymake at their place, the type in eldoc
+;;   Ocra                        tests/ocra-test.el: contrast, measured
+
+;;; Code:
+
+(require 'ert)
+(require 'cl-lib)
+(require 'flymake)
+(require 'bottega)
+
+(defconst bottega-test--dir (file-name-directory (or load-file-name buffer-file-name)))
+(defconst bottega-test--root (expand-file-name ".." bottega-test--dir))
+(defun bottega-test--file (name) (expand-file-name name bottega-test--root))
+
+(load (expand-file-name "ocra-test.el" bottega-test--dir) nil t)
+
+(defun bottega-test--message (thunk)
+  "nil if THUNK checks, else bottega's message."
+  (condition-case err (progn (funcall thunk) nil)
+    (bottega-error (cadr err))))
+
+(defun bottega-test--says (message text)
+  "MESSAGE contains TEXT."
+  (and message (string-search text message) t))
+
+;;;; The library and the book
+
+(defun bottega-test--book ()
+  (append (directory-files (bottega-test--file "book") t "^[0-9].*\\.bot\\'")
+          (directory-files (bottega-test--file "book/solutions") t "^[0-9].*\\.bot\\'")))
+
+(ert-deftest bottega-modules-check ()
+  ;; the library, the checks, the examples, and every chapter of the book with its solutions
+  (should (= (length (bottega-test--book)) 18))
+  (dolist (f (append (mapcar #'bottega-test--file
+                             '("bottega/lib/prelude.bot" "bottega/lib/text.bot" "tests/checks.bot"
+                               "tests/esempi.bot" "doc/assaggio.bot" "doc/esempio-emacs.bot"))
+                     (bottega-test--book)))
+    (should (equal (list f (bottega-test--message (lambda () (bottega-check-file f)))) (list f nil)))))
+
+(ert-deftest bottega-hover ()
+  ;; every declaration's type, for the editor
+  (should (member "successore : (→ Nat Nat)"
+                  (mapcar #'caddr (bottega-check-file (bottega-test--file "book/03-functions.bot"))))))
+
+(ert-deftest bottega-acceleration ()
+  ;; acceleration is trusted: on small numbers it agrees with the unary clauses
+  (bottega-with-checked nil (bottega-read-forms "(claim z Nat)\n(define z 0)" "<string>")
+    (dolist (op bottega--fast-operations)
+      (dotimes (a 7)
+        (dotimes (b 7)
+          (let ((tm (bottega--tglob (bottega--builtin (car op)))))
+            (dolist (x (take (cadr op) (list a b))) (setq tm (bottega--tapp tm (bottega--tnum x) 'e)))
+            (should (equal (list (car op) a b (bottega--reify 0 (bottega--evaluate nil tm)))
+                           (list (car op) a b (let ((bottega--accelerate nil))
+                                                (bottega--reify 0 (bottega--evaluate nil tm))))))))))))
+
+;;;; What the core accepts, what it rejects and why
+
+(ert-deftest bottega-cases ()
+  ;; ("accepts" SOURCE) or ("rejects" SOURCE PART-OF-THE-MESSAGE), from the prelude
+  (with-temp-buffer
+    (insert-file-contents (expand-file-name "cases.txt" bottega-test--dir))
+    (goto-char (point-min))
+    (let ((n 0))
+      (while (progn (skip-chars-forward " \n") (not (eobp)))
+        (let* ((c (read (current-buffer)))
+               (message (bottega-test--message (lambda () (bottega-check-string (cadr c))))))
+          (setq n (1+ n))
+          (if (equal (car c) "accepts")
+              (should (equal (list (cadr c) message) (list (cadr c) nil)))
+            (should (equal (list (cadr c) (caddr c) (bottega-test--says message (caddr c)))
+                           (list (cadr c) (caddr c) t))))))
+      (should (= n 76)))))
+
+;;;; TODO, and what a module sees of another
+
+(ert-deftest bottega-todo ()
+  (let ((m (bottega-test--message
+            (lambda ()
+              (bottega-check-string "(claim plus-zero (Π ((n Nat)) (≡ (+ n 0) n)))
+(define (plus-zero n)
+  (match n
+    (zero TODO)
+    ((add1 k) (cong add1 TODO))))")))))
+    (should (bottega-test--says m "TODO\n  n = 0 : Nat\n  ──────────\n  (≡ 0 0)"))
+    (should (bottega-test--says
+             m "<string>:5:25: TODO\n  k : Nat\n  n = (add1 k) : Nat\n  ──────────\n  (≡ (+ k 0) k)"))))
+
+(defun bottega-test--modules (files main)
+  "FILES: ((NAME . SOURCE) …) beside main.bot, whose source is MAIN: its message, or nil."
+  (let ((dir (make-temp-file "bottega" t)))
+    (unwind-protect
+        (progn
+          (dolist (f files) (with-temp-file (expand-file-name (car f) dir) (insert (cdr f))))
+          (with-temp-file (expand-file-name "main.bot" dir) (insert main))
+          (bottega-test--message (lambda () (bottega-check-file (expand-file-name "main.bot" dir)))))
+      (delete-directory dir t))))
+
+(defconst bottega-test--account
+  '("account.bot" . "(record Account (id Nat))\n(claim one Account)\n(define one (account 1))\n(data Color (red))\n"))
+(defconst bottega-test--engine '("engine.bot" . "(record Service (port Nat))\n"))
+(defconst bottega-test--os '("lib.bot" . "(record Service (port Nat))\n"))
+(defconst bottega-test--other '("other.bot" . "(claim one Nat)\n(define one 1)\n"))
+
+(defun bottega-test--two-services (req ty con)
+  (bottega-test--modules
+   (list bottega-test--engine bottega-test--os)
+   (format "(require \"engine.bot\" %s)\n(claim s %s)\n(define s (%s 8080))\n" req ty con)))
+
+(ert-deftest bottega-namespaces ()
+  ;; a module sees what it requires; its own definitions hide the imported ones; a name two
+  ;; imports define differently is ambiguous where it is used
+  (should-not (bottega-test--modules (list bottega-test--account) "(require \"account.bot\")
+(claim account Nat)\n(define account 7)
+(claim seven (≡ account 7))\n(define seven refl)
+(claim still-one (≡ (Account.id one) 1))\n(define still-one refl)\n"))
+  (should (bottega-test--says
+           (bottega-test--modules (list bottega-test--account)
+                                  "(require \"account.bot\")\n(data Color (blue))\n(claim c Color)\n(define c 5)\n")
+           "expected Color, found Nat"))
+  (should (bottega-test--says (bottega-test--two-services "\"lib.bot\"" "Service" "service")
+                              "Service is ambiguous: engine.bot, lib.bot"))
+  (should-not (bottega-test--two-services "(prefix-in os: \"lib.bot\")" "os:Service" "os:service"))
+  (should-not (bottega-test--two-services "(only-in \"lib.bot\")" "Service" "service"))
+  (should-not (bottega-test--modules
+               (list bottega-test--engine bottega-test--os)
+               "(require \"lib.bot\" (except-in \"engine.bot\" Service service))\n(claim s Service)\n(define s (service 8080))\n"))
+  (should (bottega-test--says
+           (bottega-test--modules nil "(claim x Nat)\n(define x 1)\n(claim x Nat)\n(define x 2)\n")
+           "x is already defined"))
+  (should-not (bottega-test--modules (list bottega-test--account bottega-test--other)
+                                     "(require \"account.bot\" \"other.bot\")\n(claim two Nat)\n(define two 2)\n"))
+  (should (bottega-test--says
+           (bottega-test--modules (list bottega-test--account bottega-test--other)
+                                  "(require \"account.bot\" \"other.bot\")\n(claim two Nat)\n(define two (+ one one))\n")
+           "one is ambiguous: account.bot, other.bot"))
+  (should (bottega-test--says
+           (bottega-test--modules (list bottega-test--account) "(claim o Account)\n(define o (account 1))\n")
+           "unknown name: Account")))
+
+(ert-deftest bottega-first-line ()
+  ;; a module starts as it likes: a mode line, or the #lang line of the modules of old
+  (should-not (bottega-test--modules nil ";;; main.bot  -*- mode: bottega -*-\n(claim n Nat)\n(define n 1)\n"))
+  (should-not (bottega-test--modules nil "#lang bottega\n(claim n Nat)\n(define n 1)\n")))
+
+;;;; The backend
+
+;; Emacs's answer to each application, as Emacs prints it, and the fact of esempi.bot it agrees with.
+(defconst bottega-test--probes
+  '(("(esempi-profondità (list 'coppia (list 'ocra) (list 'coppia (list 'terra 3) (list 'ocra))))" "5")
+    ("(esempi-pari? 7)" "nil")                         ; f-pari: false
+    ("(esempi-somma (list 1 2 39))" "42")
+    ("(esempi-primo (list \"x\" \"y\"))" "(\"x\")")     ; f-primo: (just "x")
+    ("(esempi-primo nil)" "nil")
+    ("(esempi-più-n 10 (list 1 2))" "(11 12)")
+    ("(esempi-quante-a (list \"a\" \"b\" \"a\"))" "2")
+    ("(esempi-saluta \"Emacs\")" "\"ciao Emacs\"")
+    ("(esempi-misura \"città\")" "5")                  ; f-misura: characters, not bytes
+    ("(esempi-pezzi \"a|b|\")" "3")                     ; f-pezzi
+    ("(esempi-pezzi \"\")" "1")                         ; the empty text is one piece
+    ("(esempi-mezzo \"città\")" "\"ittà\"")
+    ("(esempi-coppie (list 1 2))" "((0 1) (0 2))")    ; f-coppie: a partial application
+    ;; a proof in a value is tt, with no recursion: a million would end Emacs's stack otherwise
+    ("(esempi-fino-a 1000000)" "(limite 1000000 (tt))")))
+
+(defun bottega-test--probe ()
+  (dolist (p bottega-test--probes)
+    (should (equal (list (car p) (format "%S" (eval (car (read-from-string (car p))) t)))
+                   p))))
+
+(defun bottega-test--forget-esempi ()
+  (dolist (s (apropos-internal "\\`esempi-")) (fmakunbound s))
+  (setq features (delq 'esempi features)))
+
+(ert-deftest bottega-backend ()
+  (let* ((text (bottega-module->elisp (bottega-test--file "tests/esempi.bot") "esempi"))
+         (dir (make-temp-file "bottega" t))
+         (el (expand-file-name "esempi.el" dir)))
+    (unwind-protect
+        (progn
+          ;; the theorems are listed, as written, and left out of the code
+          (should (string-search ";;   f-somma : (≡ (somma (:: 1 (:: 2 (:: 39 nil)))) 42)" text))
+          (should-not (string-search "(defun esempi-f-somma" text))
+          ;; type arguments are erased: List is a list, ++ takes two arguments
+          (should (string-search "(defun esempi-primo (a_" text))
+          (should-not (string-search "'tipo (car" text))
+          ;; the code byte-compiles without a warning, and computes what the module proves
+          (let ((coding-system-for-write 'utf-8-unix)) (with-temp-file el (insert text)))
+          (let ((byte-compile-error-on-warn t)) (should (byte-compile-file el)))
+          (bottega-test--forget-esempi)
+          (load (concat el "c") nil t)
+          (bottega-test--probe))
+      (bottega-test--forget-esempi)
+      (delete-directory dir t))))
+
+(ert-deftest bottega-backend-todo ()
+  ;; a module with a TODO does not compile
+  (let* ((dir (make-temp-file "bottega" t)) (file (expand-file-name "buco.bot" dir)))
+    (unwind-protect
+        (progn
+          (with-temp-file file (insert "(claim n Nat)\n(define n TODO)\n"))
+          (should (bottega-test--says
+                   (bottega-test--message (lambda () (bottega-module->elisp file "buco"))) "TODO")))
+      (delete-directory dir t))))
+
+;;;; bottega-require: the module's defines, in an Emacs Lisp file
+
+(ert-deftest bottega-require ()
+  (let ((dir (make-temp-file "bottega" t))
+        (bottega-cache-directory nil))
+    (unwind-protect
+        (progn
+          (copy-file (expand-file-name "esempi-use.el" bottega-test--dir) (expand-file-name "esempi-use.el" dir))
+          (copy-file (expand-file-name "esempi.bot" bottega-test--dir) (expand-file-name "esempi.bot" dir))
+          (let ((byte-compile-error-on-warn t))
+            (should (byte-compile-file (expand-file-name "esempi-use.el" dir))))
+          (bottega-test--forget-esempi)
+          (load (expand-file-name "esempi-use.elc" dir) nil t)
+          (bottega-test--probe)
+          (should (string-prefix-p "f-" (car (get 'esempi 'bottega-theorems))))
+          ;; a broken proof stops the compilation
+          (with-temp-file (expand-file-name "esempi.bot" dir)
+            (insert-file-contents (expand-file-name "esempi.bot" bottega-test--dir))
+            (goto-char (point-max))
+            (insert "\n(claim wrong (≡ (somma (list 1 2)) 4))\n(define wrong refl)\n"))
+          (should-not (let ((byte-compile-error-on-warn nil) (inhibit-message t))
+                        (byte-compile-file (expand-file-name "esempi-use.el" dir)))))
+      (bottega-test--forget-esempi)
+      (delete-directory dir t))))
+
+;;;; bottega-mode: goals and errors in flymake at their place, the type in eldoc
+
+(ert-deftest bottega-mode ()
+  (let* ((dir (make-temp-file "bottega" t)) (f (expand-file-name "prova.bot" dir)))
+    (cl-flet ((diagnostics () (let (ds) (bottega-flymake (lambda (x &rest _) (setq ds x))) ds))
+              (at (d) (list (line-number-at-pos (flymake-diagnostic-beg d))
+                            (save-excursion (goto-char (flymake-diagnostic-beg d)) (current-column)))))
+      (unwind-protect
+          (progn
+            (with-temp-file f (insert ";;; prova.bot  -*- mode: bottega -*-
+(claim plus-zero (Π ((n Nat)) (≡ (+ n 0) n)))
+(define (plus-zero n)
+  (match n
+    (zero TODO)
+    ((add1 k) (cong add1 TODO))))
+"))
+            (find-file f)
+            (should (eq major-mode 'bottega-mode))
+            (let ((ds (diagnostics)))
+              (should (= (length ds) 2))
+              (should (equal (at (car ds)) '(5 10)))
+              (should (string-search "(≡ 0 0)" (flymake-diagnostic-text (car ds))))
+              (should (equal (at (cadr ds)) '(6 25)))
+              (should (string-search "k : Nat" (flymake-diagnostic-text (cadr ds))))
+              (should-not (string-search "(≡ 0 0)" (flymake-diagnostic-text (cadr ds)))))
+            (goto-char (point-min)) (search-forward "(zero TODO") (replace-match "(zero refl")
+            (search-forward "(cong add1 TODO") (replace-match "(cong add1 (plus-zero k)")
+            (should-not (diagnostics))
+            (search-backward "(define")
+            (let (doc) (bottega-eldoc (lambda (s &rest _) (setq doc s)))
+              (should (equal doc "plus-zero : (Π ((n Nat)) (≡ (+ n 0) n))")))
+            (goto-char (point-max)) (insert "(claim two Nat)\n(define two true)\n")
+            (let ((ds (diagnostics)))
+              (should (= (length ds) 1))
+              (should (equal (at (car ds)) '(8 12)))
+              (should (string-search "true: expected Nat, found Bool" (flymake-diagnostic-text (car ds))))))
+        (when (get-file-buffer f)
+          (with-current-buffer (get-file-buffer f) (set-buffer-modified-p nil) (kill-buffer)))
+        (delete-directory dir t)))))
+
+;;; bottega-test.el ends here

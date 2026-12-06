@@ -3,7 +3,7 @@
 @; il sito si costruisce, e il codice Emacs Lisp che se ne ricava è calcolato allora (common.rkt).
 @(require "common.rkt")
 @(require racket/runtime-path)
-@(define-runtime-path assaggio "assaggio.rkt")
+@(define-runtime-path assaggio "assaggio.bot")
 
 @title{Bottega}
 
@@ -18,7 +18,7 @@ l'avesse controllato.
 
 Bottega è un linguaggio fatto così. È un linguaggio totale con tipi
 dipendenti, nella forma di Pie, il linguaggio di @italic{The Little
-Typer}, scritto in Racket: le proposizioni sono tipi e le prove sono
+Typer}, scritto in Emacs Lisp: le proposizioni sono tipi e le prove sono
 programmi, e un kernel piccolo ricontrolla ogni termine prima che esca.
 Un programma che si accetta finisce sempre, e ciò che dice di sé è vero.
 
@@ -35,14 +35,16 @@ questo, ed è stato controllato mentre questa pagina veniva costruita:
 
 @bold{Provarlo.}
 
-Serve @hyperlink["https://nixos.org"]{Nix} con i flake.
+Serve Emacs, 29 o più recente; Racket solo per costruire questo sito.
 
 @verbatim|{
-nix develop
-raco make book/03-functions.rkt     # un modulo si controlla compilandolo
-raco test tests/ ocra/main.rkt      # i test del linguaggio e di Ocra
+make check M=book/03-functions.bot  # un modulo si controlla
+make test                           # i test del linguaggio e di Ocra
 nix flake check                     # gli stessi, da zero, e questo sito
 }|
+
+In Emacs, un file @tt{.bot} si apre in @tt{bottega-mode}: gli errori e i
+@tt{TODO} compaiono al loro posto mentre si scrive (@secref["emacs"]).
 
 @table-of-contents[]
 

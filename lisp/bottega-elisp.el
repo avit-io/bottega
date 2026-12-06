@@ -1,9 +1,8 @@
 ;;; bottega-elisp.el --- a checked module, compiled to Emacs Lisp  -*- lexical-binding: t -*-
 
 ;;; Commentary:
-;; As elisp.rkt, line for line: its defines become defuns, the type arguments and the theorems
-;; are erased, the values are Emacs's own. The text it writes is the same as Racket's, so the
-;; two backends can be compared on every module.
+;; The Emacs Lisp backend: defines become defuns, the type arguments and the theorems are
+;; erased, the values are Emacs's own.
 ;;
 ;; The code is built as data and printed. Emacs's nil is both a symbol and the empty list: the
 ;; code says `bt-el-nil' where it means the symbol (false, an empty list as a value), and nil
@@ -291,7 +290,7 @@
             (nreverse acc)))))
 
 (defun bottega-module->elisp (path feature)
-  "The Emacs Lisp text of the module at PATH, as FEATURE: what elisp.rkt writes."
+  "The Emacs Lisp text of the module at PATH, as FEATURE."
   (let* ((forms (bt-read-module-forms path))
          (r (cdr (bottega-with-checked (bt-normal path) forms (bt-module-forms forms feature)))))
     (bt-elisp-text (file-name-nondirectory path) feature (car r) (cdr r))))
@@ -300,7 +299,7 @@
   (concat
    (format ";;; %s.el --- compiled by bottega from %s  -*- lexical-binding: t; coding: utf-8 -*-\n\n" feature file)
    ";;; Commentary:\n"
-   (format ";; Generated: do not edit. Edit %s and compile it again with\n;;   racket -l bottega/elisp -- %s %s\n" file file feature)
+   (format ";; Generated: do not edit. Edit %s and compile it again with\n;;   emacs --batch -l bottega -f bottega-batch-compile %s %s\n" file file feature)
    ";; Every definition was checked by bottega's kernel before being compiled; types are erased.\n"
    (if (null theorems)
        ""
@@ -310,7 +309,7 @@
    (mapconcat #'bt-show-elisp forms "\n\n")
    (format "\n\n(provide '%s)\n;;; %s.el ends here\n" feature feature)))
 
-;;; --- printing Emacs Lisp, as elisp.rkt prints it ---
+;;; --- printing Emacs Lisp ---
 
 (defun bt-symbol-text (s)
   (let ((str (symbol-name s)) (i -1))
@@ -357,6 +356,16 @@
   (cond ((eq x bt-el-nil) nil)
         ((consp x) (cons (bt-el-real (car x)) (bt-el-real (cdr x))))
         (t x)))
+
+(defun bottega-batch-check ()
+  "Check the modules named on the command line; on the first that fails, exit with 1.
+emacs --batch -l bottega -f bottega-batch-check MODULE..."
+  (while command-line-args-left
+    (let ((module (pop command-line-args-left)))
+      (condition-case err
+          (progn (bottega-check-file (expand-file-name module))
+                 (message "%s: checked" module))
+        (bottega-error (message "%s" (bt-error-message err)) (kill-emacs 1))))))
 
 (defun bottega-batch-compile ()
   "emacs --batch -l bottega -f bottega-batch-compile MODULE FEATURE: the text, on standard output."

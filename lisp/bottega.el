@@ -4,9 +4,9 @@
 ;; Package-Requires: ((emacs "29.1"))
 
 ;;; Commentary:
-;; Bottega, checked and compiled by Emacs itself. The checker is the one of check.rkt, ported
-;; form for form (bottega-term … bottega-check), and so is the Emacs Lisp backend
-;; (bottega-elisp). What Racket gave around them is here:
+;; Bottega, checked and compiled by Emacs itself: the checker (bottega-term … bottega-check) and
+;; the Emacs Lisp backend (bottega-elisp). They were first written in Racket and ported form
+;; for form; that implementation is in the repository's history. Around them:
 ;;
 ;;   `bottega-require'  in an Emacs Lisp file, a bottega module's defines as defuns. The module
 ;;                      is checked when the file is compiled (or loaded uncompiled): an error, a
@@ -15,10 +15,10 @@
 ;;   `bottega-mode'     the module's buffer: errors and TODO goals in flymake, at their place;
 ;;                      the type of the declaration at point in eldoc.
 ;;   batch              emacs --batch -l bottega -f bottega-batch-compile MODULE FEATURE
-;;                      writes what racket -l bottega/elisp wrote, byte for byte.
+;;                      writes the module's Emacs Lisp, as a file.
 ;;
 ;; A module is a file of bottega: the same syntax as #lang bottega, without the #lang line (a
-;; mode line is the custom), in a .bot file. A .rkt with #lang bottega is read as well.
+;; mode line is the custom), in a .bot file. A #lang line, if there is one, is skipped.
 
 ;;; Code:
 
@@ -31,7 +31,7 @@
 
 (defvar bottega-cache-directory
   (expand-file-name "bottega/" (or (getenv "XDG_CACHE_HOME") (expand-file-name "~/.cache")))
-  "Where `bottega-require' keeps what it expanded, as Racket keeps compiled/: a module
+  "Where `bottega-require' keeps what it expanded: a module
 that has not changed, with its requires and bottega itself, is not checked again.
 nil: nowhere.")
 

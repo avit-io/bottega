@@ -1,7 +1,7 @@
 ;;; bottega-define.el --- declarations: data, define, extern, builtin  -*- lexical-binding: t -*-
 
 ;;; Commentary:
-;; As define.rkt. A define is checked in three steps: its clauses (patterns, then the body,
+;; Declarations. A define is checked in three steps: its clauses (patterns, then the body,
 ;; rechecked by the kernel), their coverage, and termination. Data are checked for universe
 ;; levels and strict positivity.
 

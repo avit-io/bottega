@@ -1,20 +1,18 @@
 ;;; bottega-check.el --- checking a module, and the modules it requires  -*- lexical-binding: t -*-
 
 ;;; Commentary:
-;; As check.rkt: the prelude, then the requires (each module once, from its source), then the
-;; declarations in order. The modules in a lib directory of a collection are the standard
+;; Checking a module: the prelude, then the requires (each module once, from its source), then
+;; the declarations in order. The modules in a lib directory of a collection are the standard
 ;; library: only there are extern and builtin allowed.
 ;;
-;; What Racket gave and is rebuilt here:
 ;;   - where a require leads: a relative path, or a collection path (bottega/lib/text) found
-;;     under `bottega-collection-roots', as PLTCOLLECTS does;
+;;     under `bottega-collections' or `bottega-collection-roots';
 ;;   - the order of checking, and a module required twice checked once;
 ;;   - worlds: what the requires of a module leave behind is kept, keyed by those modules and
-;;     their modification times, and a module is checked in a copy of it. Racket rechecks every
-;;     dependency from its source at every check (check.rkt says so, a ponytail); an editor that
-;;     checks at every pause cannot. A world is the state after loading modules in an order, so
-;;     the state a module is checked in is the same as without the cache: same internal names,
-;;     same numbers, same compiled code.
+;;     their modification times, and a module is checked in a copy of it: an editor that checks
+;;     at every pause cannot check every dependency again. A world is the state after loading
+;;     modules in an order, so the state a module is checked in is the same as without the
+;;     cache: same internal names, same numbers, same compiled code.
 
 ;;; Code:
 
@@ -29,16 +27,16 @@
   "The repository: the bottega collection is its bottega directory.")
 
 (defvar bottega-collection-roots (list bottega-root)
-  "Directories that hold collections: bottega/lib/text is ROOT/bottega/lib/text.rkt.")
+  "Directories that hold collections: bottega/lib/text is ROOT/bottega/lib/text.bot.")
 
-(defvar bottega-extensions '(".bot" ".rkt") "What a module file may end in.")
+(defvar bottega-extensions '(".bot") "What a module file may end in.")
 
 (defvar bottega-collections nil
   "Collections by name: ((\"scalpello\" . DIRECTORY) …). (require scalpello/affresco/app) is
 DIRECTORY/affresco/app.bot, wherever the directory is and whatever it is called. Looked at
 before `bottega-collection-roots'.")
 
-(defun bt-prelude-path () (expand-file-name "bottega/lib/prelude.rkt" bottega-root))
+(defun bt-prelude-path () (expand-file-name "bottega/lib/prelude.bot" bottega-root))
 (defun bt-normal (p) (expand-file-name p))
 (defun bt-prelude-p (path) (and path (string= (bt-normal path) (bt-normal (bt-prelude-path)))))
 

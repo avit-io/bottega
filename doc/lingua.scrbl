@@ -18,10 +18,9 @@ una pagina.
         Un kernel ricontrolla ogni termine; i controlli intorno a lui
         (livelli, positività, copertura, terminazione) sono fidati quanto
         lui.}
-  @item{@bold{Si controlla compilando.} Un errore ferma @tt{raco make}
-        alla sua riga, e DrRacket o racket-langserver lo mostrano
-        nell'editor, con il tipo di ogni dichiarazione al passaggio del
-        mouse.}
+  @item{@bold{Si controlla compilando.} Un errore ferma la compilazione
+        alla sua riga, e @tt{bottega-mode} lo mostra nell'editor mentre si
+        scrive, con il tipo della dichiarazione sotto il cursore.}
   @item{@bold{@tt{TODO}}, come in Pie: un buco nel corpo. Il kernel
         stampa le ipotesi che si hanno e l'obiettivo da raggiungere.}
   @item{@bold{@tt{auto}} dimostra ciò che si decide calcolando.}
@@ -49,12 +48,10 @@ una pagina.
 @section{Il repository}
 
 @headed-table['("Dove" "Che cosa c'è")
- (list @tt{bottega/core/} "il nucleo: kernel, elaborazione, universi, valutazione, stampa")
- (list @tt{bottega/check.rkt} @elem{il controllo di un modulo, e @tt{#lang bottega}})
- (list @tt{bottega/elisp.rkt} @elem{il backend Emacs Lisp (@secref["emacs"])})
+ (list @tt{lisp/} @elem{il nucleo (kernel, elaborazione, universi, valutazione, stampa), il controllo di un modulo, il backend Emacs Lisp (@secref["emacs"]) e @tt{bottega-mode}, in Emacs Lisp})
  (list @tt{bottega/lib/} "il prelude e il testo")
  (list @tt{book/} "nove capitoli sui tipi dipendenti, con le soluzioni degli esercizi")
  (list @tt{tests/} "che cosa il nucleo accetta, che cosa rifiuta e perché")
- (list @tt{ocra/} "Ocra, il sistema visivo: i colori come dati, e i temi che ne escono")
+ (list @tt{lisp/bottega-ocra.el} "Ocra, il sistema visivo: i colori come dati, e i temi che ne escono")
  (list @tt{doc/} "questo sito")
- (list @tt{tools/logo.rkt} "il logo, disegnato a puntini")]
+ (list @tt{tools/logo.el} "il logo, disegnato a puntini")]

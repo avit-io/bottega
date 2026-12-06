@@ -1,7 +1,7 @@
 ;;; bottega-unify.el --- unification, and the kernel  -*- lexical-binding: t -*-
 
 ;;; Commentary:
-;; As unify.rkt and kernel.rkt. Unification of values at level l: without metavariables it is the
+;; Unification, and the kernel. Unification of values at level l: without metavariables it is the
 ;; kernel's conversion check. Metavariables are solved by Miller pattern unification. The kernel
 ;; is the only trusted part of checking: it rechecks every elaborated term.
 

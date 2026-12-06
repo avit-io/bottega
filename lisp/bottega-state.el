@@ -1,8 +1,8 @@
 ;;; bottega-state.el --- the checker's state  -*- lexical-binding: t -*-
 
 ;;; Commentary:
-;; As state.rkt: errors with positions, globals, builtins and metavariables. Racket's parameters
-;; are special variables here, bound with let: the same dynamic extent.
+;; The checker's state: errors with positions, globals, builtins and metavariables, in special
+;; variables bound with let.
 ;;
 ;; One change: a global's info is never mutated in place, a new global replaces it in the table.
 ;; The tables of a checked module can then be shared by copying them (bottega-check.el, worlds).
@@ -13,7 +13,7 @@
 
 ;;; --- errors ---
 
-;; data: (message where), where a srcloc or nil. A unify failure is not an error: as in Racket,
+;; data: (message where), where a srcloc or nil. A unify failure is not an error:
 ;; where it is a struct that is raised, a handler for errors does not catch it.
 (define-error 'bottega-error "bottega")
 (define-error 'bottega-no-claim "bottega" 'bottega-error)   ; data: (message where name body)

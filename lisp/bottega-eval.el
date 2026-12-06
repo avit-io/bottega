@@ -1,7 +1,7 @@
 ;;; bottega-eval.el --- evaluation, normalization by evaluation  -*- lexical-binding: t -*-
 
 ;;; Commentary:
-;; As eval.rkt, with primitives.rkt. A define applied is a vglob, unfolded by force when its head
+;; Evaluation, and the primitives. A define applied is a vglob, unfolded by force when its head
 ;; is needed (lazy δ), and what force computed is remembered for that very value.
 
 ;;; Code:

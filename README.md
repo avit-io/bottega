@@ -3,13 +3,13 @@
 # Bottega
 
 Un linguaggio totale con tipi dipendenti, nella forma di Pie (*The Little Typer*), scritto in
-Racket. Qui c'è solo il linguaggio: il controllo dei tipi, la libreria di base, un libro per
-impararlo, e una strada verso Emacs.
+Emacs Lisp. Qui c'è solo il linguaggio: il controllo dei tipi, la libreria di base, un libro per
+impararlo, e la strada verso Emacs.
 
 Il sito è https://avit-io.github.io/bottega/.
 
 ```racket
-#lang bottega
+;;; zero.bot  -*- mode: bottega -*-
 (claim +-zero (Π ((n Nat)) (≡ (+ n 0) n)))
 (define (+-zero n)
   (match n
@@ -23,17 +23,21 @@ Il sito è https://avit-io.github.io/bottega/.
 
 ## Provarlo
 
-Serve [Nix](https://nixos.org) con i flake.
+Serve Emacs, 29 o più recente. Racket serve solo per il sito (Scribble).
 
 ```
-nix develop
-raco make book/03-functions.rkt     # un modulo si controlla compilandolo
-raco test tests/ ocra/main.rkt      # i test del linguaggio e di Ocra
-nix flake check                     # gli stessi, da zero, e il sito
-nix build .#site                    # il sito, in result/index.html
+make check M=book/03-functions.bot  # un modulo si controlla
+make test                           # i test del linguaggio e di Ocra
+make site                           # il sito, in _build/bottega/index.html
+nix flake check                     # i test e il sito, da zero
 ```
 
-Racket, Emacs e il resto vengono da nixpkgs alla revisione di `flake.lock`; la CI fa `nix flake
+In Emacs basta la cartella `lisp/` nel `load-path`, o
+`(package-vc-install '(bottega :url "https://github.com/avit-io/bottega" :lisp-dir "lisp"))`.
+Un file `.bot` si apre in `bottega-mode`: errori e `TODO`, con il contesto e l'obiettivo,
+compaiono al loro posto mentre si scrive, e il tipo della dichiarazione sotto il cursore in eldoc.
+
+Con Nix, Emacs e Racket vengono da nixpkgs alla revisione di `flake.lock`; la CI fa `nix flake
 check` su quella, e le sue azioni sono fissate al commit.
 
 ## Il linguaggio
@@ -43,9 +47,8 @@ check` su quella, e le sue azioni sono fissate al commit.
   stratificati, cumulativi e polimorfi. Un kernel ricontrolla ogni termine; i controlli dei `data`
   e dei `define` (livelli, positività, copertura, terminazione) gli stanno intorno e sono fidati
   quanto lui.
-- **Si controlla compilando**: un errore ferma `raco make` alla sua riga, e DrRacket o
-  racket-langserver lo mostrano nell'editor, con il tipo di ogni dichiarazione al passaggio del
-  mouse.
+- **Si controlla compilando**: un errore ferma la compilazione alla sua riga, e `bottega-mode` lo
+  mostra nell'editor mentre si scrive.
 - **`TODO`**, come in Pie: un buco nel corpo; il checker stampa il contesto e l'obiettivo.
 - **`auto`** prova ciò che si decide calcolando.
 - **Si calcola solo quello che serve**: una `define` applicata resta com'è scritta finché non serve
@@ -65,22 +68,25 @@ check` su quella, e le sue azioni sono fissate al commit.
 
 ## Verso Emacs
 
-Un modulo controllato si può compilare in Emacs Lisp:
+Un modulo si usa da un file Emacs Lisp:
 
-```
-racket -l bottega/elisp -- modulo.rkt nome > nome.el
+```elisp
+(eval-when-compile (require 'bottega))
+(bottega-require "modulo.bot" nome)
 ```
 
-Il modulo passa prima dal kernel, lo stesso di `raco make`: un errore o un `TODO` fermano la
-compilazione. Poi ogni `define` diventa una `defun` (`nome-x` per quelle del modulo, `nome--x` per
+Quando il file si compila il modulo passa dal kernel: un errore o un `TODO` fermano la
+compilazione, alla riga del modulo. Bottega non serve per caricare il file compilato, e un modulo
+che non cambia non si ricontrolla (la sua espansione resta in `~/.cache/bottega`). Lo stesso codice,
+come file: `emacs --batch -l bottega -f bottega-batch-compile modulo.bot nome > nome.el`. Poi ogni `define` diventa una `defun` (`nome-x` per quelle del modulo, `nome--x` per
 quelle prese dalle librerie). Curry–Howard resta dov'è, nel controllo: si cancellano solo gli
 argomenti di tipo e i teoremi, che non calcolano nulla e finiscono, con il loro enunciato, nel
 commento in testa al file. Una prova che è un dato resta un valore.
 
 I valori sono quelli di Emacs, così il codice compilato e quello scritto a mano si parlano senza
 traduzioni: `Nat` è un intero, `Bool` è `t`/`nil`, `List` è una lista, `Maybe` è `nil` o una lista
-di un elemento, un altro costruttore è `(nome argomento …)`. `tests/elisp.rkt` fa calcolare a Emacs
-gli stessi fatti che `tests/elisp/esempi.rkt` dimostra, e controlla che il codice si compili senza
+di un elemento, un altro costruttore è `(nome argomento …)`. `tests/bottega-test.el` fa calcolare a
+Emacs gli stessi fatti che `tests/esempi.bot` dimostra, e controlla che il codice si compili senza
 un avviso.
 
 Che cosa si lascia: gli effetti (un modulo restituisce dati, e il codice di Emacs li esegue), la
@@ -96,15 +102,13 @@ che cosa serviva qui, e nient'altro.
 
 | | |
 |---|---|
-| `bottega/core/` | il nucleo: kernel, elaborazione, universi, valutazione, stampa |
-| `bottega/check.rkt` | il controllo di un modulo, e `#lang bottega` (`language.rkt`) |
-| `bottega/elisp.rkt` | il backend Emacs Lisp: un modulo controllato, compilato |
+| `lisp/` | il nucleo (kernel, elaborazione, universi, valutazione, stampa), il controllo di un modulo, il backend Emacs Lisp, `bottega-mode` |
 | `bottega/lib/` | il prelude e il testo |
 | `book/` | nove capitoli sui tipi dipendenti, con le soluzioni degli esercizi |
 | `tests/` | che cosa il nucleo accetta, che cosa rifiuta e perché |
 | `doc/` | il sito, in Scribble: ogni modulo che mostra è controllato mentre si costruisce |
-| `ocra/` | Ocra, il sistema visivo: i colori come dati, e i temi che ne escono |
-| `tools/logo.rkt` | il logo, disegnato a puntini |
+| `lisp/bottega-ocra.el` | Ocra, il sistema visivo: i colori come dati (`bottega-ocra.eld`), e i temi che ne escono (`make ocra O=css`, `tmux`, `nvim`, …) |
+| `tools/logo.el` | il logo, disegnato a puntini |
 
 ## I tentativi
 
@@ -112,6 +116,13 @@ Sopra questo linguaggio sono state provate delle applicazioni: una shell, pipeli
 modello di configurazione, programmi interattivi. Non sono qui. Stanno nei rami, come tentativi:
 `storico` è l'ultimo stato in cui c'erano tutte. Il flake di questo ramo passa ancora le loro uscite
 (`lib.ponteggio`, `lib.banco`, `packages.bottega`) così come le dà `storico`, per chi le prende da qui.
+
+## Racket
+
+Bottega è nato in Racket, come `#lang bottega`, ed è stato portato in Emacs Lisp forma per forma
+quando il suo solo utente è diventato Emacs: i moduli e il libro sono gli stessi, senza la riga
+`#lang`, e il codice Emacs Lisp che ne esce è identico byte per byte a quello del backend Racket.
+L'implementazione Racket è nella storia del repository. Di Racket resta Scribble, per il sito.
 
 ## Il nome
 
