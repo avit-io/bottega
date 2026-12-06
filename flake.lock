@@ -18,7 +18,29 @@
     },
     "root": {
       "inputs": {
-        "nixpkgs": "nixpkgs"
+        "nixpkgs": "nixpkgs",
+        "storico": "storico"
+      }
+    },
+    "storico": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796331116,
+        "narHash": "sha256-nQCGJEeeIAa4ahPRgw3QlHMG9pz5mbtvetePW1AraN4=",
+        "owner": "avit-io",
+        "repo": "bottega",
+        "rev": "30ff91fe837d4e1f058e4a9cead691a1d04999ac",
+        "type": "github"
+      },
+      "original": {
+        "owner": "avit-io",
+        "ref": "storico",
+        "repo": "bottega",
+        "type": "github"
       }
     }
   },

@@ -33,6 +33,9 @@ nix flake check                     # gli stessi, da zero, e il sito
 nix build .#site                    # il sito, in result/index.html
 ```
 
+Racket, Emacs e il resto vengono da nixpkgs alla revisione di `flake.lock`; la CI fa `nix flake
+check` su quella, e le sue azioni sono fissate al commit.
+
 ## Il linguaggio
 
 - **Scheme con i tipi**: `(claim nome tipo)`, poi `(define (nome x …) corpo)`. Solo tonde.
