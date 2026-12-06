@@ -40,13 +40,15 @@
 
       # nix flake check: the test suite, from scratch.
       # Emacs: tests/elisp.rkt runs the code the Emacs Lisp backend generates.
-      checks.${system}.tests = pkgs.runCommand "bottega-tests" { nativeBuildInputs = [ pkgs.emacs-nox ]; } ''
-        export HOME=$TMPDIR
-        cp -r ${source} src && chmod -R u+w src && cd src
-        PLTCOLLECTS="$PWD:" ${pkgs.racket}/bin/raco test tests/ bottega/core/primitives.rkt ocra/main.rkt
-        touch $out
-      '';
-      checks.${system}.site = site;
+      checks.${system} = {
+        tests = pkgs.runCommand "bottega-tests" { nativeBuildInputs = [ pkgs.emacs-nox ]; } ''
+          export HOME=$TMPDIR
+          cp -r ${source} src && chmod -R u+w src && cd src
+          PLTCOLLECTS="$PWD:" ${pkgs.racket}/bin/raco test tests/ bottega/core/primitives.rkt ocra/main.rkt
+          touch $out
+        '';
+        inherit site;
+      };
 
       # PLTCOLLECTS: the repository is the bottega collection, without raco pkg install.
       devShells.${system}.default = pkgs.mkShell {
