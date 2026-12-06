@@ -1,0 +1,23 @@
+;;; run-book.el --- the library and every chapter of the book, checked by the Emacs Lisp checker  -*- lexical-binding: t -*-
+(require 'bottega)
+(let ((fails 0) (n 0))
+  (dolist (f (append (list "bottega/lib/prelude.rkt" "bottega/lib/text.rkt" "tests/checks.rkt" "tests/elisp/esempi.rkt")
+                     (directory-files "book" t "^[0-9].*\\.rkt$")
+                     (directory-files "book/solutions" t "^[0-9].*\\.rkt$")))
+    (setq n (1+ n))
+    (condition-case err (bottega-check-file f)
+      (error (setq fails (1+ fails)) (princ (format "FAIL %s\n  %s\n" f (error-message-string err))))))
+  ;; hover: every declaration's type, for the editor
+  (unless (member "successore : (→ Nat Nat)" (mapcar #'caddr (bottega-check-file "book/03-functions.rkt")))
+    (setq fails (1+ fails)) (princ "FAIL hover\n"))
+  ;; acceleration is trusted: on small numbers it agrees with the unary clauses
+  (bottega-with-checked nil (bottega-read-forms "(claim z Nat)\n(define z 0)" "<string>")
+    (dolist (op bottega--fast-operations)
+      (dotimes (a 7)
+        (dotimes (b 7)
+          (let ((tm (bottega--tglob (bottega--builtin (car op)))))
+            (dolist (x (take (cadr op) (list a b))) (setq tm (bottega--tapp tm (bottega--tnum x) 'e)))
+            (unless (equal (bottega--reify 0 (bottega--evaluate nil tm))
+                           (let ((bottega--accelerate nil)) (bottega--reify 0 (bottega--evaluate nil tm))))
+              (setq fails (1+ fails)) (princ (format "FAIL acceleration %s %s %s\n" (car op) a b))))))))
+  (princ (format "%s\n" (if (= fails 0) (format "%d modules check, hover and acceleration agree" n) (format "%d failed" fails)))))
