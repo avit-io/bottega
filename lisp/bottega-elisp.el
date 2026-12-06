@@ -13,7 +13,7 @@
 
 (require 'bottega-check)
 
-(defconst bt-el-nil (make-symbol "nil"))
+(defvar bt-el-nil (make-symbol "nil"))
 
 ;;; --- what each global is, at run time ---
 

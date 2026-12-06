@@ -31,7 +31,9 @@
 
 ;;; --- symbols ---
 
-(defconst bt-nil (make-symbol "nil") "Bottega's nil: List's constructor, a symbol and not the empty list.")
+;; defvar, not defconst: loading the file again must not make another one, or the modules read
+;; before would name a nil no one knows.
+(defvar bt-nil (make-symbol "nil") "Bottega's nil: List's constructor, a symbol and not the empty list.")
 
 (defun bt-intern (s)
   "The bottega name written S."
@@ -144,7 +146,7 @@
 
 (defsubst bt-node-loc (e) (aref e 1))
 
-(defconst bt-as-tag (make-symbol "as"))
+(defvar bt-as-tag (make-symbol "as"))
 (defun bt-as-pattern-p (p) (and (consp p) (eq (car p) bt-as-tag)))
 
 (bt-defnode d-data loc name type constructors)
