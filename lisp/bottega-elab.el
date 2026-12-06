@@ -575,11 +575,13 @@
            (aux (bt-intern (format "%s/match%s" (if bt-defining (symbol-name (car bt-defining)) "match") (bt-fresh-number))))
            (probe (funcall type-with (bt-tglob (bt-builtin 'unit)))))
       (when (and (bt-has-meta-p (funcall result)) (not (bt-has-meta-p probe)))
-        (cl-some (lambda (cl)
-                   (and (bt-clause-body cl)
-                        (funcall bt-clause-result-function probe (append pattern-names (bt-clause-patterns cl))
-                                 (bt-clause-body cl) want)))
-                 clauses))
+        ;; the first clause whose body tells the result type: for what that call solves
+        (catch 'told
+          (dolist (cl clauses)
+            (when (and (bt-clause-body cl)
+                       (funcall bt-clause-result-function probe (append pattern-names (bt-clause-patterns cl))
+                                (bt-clause-body cl) want))
+              (throw 'told t)))))
       (let ((ty (funcall type-with (funcall result))))
         (when (bt-has-meta-p ty)
           (bt-oops "match: the type of the scrutinee or of the result is not known yet; annotate it with the"))
