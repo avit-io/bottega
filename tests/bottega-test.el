@@ -83,7 +83,7 @@
               (should (equal (list (cadr c) message) (list (cadr c) nil)))
             (should (equal (list (cadr c) (caddr c) (bottega-test--says message (caddr c)))
                            (list (cadr c) (caddr c) t))))))
-      (should (= n 76)))))
+      (should (= n 79)))))
 
 ;;;; TODO, and what a module sees of another
 

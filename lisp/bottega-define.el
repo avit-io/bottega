@@ -42,7 +42,7 @@
 ;;; data
 ;;; ============================================================================================
 
-(bt-defnode field vis level type)
+(bt-defnode field vis level type whole)   ; whole: the type with every define unfolded
 (bt-defnode telescope fields indices)
 
 (defun bt-check-data (d)
@@ -112,7 +112,8 @@
   (let ((env nil) (types nil) (l 0) (fields nil))
     (while (bt-tpi-p tm)
       (let* ((a (bt-tpi-dom tm)) (va (bt-evaluate env a))
-             (f (bt-field (bt-tpi-vis tm) (bt-kernel-level (bt-kernel-infer env types l a)) (bt-reify l va))))
+             (f (bt-field (bt-tpi-vis tm) (bt-kernel-level (bt-kernel-infer env types l a)) (bt-reify l va)
+                         (bt-reify l va #'bt-force))))
         (setq env (cons (bt-vvar l) env) types (cons va types) l (1+ l) tm (bt-tpi-cod tm))
         (push f fields)))
     (pcase (bt-force (bt-evaluate env tm))
@@ -151,7 +152,7 @@
                       (<= (bt-field-level f) (if (bt-lvar-p level) 0 level))
                     (bt-level<= (bt-field-level f) level)))
         (bt-oops "~a: a field of level ~a does not fit in ~a, of level ~a" k (bt-show-level (bt-field-level f)) d (bt-show-level level)))
-      (unless (bt-strictly-positive-p d (bt-field-type f))
+      (unless (bt-strictly-positive-p d (bt-field-whole f))
         (bt-oops "~a: ~a does not occur strictly positively" k d))
       (setq l (1+ l)))
     (dolist (a (bt-telescope-indices tl))
@@ -167,14 +168,56 @@
     (`[tann ,e ,ty] (or (bt-mentions-global-p d e) (bt-mentions-global-p d ty)))
     (_ nil)))
 
-(defun bt-strictly-positive-p (d tm)
+;; An open data D gains constructors after other data were defined, and those may mention D in
+;; their own fields: (extend Cmd (open : (→ (App M Msg R) (Cmd R)))), where App's fields hold
+;; plans. Then D and they are defined together, as one mutual definition, and D must occur
+;; strictly positively in their fields too: otherwise a record with a field (→ D Nat) would let
+;; D take a function from itself, and a total language would loop. A closed D was defined
+;; after every data it can name, and none of them can mention it: for it, mentioning is enough.
+
+(defun bt-globals-in (tm)
+  (pcase tm
+    (`[tglob ,n] (list n))
+    (`[tapp ,f ,u ,_] (append (bt-globals-in f) (bt-globals-in u)))
+    (`[tlam ,_ ,_ ,body] (bt-globals-in body))
+    (`[tpi ,_ ,_ ,a ,b] (append (bt-globals-in a) (bt-globals-in b)))
+    (`[tann ,e ,ty] (append (bt-globals-in e) (bt-globals-in ty)))
+    (_ nil)))
+
+(defun bt-constructor-domains (k)
+  "The types of the binders of the constructor K, every define unfolded."
+  (let ((tm (bt-reify 0 (bt-global-type (bt-lookup k)) #'bt-force)) doms)
+    (while (bt-tpi-p tm) (push (bt-tpi-dom tm) doms) (setq tm (bt-tpi-cod tm)))
+    doms))
+
+(defun bt-reaches-p (d tm &optional seen)
+  "Whether TM mentions D, or a data whose constructors' fields reach D (when D is open)."
+  (or (bt-mentions-global-p d tm)
+      (and (bt-open-data-p d)
+           (cl-some (lambda (n)
+                      (and (not (memq n seen)) (not (eq n d)) (bt-global-kind-p n 'data)
+                           (cl-some (lambda (k) (cl-some (lambda (a) (bt-reaches-p d a (cons n seen)))
+                                                         (bt-constructor-domains k)))
+                                    (bt-global-info (bt-lookup n)))))
+                    (delete-dups (bt-globals-in tm))))))
+
+(defun bt-strictly-positive-p (d tm &optional seen)
   (pcase-let ((`(,head . ,args) (bt-spine-of tm)))
-    (or (not (bt-mentions-global-p d tm))
-        (and (bt-tpi-p tm) (not (bt-mentions-global-p d (bt-tpi-dom tm))) (bt-strictly-positive-p d (bt-tpi-cod tm)))
-        (and (equal head (bt-tglob d)) (not (cl-some (lambda (a) (bt-mentions-global-p d a)) args)))
+    (or (not (bt-reaches-p d tm seen))
+        (and (bt-tpi-p tm) (not (bt-reaches-p d (bt-tpi-dom tm) seen)) (bt-strictly-positive-p d (bt-tpi-cod tm) seen))
+        (and (equal head (bt-tglob d)) (not (cl-some (lambda (a) (bt-reaches-p d a seen)) args)))
         ;; nested in a list: (List D) is fine, List is strictly positive in its parameter
         (and (bt-builtin 'list) (equal head (bt-tglob (bt-builtin 'list))) (= (length args) 1)
-             (bt-strictly-positive-p d (car args))))))
+             (bt-strictly-positive-p d (car args) seen))
+        ;; nested in a data that reaches D: D strictly positive in each of its fields, the data
+        ;; itself taken as positive while its own fields are looked at
+        (and (bt-tglob-p head) (bt-global-kind-p (bt-tglob-name head) 'data)
+             (not (cl-some (lambda (a) (bt-reaches-p d a seen)) args))
+             (let ((n (bt-tglob-name head)))
+               (or (memq n seen)
+                   (cl-every (lambda (k) (cl-every (lambda (a) (bt-strictly-positive-p d a (cons n seen)))
+                                                   (bt-constructor-domains k)))
+                             (bt-global-info (bt-lookup n)))))))))
 
 ;;; ============================================================================================
 ;;; define
