@@ -10,17 +10,15 @@ Il sito è https://avit-io.github.io/bottega/.
 
 ```racket
 #lang bottega
-(require bottega/lib/paths)
-
 (claim +-zero (Π ((n Nat)) (≡ (+ n 0) n)))
 (define (+-zero n)
   (match n
     (zero     refl)
     ((add1 k) (cong add1 (+-zero k)))))
 
-; i punti non si sommano: /out è un punto, "bin/hello" uno spostamento
-(claim dentro (≡ (⊕ /out "bin/hello") /out/bin/hello))
-(define dentro auto)
+; si decide calcolando: auto lo dimostra
+(claim conto (≡ (+ 2 2) 4))
+(define conto auto)
 ```
 
 ## Provarlo
@@ -47,8 +45,10 @@ nix build .#site                    # il sito, in result/index.html
   mouse.
 - **`TODO`**, come in Pie: un buco nel corpo; il checker stampa il contesto e l'obiettivo.
 - **`auto`** prova ciò che si decide calcolando.
-- **Letterali letti per tipo**: `8080` è un `Port`, `/out/bin` un percorso, `"10.0.0.0/24"` un
-  `Cidr`, se il tipo atteso lo dice.
+- **Si calcola solo quello che serve**: una `define` applicata resta com'è scritta finché non serve
+  la sua testa (δ pigra, come in Lean e Coq), e quello che si calcola si ricorda. `(* 1000 n)` non
+  diventa mille somme, e un termine piccolo si controlla in fretta anche quando la sua forma
+  normale non ci starebbe nel mondo.
 - **Ogni modulo ha i suoi nomi**: vede quello che richiede, e una sua definizione nasconde quella
   importata. I nomi del nucleo (`≡`, `refl`, `So`, `if` e gli altri del prelude) non si
   ridefiniscono. Un nome che due moduli richiesti definiscono in modo diverso è ambiguo dove lo si
@@ -81,10 +81,9 @@ gli stessi fatti che `tests/elisp/esempi.rkt` dimostra, e controlla che il codic
 un avviso.
 
 Che cosa si lascia: gli effetti (un modulo restituisce dati, e il codice di Emacs li esegue), la
-modifica dal vivo di una funzione, le chiamate in coda (Emacs Lisp non le garantisce), e gli extern
-senza traduzione. Ne hanno una soltanto quelli del testo che servono a chi scrive per Emacs
-(`concat`, `show`, `contains?`, `distinct?`, `string-length`, `substring`, `split`); un modulo che ne
-usa un altro non si compila, e l'errore dice quale.
+modifica dal vivo di una funzione, e le chiamate in coda (Emacs Lisp non le garantisce). Gli extern sono pochi, quelli del testo che servono a chi scrive per Emacs
+(`concat`, `show`, `contains?`, `distinct?`, `string-length`, `substring`, `split`), e hanno tutti
+la loro traduzione.
 
 Chi lo usa è [Scalpello](https://github.com/avit-io/scalpello), un Emacs già configurato che scrive
 così i suoi pezzi: comandi, applicazioni, il modello di ciò che gira su un cluster. È lui che ha detto
@@ -97,7 +96,7 @@ che cosa serviva qui, e nient'altro.
 | `bottega/core/` | il nucleo: kernel, elaborazione, universi, valutazione, stampa |
 | `bottega/check.rkt` | il controllo di un modulo, e `#lang bottega` (`language.rkt`) |
 | `bottega/elisp.rkt` | il backend Emacs Lisp: un modulo controllato, compilato |
-| `bottega/lib/` | il prelude e le librerie: testo, percorsi, rete, tempo, versioni |
+| `bottega/lib/` | il prelude e il testo |
 | `book/` | nove capitoli sui tipi dipendenti, con le soluzioni degli esercizi |
 | `tests/` | che cosa il nucleo accetta, che cosa rifiuta e perché |
 | `doc/` | il sito, in Scribble: ogni modulo che mostra è controllato mentre si costruisce |

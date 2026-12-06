@@ -25,8 +25,8 @@
 ;; total, pure language.
 ;; ponytail: Emacs Lisp has no tail calls: a structural recursion on a long list can reach
 ;; max-lisp-eval-depth. Compile the recursions that are loops into loops when one bites.
-;; ponytail: extern %re? (pregexp is not Emacs's syntax), %image-ref?, %version<=?, %show-ip have no
-;; translation yet: a module that reaches one is refused at compile time.
+;; Every extern has its translation, below; one added without it refuses, at compile time, the
+;; modules that reach it.
 
 (require racket/match racket/list racket/string racket/path
          "check.rkt" "core/state.rkt" "core/term.rkt" "core/eval.rkt" "core/print.rkt")
@@ -74,12 +74,14 @@
 
 ;; A call to a theorem does not run. In a total language a closed proof of (So b) or ⊤ can only be
 ;; tt, and one of an equality only refl (canonicity): the call compiles to that value, and the
-;; proof's recursion, on a number as large as a buffer, never happens at run time.
+;; proof's recursion, on a number as large as a buffer, never happens at run time. refl written
+;; as it is compiles to the same value: its argument, (≡ (clashes bindings) nil)'s list, would be
+;; computed for nothing.
 ;; → (binders . value), or #f where the global is not such a theorem.
 ;; ponytail: refl's own argument is 'prova; a pattern that took a value out of a refl would get it.
 (define (canonical-proof n)
   (define g (lookup n))
-  (and g (eq? (global-kind g) 'def)
+  (and g (or (eq? (global-kind g) 'def) (builtin? n 'refl))
        (let loop ([v (force (global-type g))] [l 0])
          (match v
            [(vpi _ _ _ _ _) (loop (force (pi-codomain v (vvar l))) (+ l 1))]
@@ -176,17 +178,24 @@
        [_ (use! n) `(,(elisp-name n) ,@kept)])]))
 
 ;; A global with some of its arguments: a lambda for each one missing. The given ones are bound
-;; first, so that they are computed once.
+;; first, so that they are computed once; a type argument is not bound at all, since saturated
+;; drops it, and a missing one is taken under a name Emacs knows to be unused.
 (define (partial n args arity)
-  (define given (for/list ([a args]) (if (symbol? a) a (fresh 'p))))
-  (define missing (for/list ([_ (- arity (length args))]) (fresh 'a)))
+  (define mask (mask-of n))
+  (define (erased? i) (and (< i (length mask)) (list-ref mask i)))
+  (define given (for/list ([a args] [i (in-naturals)])
+                  (if (or (symbol? a) (erased? i)) a (fresh 'p))))
+  (define missing (for/list ([i (in-range (length args) arity)])
+                    (if (erased? i) (string->symbol (format "_~a" (fresh 'a))) (fresh 'a))))
   (define body (for/foldr ([body (saturated n (append given missing))]) ([m missing]) `(lambda (,m) ,body)))
-  (define lets (for/list ([g given] [a args] #:unless (symbol? a)) `(,g ,a)))
+  (define lets (for/list ([g given] [a args] [i (in-naturals)] #:unless (or (symbol? a) (erased? i)))
+                 `(,g ,a)))
   (if (null? lets) body `(let ,lets ,body)))
 
 ;; A global as a value: curried, one argument at a time, the type arguments taken and ignored.
 (define (global-value n)
-  (define params (for/list ([_ (global-arity n)]) (fresh 'a)))
+  (define params (for/list ([e (mask-of n)])
+                   (if e (string->symbol (format "_~a" (fresh 'a))) (fresh 'a))))
   (define body (saturated n params))
   (for/foldr ([body body]) ([p params]) `(lambda (,p) ,body)))
 

@@ -120,19 +120,12 @@
     (((add1 _) zero)     false)
     (((add1 m) (add1 n)) (nat=? m n))))
 
-(claim pow2 (→ Nat Nat))
-(define (pow2 n)
-  (match n
-    (zero     1)
-    ((add1 k) (+ (pow2 k) (pow2 k)))))
-
 (builtin plus +)
 (builtin monus ∸)
 (builtin times *)
 (builtin leq? ≤?)
 (builtin lt? <?)
 (builtin nat-eq? nat=?)
-(builtin pow2 pow2)
 
 (claim not (→ Bool Bool))
 (define (not n)

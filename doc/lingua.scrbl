@@ -25,9 +25,10 @@ una pagina.
   @item{@bold{@tt{TODO}}, come in Pie: un buco nel corpo. Il kernel
         stampa le ipotesi che si hanno e l'obiettivo da raggiungere.}
   @item{@bold{@tt{auto}} dimostra ciò che si decide calcolando.}
-  @item{@bold{I letterali si leggono secondo il tipo}: @tt{8080} è una
-        @tt{Port}, @tt{/out/bin} un percorso, @tt{"10.0.0.0/24"} un
-        @tt{Cidr}, se il tipo atteso lo dice.}
+  @item{@bold{Si calcola solo quello che serve.} Una @tt{define} applicata
+        resta com'è scritta finché non serve la sua testa (δ pigra, come in
+        Lean e Coq), e quello che si calcola si ricorda: @tt{(* 1000 n)} non
+        diventa mille somme.}
   @item{@bold{Ogni modulo ha i suoi nomi.} Vede ciò che richiede, e una
         sua definizione nasconde quella importata. I nomi del nucleo
         (@tt{≡}, @tt{refl}, @tt{So}, @tt{if} e gli altri del prelude) non
@@ -51,7 +52,7 @@ una pagina.
  (list @tt{bottega/core/} "il nucleo: kernel, elaborazione, universi, valutazione, stampa")
  (list @tt{bottega/check.rkt} @elem{il controllo di un modulo, e @tt{#lang bottega}})
  (list @tt{bottega/elisp.rkt} @elem{il backend Emacs Lisp (@secref["emacs"])})
- (list @tt{bottega/lib/} "il prelude e le librerie: testo, percorsi, rete, tempo, versioni")
+ (list @tt{bottega/lib/} "il prelude e il testo")
  (list @tt{book/} "nove capitoli sui tipi dipendenti, con le soluzioni degli esercizi")
  (list @tt{tests/} "che cosa il nucleo accetta, che cosa rifiuta e perché")
  (list @tt{ocra/} "Ocra, il sistema visivo: i colori come dati, e i temi che ne escono")

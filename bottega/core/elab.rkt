@@ -63,9 +63,6 @@
 
 (define (core-reserved? x) (string-prefix? (symbol->string x) "%"))
 
-(define (path-literal? x)                     ; /out, /go/pkg/mod
-  (let ([s (symbol->string x)]) (and (> (string-length s) 1) (char=? (string-ref s 0) #\/))))
-
 (define (unknown-name x)
   (define near (near-names x (hash-keys (current-scope))))
   (oops "unknown name: ~a~a" x
@@ -193,7 +190,6 @@
         [(assq x (ctx-defs c)) => (λ (d) (values (reify (ctx-level c) (cadr d)) (caddr d)))]
         [(and (not (privileged)) (core-reserved? x)) (oops "~a is reserved to the core" x)]
         [(resolve x) => (λ (n) (values (tglob n) (instance-type n)))]
-        [(path-literal? x) (values (path-term c x) (vglob (builtin 'abs) '()))]
         [else (unknown-name x)]))
 
 ;; The first argument is elaborated once: its type picks the global.
@@ -305,12 +301,6 @@
   (for/foldr ([acc (s-name loc (name-of (builtin 'nil)))]) ([x items])
     (s-app loc (s-name loc (name-of (builtin 'cons))) (list x acc))))
 
-;; /out is (/ root "out"); built directly, so a let binding root does not capture it.
-(define (path-term c x)
-  (unless (builtin 'abs) (oops "the path ~a needs paths" x))
-  (for/fold ([acc (tglob (builtin 'root))]) ([seg (string-split (symbol->string x) "/")])
-    (tapp (tapp (tglob (builtin 'slash)) acc 'e) (check c (s-lit #f seg) (vglob (builtin 'segment) '())) 'e)))
-
 ;; --- types ---
 
 (define (check-type c e)                       ; → (values term level)
@@ -342,8 +332,6 @@
     [(s-match _ _ _) (check-match c e want)]
     [(s-let _ bs body) (check (bind-lets c bs) body ty)]
     [(s-lam _ xs body) (check-lambda c xs body ty)]
-    [(s-lit _ (? string? s)) #:when (literal-reader want) (check-literal s want)]
-    [(s-lit _ (? string? s)) #:when (builtin-type? want 'rel) (rel-term c s)]
     [(s-list _ items) #:when (builtin-type? want 'list) (list-term c items want)]
     [(s-app _ (s-name _ f) _) #:when (and (not (local? c f)) (resolve f))
      (or (check-introduction c e want) (check-inferred c e ty))]
@@ -424,24 +412,6 @@
                                      (pi-codomain p (vvar (ctx-level c)))))
          (tlam (if implicit? x name) vis inner)]
         [_ (oops "λ: expected ~s, which is not a function" (show c ty))])))
-
-;; --- literals read by their expected type ---
-
-(define (literal-reader want)
-  (match want [(vglob n _) (hash-ref literal-readers (builtin-key n) #f)] [_ #f]))
-
-;; "1h30m" expected as a Duration: the reader gives the fields of its only constructor, auto the proofs.
-(define (check-literal s want)
-  (define fields ((literal-reader want) s))
-  (unless fields (oops "«~a» is not a valid ~a" s (vglob-name want)))
-  (define k (car (global-info (lookup (vglob-name want)))))
-  (define holes (make-list (- (length (explicit-args k)) (length fields)) (s-auto #f)))
-  (check empty-ctx (s-app #f (s-name #f (name-of k)) (append (map (λ (v) (s-lit #f v)) fields) holes)) want))
-
-;; "bin/hello" expected as a Rel is a vector: (step (step here "bin") "hello").
-(define (rel-term c s)
-  (for/fold ([acc (tglob (builtin 'here))]) ([seg (string-split s "/")])
-    (tapp (tapp (tglob (builtin 'step)) acc 'e) (check c (s-lit #f seg) (vglob (builtin 'segment) '())) 'e)))
 
 ;; (list a b) expected as a (List A): every element is checked against A.
 (define (list-term c items want)
@@ -652,7 +622,7 @@
   (define (walk e bound)
     (match e
       [(s-name loc x)
-       (unless (or (eq? x '_) (memq x bound) (memq x found) (resolve x) (path-literal? x))
+       (unless (or (eq? x '_) (memq x bound) (memq x found) (resolve x))
          (if (variable-shaped? x) (set! found (cons x found)) (at loc (unknown-name x))))]
       [(s-lam _ xs body) (walk body (append xs bound))]
       [(s-let _ bs body) (walk body (for/fold ([bound bound]) ([b bs]) (walk (cdr b) bound) (cons (car b) bound)))]
@@ -700,7 +670,8 @@
 
 (define (zonk l env t)
   (match t
-    [(or (tmeta _) (timeta _)) (reify l (evaluate env t))]
+    ;; the solution as it was written: unfolding its definitions would compute what was not asked
+    [(or (tmeta _) (timeta _)) (reify l (evaluate env t) force-metas)]
     [(tapp f u i) (tapp (zonk l env f) (zonk l env u) i)]
     [(tlam x i body) (tlam x i (zonk (+ l 1) (cons (vvar l) env) body))]
     [(tpi x i a b) (tpi x i (zonk l env a) (zonk (+ l 1) (cons (vvar l) env) b))]

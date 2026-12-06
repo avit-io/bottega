@@ -59,11 +59,12 @@ compili senza un avviso.
 
 Gli effetti: un modulo restituisce dati, e il codice di Emacs li esegue.
 La modifica dal vivo di una funzione. Le chiamate in coda, che Emacs Lisp
-non garantisce. E gli @tt{extern} senza traduzione: ne hanno una soltanto
-quelli del testo che servono a chi scrive per Emacs (@tt{concat},
-@tt{show}, @tt{contains?}, @tt{distinct?}, @tt{string-length},
-@tt{substring}, @tt{split}). Un modulo che ne usa un altro non si
-compila, e l'errore dice quale.
+non garantisce.
+
+Gli @tt{extern} sono pochi, quelli del testo che servono a chi scrive per
+Emacs (@tt{concat}, @tt{show}, @tt{contains?}, @tt{distinct?},
+@tt{string-length}, @tt{substring}, @tt{split}), e hanno tutti la loro
+traduzione.
 
 @section{Chi lo usa}
 

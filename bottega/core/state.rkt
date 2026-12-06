@@ -4,13 +4,15 @@
 
 (require racket/list racket/string)
 (provide (struct-out exn:fail:bottega) here at oops
-         (struct-out global) lookup define-global! global-kind? constructor?
+         (except-out (struct-out global) set-global-info!) (rename-out [change-global-info! set-global-info!])
+         lookup define-global! global-kind? constructor?
          current-scope current-own current-origin resolve scope-ref declare! import-scope! display-name
          name-of builtin-name seal!
          builtin-key-kind builtin builtin? builtin-key bind-builtin!
          coercions add-coercion!
          privileged
          new-meta! meta-solution meta-name meta-type solve-meta! metas-snapshot metas-restore!
+         state-generation
          record-signature! signature-of
          current-schemes current-declared
          fresh-number!
@@ -37,6 +39,14 @@
                            (current-continuation-marks)
                            loc)))
 
+;; --- what has been computed --------------------------------------------------------------
+
+;; Counts every change of what a computation reads: a solution, a global, a fresh state. What was
+;; computed before one (eval.rkt remembers it) may compute differently after.
+(define generation 0)
+(define (state-generation) generation)
+(define (changed!) (set! generation (+ generation 1)))
+
 ;; --- globals --------------------------------------------------------------------------------
 
 ;; kind  'data    info: the names of its constructors
@@ -47,8 +57,11 @@
 
 (define current-globals (make-parameter (make-hasheq)))
 
+(define (change-global-info! g info) (changed!) (set-global-info! g info))
 (define (lookup name) (and (symbol? name) (hash-ref (current-globals) name #f)))
+;; A change of what a name means or how it computes: what was computed before may differ now.
 (define (define-global! name g)
+  (changed!)
   (hash-set! (current-globals) name g)
   (when (current-declared) (set-box! (current-declared) (cons name (unbox (current-declared))))))
 
@@ -136,7 +149,7 @@
 
 ;; The library names the core knows about, like Agda's BUILTIN. The core's keys are a closed list;
 ;; the library binds each key to one of its names with (builtin key name). So the checker never
-;; names the library: numerals, strings, paths, lists, auto and acceleration go through here.
+;; names the library: numerals, strings, lists, auto and acceleration go through here.
 ;; key → the kind of global it must name. A library may also bind a key of its own, so that
 ;; what reads its terms from outside finds a constructor whatever it is called: the
 ;; core does not know those keys, and checks no kind for them.
@@ -148,10 +161,8 @@
     (unit . data) (tt . con) (empty . data) (eq . data) (refl . con) (sigma . data)
     (list . data) (nil . con) (cons . con) (nothing . con) (just . con)
     (string . extern)
-    (abs . data) (root . con) (slash . con) (rel . data) (here . con) (step . con) (segment . data)
-    (duration . data) (instant . data) (ip . data) (cidr . data)
     (if . def) (concat . extern)
-    (plus . def) (monus . def) (times . def) (leq? . def) (lt? . def) (nat-eq? . def) (pow2 . def))))
+    (plus . def) (monus . def) (times . def) (leq? . def) (lt? . def) (nat-eq? . def))))
 
 (define current-builtins (make-parameter (make-hasheq)))     ; key → name
 (define current-builtin-of (make-parameter (make-hasheq)))   ; name → key
@@ -160,6 +171,7 @@
 (define (builtin? name key) (and name (eq? name (builtin key))))
 (define (builtin-key name) (hash-ref (current-builtin-of) name #f))
 (define (bind-builtin! key name)
+  (changed!)
   (hash-set! (current-builtins) key name)
   (hash-set! (current-builtin-of) name key))
 
@@ -187,9 +199,13 @@
 (define (meta-solution id) (hole-solution (hash-ref (current-metas) id)))
 (define (meta-name id) (hole-name (hash-ref (current-metas) id)))
 (define (meta-type id) (hole-type (hash-ref (current-metas) id)))
-(define (solve-meta! id v) (set-hole-solution! (hash-ref (current-metas) id) v))
+(define (solve-meta! id v)
+  (changed!)
+  (set-hole-solution! (hash-ref (current-metas) id) v))
 (define (metas-snapshot) (for/list ([h (in-hash-values (current-metas))]) (cons h (hole-solution h))))
-(define (metas-restore! s) (for ([p s]) (set-hole-solution! (car p) (cdr p))))
+(define (metas-restore! s)
+  (changed!)
+  (for ([p s]) (set-hole-solution! (car p) (cdr p))))
 
 ;; --- signatures, as written ------------------------------------------------------------------
 
@@ -208,6 +224,7 @@
   (unbox b))
 
 (define (with-fresh-state thunk)
+  (changed!)
   (parameterize ([current-globals (make-hasheq)]
                  [current-open (make-hasheq)]
                  [current-props (make-hasheq)]

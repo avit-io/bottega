@@ -6,6 +6,37 @@
 (provide unify subtype)
 
 (define (unify l a b)
+  (unless (same-value? a b) (unify-forced l a b)))
+
+;; Equal as they are, without computing anything: then they are convertible. A cheap first look,
+;; so that two (* 1000 n) are not unfolded a thousand times each to find what was already there.
+(define (same-value? a b)
+  (define (same-spine? s1 s2)
+    (and (= (length s1) (length s2))
+         (for/and ([x s1] [y s2]) (and (eq? (cdr x) (cdr y)) (same-value? (car x) (car y))))))
+  (match* (a b)
+    [((vnum n) (vnum m)) (= n m)]
+    [((vstr s) (vstr t)) (string=? s t)]
+    [((vrigid x s1) (vrigid y s2)) (and (= x y) (same-spine? s1 s2))]
+    [((vglob n s1) (vglob m s2)) (and (eq? n m) (same-spine? s1 s2))]
+    [(_ _) #f]))
+
+(define (unify-forced l a b)
+  (match* ((force-metas a) (force-metas b))
+    [((vflex m _) (vflex m _)) (unify-computed l a b)]
+    [((vflex m sp) (and v (not (vflex _ _)))) (solve-as-written l m sp v (λ () (unify-computed l a b)))]
+    [((and v (not (vflex _ _))) (vflex m sp)) (solve-as-written l m sp v (λ () (unify-computed l a b)))]
+    [(_ _) (unify-computed l a b)]))
+
+;; A metavariable against something else is solved with it as it is, without computing it: the
+;; solution is then as small as what was written. Only when that is out of scope (a variable the
+;; metavariable cannot see, or itself) may computing remove it: then it is computed.
+(define (solve-as-written l m sp v otherwise)
+  (with-handlers ([(λ (e) (and (unify-failure? e) (memq (unify-failure-kind e) '(scope occurs))))
+                   (λ (_) (otherwise))])
+    (solve l m sp v)))
+
+(define (unify-computed l a b)
   (match* ((force a) (force b))
     ;; η for functions: compare the bodies on a fresh variable
     [((and f (vlam _ i _ _)) g) (unify (+ l 1) (apply-value f (vvar l) i) (apply-value g (vvar l) i))]
@@ -64,11 +95,13 @@
       [(vrigid x '()) #:when (not (assv x ren)) (cons (cons x k) ren)]
       [_ (fail-unify 'stuck)])))
 
-;; Reifies v into the solution's scope: dom variables bound by the λs, cod the current level.
+;; Reifies v into the solution's scope: dom variables bound by the λs, cod the current level. Nothing
+;; is computed on the way: the solution is the term as it was written, (div-from 160 n d 0) and not
+;; its unfolding, which may be enormous. (Only solved metavariables are looked through.)
 (define (rename m dom cod ren v)
   (define (spine head sp) (for/fold ([t head]) ([a sp]) (tapp t (rename m dom cod ren (car a)) (cdr a))))
   (define (under f) (rename m (+ dom 1) (+ cod 1) (cons (cons cod dom) ren) (f (vvar cod))))
-  (match (force v)
+  (match (force-metas v)
     [(vflex m2 sp) (if (= m2 m) (fail-unify 'occurs) (spine (tmeta m2) sp))]
     [(vrigid x sp) (let ([p (assv x ren)])
                      (if p (spine (tvar (- dom (cdr p) 1)) sp) (fail-unify 'scope)))]

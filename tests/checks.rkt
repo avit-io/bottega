@@ -2,7 +2,7 @@
 ; Checks: the laws and guarantees of the pure library, as theorems. The module compiles only
 ; if they all hold: raco test compiles it.
 
-(require bottega/lib/paths bottega/lib/time bottega/lib/net)
+(require bottega/lib/text)
 ; --- arithmetic and lists ---
 
 
@@ -24,48 +24,7 @@
     (nil refl)
     ((:: x xs) (cong (:: x) (++-assoc xs ys zs)))))
 
-; --- paths: the affine space ---
-
-(claim ⊑-trans (→ (⊑ p q) (⊑ q r) (⊑ p r)))
-(define (⊑-trans n h)
-  (match n
-    (⊑-refl h)
-    ((⊑-step g) (⊑-step (⊑-trans g h)))))
-
-(claim ⊕-here (Π ((p Abs)) (≡ (⊕ p here) p)))
-(define (⊕-here p) refl)
-
-(claim path-law (Π ((p Abs) (q Abs) (h (⊑ p q))) (≡ (⊕ q (⊖ p q h)) p)))
-(define (path-law p q h) (Affine.law path-affine p q h))
-
-(claim ⊖-back (≡ (⊖ /out/bin/hello /out auto) "bin/hello"))
-(define ⊖-back auto)
-
-(claim apart-paths (⋔ /src /go/pkg/mod))
-(define apart-paths auto)
-
-; --- literals: the literal stays, the type changes ---
-
-(claim point-literal (≡ /go/pkg/mod (/ (/ (/ root "go") "pkg") "mod")))
-(define point-literal auto)
-
-(claim vector-literal (≡ (⊕ /out "bin/hello") /out/bin/hello))
-(define vector-literal auto)
-
 ; --- negations: what must not hold, as a theorem ---
-
-(claim outside-by-hand (¬ (⊑ /out /src)))
-(define (outside-by-hand n)
-  (match n
-    ((⊑-step ()))))
-
-(claim outside (¬ (⊑ /out /src)))
-(define outside auto)
-
-
-(claim nested-not-disjoint (¬ (⋔ /src /src/cache)))
-(define nested-not-disjoint auto)
-
 
 (claim zero-is-not-one (¬ (≡ 0 1)))
 (define (zero-is-not-one n)
@@ -77,52 +36,45 @@
 (claim nat-law (≡ (+ 1000000 (∸ 4294967296 1000000)) 4294967296))
 (define nat-law auto)
 
-; --- time: instants and durations ---
+; --- lazy δ: a definition is unfolded only when its head is needed, and once ---
 
-(claim day-start Instant)
-(define day-start "2026-10-15T00:00:00Z")
-(claim day-end Instant)
-(define day-end "2026-10-16T00:00:00Z")
+(claim one-more (Π ((n Nat)) (≡ (+ 1 n) (add1 n))))
+(define (one-more n) refl)
 
-(claim a-day-later (≡ (⊕ day-start "1d") day-end))
-(define a-day-later auto)
+(claim twice (Π ((n Nat)) (≡ (* 2 n) (+ n (+ n 0)))))
+(define (twice n) refl)
 
-(claim day-length (≡ (⊖ day-end day-start auto) "24h"))
-(define day-length auto)
+; (* 1000 n) stays as written: unfolding it would be a thousand additions on each side
+(claim thousand (Π ((n Nat)) (≡ (* 1000 n) (* 1000 n))))
+(define (thousand n) refl)
 
-(claim apart-windows (Apart (window day-start "1h") (window day-end "1h")))
-(define apart-windows auto)
+; Each step reads acc twice, so the unfolding of (halving 160 n d 0) is a tree of 2^160 leaves:
+; checking it must not compute it. It is checked as written, in milliseconds.
+(claim two-to (→ Nat Nat))
+(define (two-to n) (match n (zero 1) ((add1 k) (* 2 (two-to k)))))
 
-(claim overlapping-windows (¬ (Apart (window day-start "2h") (window (⊕ day-start "1h") "1h"))))
-(define overlapping-windows auto)
+(claim halving (→ Nat Nat Nat Nat Nat))
+(define (halving i n d acc)
+  (match i
+    (zero (if (≤? (* (+ acc 1) d) n) (+ acc 1) acc))
+    ((add1 k) (halving k n d (if (≤? (* (+ acc (two-to i)) d) n) (+ acc (two-to i)) acc)))))
 
-; --- addresses: refined points and CIDR blocks as regions ---
+(claim quotient (→ Nat Nat Nat))
+(define (quotient n d) (if (nat=? d 0) 0 (halving 160 n d 0)))
 
-(claim gateway Ip)
-(define gateway "10.0.0.1")
-
-(claim next-address (≡ (⊕ gateway 1 auto) "10.0.0.2"))
-(define next-address auto)
-
-(claim in-the-block (So (in? "10.0.0.5" "10.0.0.0/24")))
-(define in-the-block auto)
-
-(claim disjoint-subnets (Disjoint-subnets (list "10.0.0.0/24" "10.0.1.0/24" "10.1.0.0/16")))
-(define disjoint-subnets auto)
-
-(claim nested-subnets (¬ (Disjoint-subnets (list "10.0.0.0/8" "10.1.0.0/16"))))
-(define nested-subnets auto)
-
-
-
+(claim a-quotient (≡ (quotient 100 7) 14))
+(define a-quotient auto)
 
 ; --- strings: the literal is composed, the computation happens on literals ---
 
 (claim rendered (≡ (string-append "port = " (show 8080)) "port = 8080"))
 (define rendered auto)
 
-(claim rendered-cidr (≡ (render-cidr "10.0.1.0/24") "10.0.1.0/24"))
-(define rendered-cidr auto)
+(claim pieces (≡ (split "a,b," ",") (list "a" "b" "")))
+(define pieces auto)
+
+(claim inside (≡ (substring "ponte" 1 99) "onte"))
+(define inside auto)
 
 ; --- the pure language: λ, the, implicits, Σ, Either, transport, ex falso ---
 

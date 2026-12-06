@@ -1,10 +1,11 @@
 #lang racket/base
 ;; Evaluation (normalization by evaluation): terms → values, and back with reify.
-;; A define reduces when it has all its arguments and one of its clauses matches; otherwise it
-;; stays stuck as a vglob. Numerals are native integers, as in Lean.
+;; A define applied is a vglob, unfolded by force when its head is needed (lazy δ, below): with
+;; all its arguments and a clause that matches it reduces, otherwise it stays stuck. Numerals are
+;; native integers, as in Lean.
 
 (require racket/match racket/list "state.rkt" "term.rkt" "primitives.rkt" "level.rkt")
-(provide evaluate apply-value apply-spine force reify
+(provide evaluate apply-value apply-spine force force-metas reify
          pi-codomain meta-value instance-type proposition?
          accelerate fast-operations
          (struct-out unify-failure) fail-unify)
@@ -60,7 +61,36 @@
 (define (force v)
   (match v
     [(vflex m sp) (let ([s (meta-solution m)]) (if s (force (apply-spine s sp)) v))]
-    [(vglob n sp) (let ([r (try-reduce n sp)]) (if r (force r) (numeral v)))]
+    [(vglob n sp) (let ([r (remembered v #t (λ () (try-reduce n sp)))]) (if r (force r) (numeral v)))]
+    [_ v]))
+
+;; What a stuck global reduces to, or that it does not, is remembered for that very value: a value
+;; is shared (a stuck (if c a b) may hold the same a twice, and a's a twice in turn), and asking it
+;; again would compute again, twice as much at each level. The answer holds until what computing
+;; reads changes (a metavariable, a global: state.rkt), and for one mode of unfolding and of
+;; acceleration.
+(define remembered-reductions (make-weak-hasheq))
+(define (remembered v unfold-arithmetic? reduce)
+  (define key (vector (state-generation) unfold-arithmetic? (accelerate)))
+  (define known (hash-ref remembered-reductions v #f))
+  (define hit (and known (assoc key known)))
+  (if hit
+      (cdr hit)
+      (let ([r (reduce)])
+        (hash-set! remembered-reductions v (cons (cons key r) (or known '())))
+        r)))
+
+;; Only the solved metavariables, nothing computed: what a solution is made of, as it was written.
+(define (force-metas v)
+  (match v
+    [(vflex m sp) (let ([s (meta-solution m)]) (if s (force-metas (apply-spine s sp)) v))]
+    [_ v]))
+
+;; As force, but arithmetic on what is not known stays as it is: a normal form keeps (* 1000 n).
+(define (force-lazily v)
+  (match v
+    [(vflex m sp) (let ([s (meta-solution m)]) (if s (force-lazily (apply-spine s sp)) v))]
+    [(vglob n sp) (let ([r (remembered v #f (λ () (try-reduce n sp #f)))]) (if r (force-lazily r) (numeral v)))]
     [_ v]))
 
 ;; zero and add1 of a number become numbers.
@@ -73,17 +103,30 @@
 
 ;; --- reduction of globals ---
 
-(define (reduce n sp) (or (try-reduce n sp) (vglob n sp)))
+;; Definitions are unfolded lazily (lazy δ-reduction, as Lean and Coq): an application of a define
+;; is built as it is, and its clauses are tried only when someone needs its head: a match, a
+;; comparison, a normal form. Unfolding it as soon as it is built would compute what nobody asks:
+;; (* 1000 n) would become a thousand additions, and (f 12 n) a tree as large as its unfolding,
+;; when the term written is small. What is equal stays equal, it is only computed later; force
+;; remembers what it computed, so a shared value is unfolded once. Numbers and texts are still
+;; computed at once: that costs nothing.
+(define (reduce n sp)
+  (or (and (eq? (global-kind (lookup n)) 'extern) (primitive n sp))
+      (and (global-info (lookup n)) (accelerated n sp))
+      (vglob n sp)))
 
-(define (try-reduce n sp)
+(define (arithmetic? n) (and (accelerate) (hash-ref fast-operations (builtin-key n) #f) #t))
+
+(define (try-reduce n sp [unfold-arithmetic? #t])
   (define g (lookup n))
   (case (global-kind g)
     [(def) (and (global-info g)
                 (or (accelerated n sp)
+                    (and (or unfold-arithmetic? (not (arithmetic? n)))
                     (let* ([info (global-info g)] [arity (car info)])
                       (and (>= (length sp) arity)
                            (let ([r (match-clauses (cdr info) (take sp arity))])
-                             (and r (apply-spine r (drop sp arity))))))))]
+                             (and r (apply-spine r (drop sp arity)))))))))]
     [(extern) (primitive n sp)]
     [else #f]))
 
@@ -93,7 +136,7 @@
 (define accelerate (make-parameter #t))
 (define fast-operations                      ; builtin key → (arity procedure)
   (hasheq 'plus (list 2 +) 'monus (list 2 (λ (a b) (max 0 (- a b)))) 'times (list 2 *)
-          'leq? (list 2 <=) 'lt? (list 2 <) 'nat-eq? (list 2 =) 'pow2 (list 1 (λ (k) (expt 2 k)))))
+          'leq? (list 2 <=) 'lt? (list 2 <) 'nat-eq? (list 2 =)))
 
 (define (accelerated n sp)
   (define op (and (accelerate) (hash-ref fast-operations (builtin-key n) #f)))
@@ -107,7 +150,9 @@
 
 (define (compute op sp literal?)
   (match-define (list arity proc) op)
-  (define args (map (λ (a) (force (car a))) sp))
+  ;; whether the arguments are numbers: arithmetic on what is not known is not unfolded to find
+  ;; out, it would not become a number that way
+  (define args (map (λ (a) (force-lazily (car a))) sp))
   (and (= (length args) arity)
        (andmap literal? args)
        (literal-value (apply proc (map (match-lambda [(vstr s) s] [(vnum n) n]) args)))))
@@ -154,14 +199,14 @@
 
 ;; --- reification: values → terms in normal form, at level l ---
 
-(define (reify l v)
-  (define (spine head sp) (for/fold ([t head]) ([a sp]) (tapp t (reify l (car a)) (cdr a))))
-  (match (force v)
+(define (reify l v [unfold force-lazily])
+  (define (spine head sp) (for/fold ([t head]) ([a sp]) (tapp t (reify l (car a) unfold) (cdr a))))
+  (match (unfold v)
     [(vflex m sp) (spine (tmeta m) sp)]
     [(vrigid x sp) (spine (tvar (- l x 1)) sp)]
     [(vglob n sp) (spine (tglob n) sp)]
-    [(and f (vlam x i _ _)) (tlam x i (reify (+ l 1) (apply-value f (vvar l) i)))]
-    [(and p (vpi x i a _ _)) (tpi x i (reify l a) (reify (+ l 1) (pi-codomain p (vvar l))))]
+    [(and f (vlam x i _ _)) (tlam x i (reify (+ l 1) (apply-value f (vvar l) i) unfold))]
+    [(and p (vpi x i a _ _)) (tpi x i (reify l a unfold) (reify (+ l 1) (pi-codomain p (vvar l)) unfold))]
     [(vtype n) (ttype n)]
     [(vstr s) (tstr s)]
     [(vnum n) (tnum n)]))

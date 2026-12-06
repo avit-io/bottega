@@ -41,6 +41,7 @@
     ("(esempi-pezzi \"a|b|\")" "3")                     ; f-pezzi
     ("(esempi-pezzi \"\")" "1")                         ; the empty text is one piece, in Racket and in Emacs
     ("(esempi-mezzo \"città\")" "\"ittà\"")
+    ("(esempi-coppie (list 1 2))" "((0 1) (0 2))")    ; f-coppie: a partial application
     ;; a proof in a value is tt, with no recursion: a million would end Emacs's stack otherwise
     ("(esempi-fino-a 1000000)" "(limite 1000000 (tt))")))
 

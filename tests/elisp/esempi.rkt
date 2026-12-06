@@ -82,3 +82,13 @@
 (define f-mezzo auto)
 (claim f-quante-a (≡ (quante-a (:: "a" (:: "b" (:: "a" nil)))) 2))
 (define f-quante-a auto)
+
+; A polymorphic function given only its first argument: its type argument is erased, and the
+; closure Emacs gets takes the one argument still missing.
+(claim accanto (→ A A (List A)))
+(define (accanto x y) (:: x (:: y nil)))
+(claim coppie (→ (List Nat) (List (List Nat))))
+(define (coppie xs) (map (accanto 0) xs))
+
+(claim f-coppie (≡ (coppie (:: 1 (:: 2 nil))) (:: (:: 0 (:: 1 nil)) (:: (:: 0 (:: 2 nil)) nil))))
+(define f-coppie auto)

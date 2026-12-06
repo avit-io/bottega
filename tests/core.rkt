@@ -94,7 +94,7 @@
 (rejects "(require bottega/lib/nowhere)" "module bottega/lib/nowhere not found")
 (rejects "(require racket/list)" "not a bottega module")
 (rejects "(require (only-in bottega/lib/text nowhere))" "require: bottega/lib/text has no nowhere")
-(rejects "(require (only-in bottega/lib/net Port))\n(claim c Cidr)\n(define c \"10.0.0.0/8\")" "Cidr")
+(rejects "(require (only-in bottega/lib/text concat))\n(claim n Nat)\n(define n (string-length \"a\"))" "string-length")
 
 (rejects "(extern lie : ⊥ nope)" "reserved to the standard library")
 (rejects "(claim theft Nat)\n(define theft %secret)" "reserved to the core")
@@ -221,8 +221,8 @@
 (accepts "(claim f (→ Nat (≡ 1 1)))\n(define (f refl) auto)")
 (rejects "(claim s Nat)\n(define s (string-append \"a\" \"b\"))"
          "string-append: the library that defines it is not required")
-;; a library's own names stay free: Port is net's, and a module may have its own
-(accepts "(require bottega/lib/net)\n(claim Port Nat)\n(define Port 1)")
+;; a library's own names stay free: show is text's, and a module may have its own
+(accepts "(require bottega/lib/text)\n(claim show Nat)\n(define show 1)")
 
 ;; --- Prop: a data that says it is a proposition (Type with a mark) ---
 
