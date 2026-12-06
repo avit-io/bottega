@@ -29,34 +29,89 @@
 
 ;;; --- in an Emacs Lisp file ---
 
-(defun bottega--source-mtime (path) (file-attribute-modification-time (file-attributes path)))
+(defvar bottega-cache-directory
+  (expand-file-name "bottega/" (or (getenv "XDG_CACHE_HOME") (expand-file-name "~/.cache")))
+  "Where `bottega-require' keeps what it expanded, as Racket keeps compiled/: a module
+that has not changed, with its requires and bottega itself, is not checked again.
+nil: nowhere.")
+
+(defvar bottega--code-hash nil)
+(defun bottega--code-hash ()
+  "What bottega is: its own sources. Another checker, another expansion."
+  (or bottega--code-hash
+      (setq bottega--code-hash
+            (secure-hash 'sha1 (mapconcat #'bottega--file-text
+                                          (directory-files (expand-file-name "lisp" bottega-root) t "\\`bottega.*\\.el\\'")
+                                          "")))))
+
+(defun bottega--expansion-key (path feature)
+  "The module at PATH as FEATURE, its requires, bottega: a name for all of it."
+  (secure-hash 'sha1 (prin1-to-string
+                      (list (bottega--code-hash) feature path (secure-hash 'sha1 (car (bottega--module-read path)))
+                            (mapcar (lambda (d) (cons (car d) (secure-hash 'sha1 (car (bottega--module-read (car d))))))
+                                    (bottega--dependencies path (cdr (bottega--module-read path))))))))
+
+(defun bottega--cache-file (feature key)
+  (and bottega-cache-directory (expand-file-name (format "%s-%s.eld" feature key) bottega-cache-directory)))
+
+(defun bottega--cached (file)
+  (and file (file-readable-p file)
+       (with-temp-buffer
+         (let ((coding-system-for-read 'utf-8)) (insert-file-contents file))
+         (ignore-errors (read (current-buffer))))))
+
+(defun bottega--cache (feature file expansion)
+  "Keeps EXPANSION in FILE, and forgets FEATURE's older ones. Where it cannot, nothing."
+  (ignore-errors
+    (make-directory (file-name-directory file) t)
+    (dolist (old (file-expand-wildcards (expand-file-name (format "%s-*.eld" feature) (file-name-directory file))))
+      (delete-file old))
+    (let ((tmp (make-temp-file (expand-file-name "tmp" (file-name-directory file))))
+          (print-length nil) (print-level nil) (print-escape-nonascii nil) (print-circle nil))
+      (with-temp-file tmp
+        (set-buffer-file-coding-system 'utf-8-unix)
+        (prin1 expansion (current-buffer)))
+      (rename-file tmp file t))))
+
+(defun bottega--expand (path feature)
+  "The defuns of the module at PATH as FEATURE, checked: from the cache, or now."
+  (let* ((file (bottega--cache-file feature (bottega--expansion-key path feature))))
+    (or (bottega--cached file)
+        (let* ((forms (bottega--read-module-forms path))
+               (r (condition-case err
+                      (cdr (bottega-with-checked path forms (bottega--module-forms forms (symbol-name feature))))
+                    (bottega-error (error "%s" (cadr err)))))
+               (expansion
+                `(progn
+                   ,@(mapcar #'bottega--el-real (cdr r))
+                   (put ',feature 'bottega-theorems
+                        ',(mapcar (lambda (th) (bottega--format "~a : ~s" (car th) (cdr th))) (car r)))
+                   ;; plain Emacs Lisp: a compiled file loads without bottega
+                   (put ',feature 'bottega-source ,path)
+                   (let ((p ,path))
+                     (when (and (file-readable-p p)
+                                (not (equal ,(secure-hash 'sha1 (car (bottega--module-read path)))
+                                            (with-temp-buffer
+                                              (let ((coding-system-for-read 'utf-8)) (insert-file-contents p))
+                                              (secure-hash 'sha1 (buffer-string))))))
+                       (display-warning 'bottega (format "%s changed since %s was compiled: compile it again"
+                                                         p ',feature)))))))
+          (when file (bottega--cache feature file expansion))
+          expansion))))
 
 ;;;###autoload
 (defmacro bottega-require (module feature)
   "The defines of the bottega MODULE, as functions FEATURE-name.
 MODULE is a path relative to this file (\"../core/harpoon\"), or a collection path
 \(bottega/lib/text). It is checked when this form is expanded: when the file is
-byte-compiled, or loaded without compiling. The theorems it proves are left out of
-the code, and listed on FEATURE's `bottega-theorems' property."
+byte-compiled, or loaded without compiling (then once, kept in
+`bottega-cache-directory'). The theorems it proves are left out of the code, and
+listed on FEATURE's `bottega-theorems' property. The expansion is plain Emacs Lisp:
+a compiled file needs only `(eval-when-compile (require \='bottega))'."
   (let* ((from (or (macroexp-file-name) (expand-file-name "x" default-directory)))
          (path (bottega--resolve-module-path module from)))
     (unless (and path (file-exists-p path)) (error "bottega-require: no module %s from %s" module from))
-    (let* ((path (expand-file-name path))
-           (forms (bottega--read-module-forms path))
-           (r (condition-case err
-                  (cdr (bottega-with-checked path forms (bottega--module-forms forms (symbol-name feature))))
-                (bottega-error (error "%s" (cadr err))))))
-      `(progn
-         ,@(mapcar #'bottega--el-real (cdr r))
-         (put ',feature 'bottega-theorems
-              ',(mapcar (lambda (th) (bottega--format "~a : ~s" (car th) (cdr th))) (car r)))
-         (bottega--compiled-from ',feature ,path ',(bottega--source-mtime path))))))
-
-(defun bottega--compiled-from (feature path mtime)
-  "A FEATURE compiled from the module at PATH, as it was at MTIME: say so if it changed."
-  (put feature 'bottega-source path)
-  (when (and (file-exists-p path) (not (equal mtime (bottega--source-mtime path))))
-    (display-warning 'bottega (format "%s changed since %s was compiled: compile it again" path feature))))
+    (bottega--expand (expand-file-name path) feature)))
 
 ;;; --- the module's buffer ---
 

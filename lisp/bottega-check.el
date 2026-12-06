@@ -53,12 +53,26 @@
     (let ((coding-system-for-read 'utf-8)) (insert-file-contents path))
     (buffer-substring-no-properties (point-min) (point-max))))
 
+(defvar bt-read-modules (make-hash-table :test 'equal)
+  "Path → (attributes text . forms): a module read once, until it changes.")
+
+(defun bt-module-read (path)
+  "→ (text . forms) of the module file at PATH; read again only if it changed."
+  (let* ((path (bt-normal path))
+         (attributes (let ((a (file-attributes path))) (list (file-attribute-modification-time a) (file-attribute-size a))))
+         (known (gethash path bt-read-modules)))
+    (if (equal (car known) attributes)
+        (cdr known)
+      (let ((text (bt-file-text path)))
+        (when (and (string-prefix-p "#lang" text) (= (bottega-module-text-start text) 0))
+          (error "bottega: %s: not a bottega module" path))
+        (let ((r (cons text (bottega-read-forms text path (bottega-module-text-start text)))))
+          (puthash path (cons attributes r) bt-read-modules)
+          r)))))
+
 (defun bt-read-module-forms (path)
   "The forms of a module file, after its #lang line if it has one."
-  (let ((text (bt-file-text path)))
-    (when (and (string-prefix-p "#lang" text) (= (bottega-module-text-start text) 0))
-      (error "bottega: %s: not a bottega module" path))
-    (bottega-read-forms text (bt-normal path) (bottega-module-text-start text))))
+  (cdr (bt-module-read path)))
 
 (defun bt-split-requires (forms)
   "→ (require specs . declarations)"

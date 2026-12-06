@@ -58,7 +58,11 @@ a `esempi.bot`:
 esempi-use.el:11:2: Error: …/esempi.bot:97:14: wrong: refl: expected (≡ 3 4), found (≡ 3 3)
 ```
 
-Se il `.bot` cambia dopo la compilazione, il caricamento lo dice. Un `.rkt` con `#lang bottega`
+L'espansione è Emacs Lisp puro: un file compilato si carica senza bottega. Un file caricato
+senza compilarlo controlla il modulo una volta sola: l'espansione si tiene in
+`bottega-cache-directory` (`~/.cache/bottega`), sotto un nome fatto dal contenuto del modulo, dei
+suoi `require` e di bottega stesso, come Racket tiene i `compiled/`. Se il `.bot` cambia dopo la
+compilazione, il caricamento lo dice. Un `.rkt` con `#lang bottega`
 si legge ancora: i due mondi convivono finché serve.
 
 Nel buffer del modulo `bottega-mode` controlla ciò che è scritto, salvato o no: gli errori in
