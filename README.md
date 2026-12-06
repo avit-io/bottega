@@ -115,7 +115,7 @@ che cosa serviva qui, e nient'altro.
 | `book/` | nove capitoli sui tipi dipendenti, con le soluzioni degli esercizi |
 | `tests/` | che cosa il nucleo accetta, che cosa rifiuta e perché |
 | `doc/` | il sito, in Scribble: ogni modulo che mostra è controllato mentre si costruisce |
-| `lisp/bottega-ocra.el` | Ocra, il sistema visivo: i colori come dati (`bottega-ocra.eld`), e i temi che ne escono (`make ocra O=css`, `tmux`, `nvim`, …) |
+| `lisp/bottega-ocra.el` | Ocra, il sistema visivo: i colori come dati (`bottega-ocra.eld`), e i temi che ne escono (`make ocra O=css`, `tmux`, `nvim`, …); Intonaco ne fa il tema di Emacs |
 | `tools/logo.el` | il logo, disegnato a puntini |
 
 ## I tentativi
