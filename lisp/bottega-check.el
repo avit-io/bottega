@@ -33,6 +33,11 @@
 
 (defvar bottega-extensions '(".bot" ".rkt") "What a module file may end in.")
 
+(defvar bottega-collections nil
+  "Collections by name: ((\"scalpello\" . DIRECTORY) …). (require scalpello/affresco/app) is
+DIRECTORY/affresco/app.bot, wherever the directory is and whatever it is called. Looked at
+before `bottega-collection-roots'.")
+
 (defun bt-prelude-path () (expand-file-name "bottega/lib/prelude.rkt" bottega-root))
 (defun bt-normal (p) (expand-file-name p))
 (defun bt-prelude-p (path) (and path (string= (bt-normal path) (bt-normal (bt-prelude-path)))))
@@ -111,9 +116,12 @@
     (cond ((stringp spec)
            (with-extension (expand-file-name spec (if from (file-name-directory from) default-directory))))
           ((and spec (symbolp spec))
-           (let* ((s (symbol-name spec)) (rel (if (string-search "/" s) s (concat s "/main"))))
-             (cl-some (lambda (root) (let ((f (with-extension (expand-file-name rel root)))) (and f (file-exists-p f) f)))
-                      bottega-collection-roots))))))
+           (let* ((s (symbol-name spec)) (rel (if (string-search "/" s) s (concat s "/main")))
+                  (named (assoc (car (split-string rel "/")) bottega-collections)))
+             (if named
+                 (with-extension (expand-file-name (string-join (cdr (split-string rel "/")) "/") (cdr named)))
+               (cl-some (lambda (root) (let ((f (with-extension (expand-file-name rel root)))) (and f (file-exists-p f) f)))
+                        bottega-collection-roots)))))))
 
 ;;; --- checking ---
 

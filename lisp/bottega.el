@@ -100,6 +100,15 @@ nil: nowhere.")
           expansion))))
 
 ;;;###autoload
+(defun bottega-load (path feature)
+  "Checks the module at PATH and defines its functions as FEATURE-name, now.
+What `bottega-require' does when a file is compiled, done while Emacs runs: for a module that is
+loaded and not compiled, as the tavole of Scalpello. Kept as `bottega-require' keeps it: checked
+once, until it or its requires change. An error stops it, and says the module's line."
+  (eval (bottega--expand (expand-file-name path) feature) t)
+  feature)
+
+;;;###autoload
 (defmacro bottega-require (module feature)
   "The defines of the bottega MODULE, as functions FEATURE-name.
 MODULE is a path relative to this file (\"../core/harpoon\"), or a collection path
