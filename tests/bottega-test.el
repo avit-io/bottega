@@ -11,7 +11,6 @@
 ;;                               and Emacs computes the facts the module proves
 ;;   bottega-require             the same, from an Emacs Lisp file, and a broken proof stops it
 ;;   bottega-mode                goals and errors in flymake at their place, the type in eldoc
-;;   Ocra                        tests/ocra-test.el: contrast, measured
 
 ;;; Code:
 
@@ -23,8 +22,6 @@
 (defconst bottega-test--dir (file-name-directory (or load-file-name buffer-file-name)))
 (defconst bottega-test--root (expand-file-name ".." bottega-test--dir))
 (defun bottega-test--file (name) (expand-file-name name bottega-test--root))
-
-(load (expand-file-name "ocra-test.el" bottega-test--dir) nil t)
 
 (defun bottega-test--message (thunk)
   "nil if THUNK checks, else bottega's message."

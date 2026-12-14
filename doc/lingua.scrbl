@@ -52,6 +52,6 @@ una pagina.
  (list @tt{bottega/lib/} "il prelude e il testo")
  (list @tt{book/} "nove capitoli sui tipi dipendenti, con le soluzioni degli esercizi")
  (list @tt{tests/} "che cosa il nucleo accetta, che cosa rifiuta e perché")
- (list @tt{lisp/bottega-ocra.el} "Ocra, il sistema visivo: i colori come dati, e i temi che ne escono")
+ (list @tt{avit-io/ocra} "Ocra, il sistema visivo, in un repository suo: il sito ne prende i colori")
  (list @tt{doc/} "questo sito")
  (list @tt{tools/logo.el} "il logo, disegnato a puntini")]
