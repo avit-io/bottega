@@ -7,8 +7,11 @@
   # hands them on as that branch gives them, so nothing that names github:avit-io/bottega breaks.
   # ponytail: a forward, not a home; drop it when those flakes name the branch themselves.
   inputs.storico = { url = "github:avit-io/bottega/storico"; inputs.nixpkgs.follows = "nixpkgs"; };
+  # Ocra, the visual language of avit-io, for the colours of the site. As source, without
+  # evaluating its flake.
+  inputs.ocra = { url = "github:avit-io/ocra"; flake = false; };
 
-  outputs = { self, nixpkgs, storico, ... }:
+  outputs = { self, nixpkgs, storico, ocra, ... }:
     let
       # ponytail: x86_64-linux only; genAttrs over systems when needed.
       system = "x86_64-linux";
@@ -28,7 +31,7 @@
       site = pkgs.runCommand "bottega-site" { nativeBuildInputs = [ pkgs.racket pkgs.emacs-nox ]; } ''
         export HOME=$TMPDIR
         cp -r ${source} src && chmod -R u+w src && cd src
-        make site
+        make site OCRA=${ocra}/lisp
         cp -r _build/bottega $out
       '';
     in {

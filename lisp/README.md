@@ -21,7 +21,6 @@ storia del repository.
 | `bottega-check.el` | un modulo, i suoi `require`, i mondi |
 | `bottega-elisp.el` | il backend: un modulo controllato, come `defun` |
 | `bottega.el` | `bottega-require`, `bottega-load`, `bottega-mode` |
-| `bottega-ocra.el` | Ocra: i colori di avit-io (`bottega-ocra.eld`) e i temi che ne escono |
 
 ## Un modulo
 
@@ -69,7 +68,6 @@ Dalla riga di comando:
 ```
 emacs --batch -L lisp -l bottega -f bottega-batch-check MODULO.bot…
 emacs --batch -L lisp -l bottega -f bottega-batch-compile MODULO.bot FEATURE > FEATURE.el
-emacs --batch -L lisp -l bottega-ocra -f bottega-ocra-batch css      # o tmux, nvim, …
 ```
 
 ## Che cosa Racket dava, e come è rifatto qui
@@ -88,7 +86,7 @@ emacs --batch -L lisp -l bottega-ocra -f bottega-ocra-batch css      # o tmux, n
   ricordo sta in un campo del valore stesso. Con questo il porting è alla pari.
 - **La profondità della pila.** Il controllo gira con `max-lisp-eval-depth` alto; nei moduli
   di Scalpello e del libro non si è mai fermato.
-- **Ocra e i loghi.** Le uscite di Ocra (css, tailwind, nvim, wezterm, ghostty, tmux, osc, claude)
+- **Ocra e i loghi.** Le uscite di Ocra (css, tailwind, nvim, wezterm, ghostty, tmux, osc, claude; oggi in avit-io/ocra)
   e i due loghi a puntini sono quelli di Racket, byte per byte: i loghi usano lo stesso generatore
   (MRG32k3a), partito dallo stato in cui lo lasciava `random-seed`.
 
