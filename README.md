@@ -123,7 +123,9 @@ che cosa serviva qui, e nient'altro.
 Sopra questo linguaggio sono state provate delle applicazioni: una shell, pipeline di build, un
 modello di configurazione, programmi interattivi, ciascuna come un mondo suo. Qui non sono più: il
 ramo `storico` è l'ultimo stato in cui c'erano tutte, e il flake passa ancora le loro uscite
-(`lib.ponteggio`, `lib.banco`, `packages.bottega`) così come le dà `storico`, per chi le prende da qui.
+(`lib.banco`, `packages.bottega`) così come le dà `storico`, per chi le prende da qui. Non più
+`lib.ponteggio`: il nome è di [Ponteggio](https://github.com/avit-io/ponteggio), e l'idea, se torna,
+torna lì.
 La shell e le pipeline sono rinate in Scalpello, il banco e disegno, come applicazioni di un mondo
 solo: un piano, un esecutore, e Emacs sotto.
 

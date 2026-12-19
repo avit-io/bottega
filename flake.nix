@@ -3,7 +3,7 @@
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
   # The applications tried on top of the language live in the branch storico. Other flakes still
-  # take them from here (lib.ponteggio, lib.banco, packages.bottega with Ocra inside): this flake
+  # take them from here (lib.banco, packages.bottega with Ocra inside): this flake
   # hands them on as that branch gives them, so nothing that names github:avit-io/bottega breaks.
   # ponytail: a forward, not a home; drop it when those flakes name the branch themselves.
   inputs.storico = { url = "github:avit-io/bottega/storico"; inputs.nixpkgs.follows = "nixpkgs"; };
@@ -35,7 +35,9 @@
         cp -r _build/bottega $out
       '';
     in {
-      inherit (storico) lib nixosModules templates;
+      inherit (storico) nixosModules templates;
+      # Not lib.ponteggio: the name is avit-io/ponteggio's now, and nothing takes it from here.
+      lib = removeAttrs storico.lib [ "ponteggio" ];
       # The site is this branch's; the rest is handed on from storico.
       packages.${system} = storico.packages.${system} // { inherit site; };
 
