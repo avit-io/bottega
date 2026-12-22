@@ -12,5 +12,5 @@ in cui ogni riga è un termine, pipeline di build, un modello di
 configurazione, programmi interattivi alla maniera di Elm. Non sono qui.
 Stanno nei rami, come tentativi: @tt{storico} è l'ultimo stato in cui
 c'erano tutte. Il flake di questo ramo passa ancora le loro uscite
-(@tt{lib.ponteggio}, @tt{lib.banco}, @tt{packages.bottega}) così come le
+(@tt{lib.banco}, @tt{packages.bottega}) così come le
 dà @tt{storico}, per chi le prende da qui.
