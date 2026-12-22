@@ -1,14 +1,14 @@
-# Bottega: everything runs in Emacs; Racket only builds the site (Scribble).
+# Bottega: everything runs in Emacs.
 #
 #   make            compile lisp/ and run the tests
 #   make test       the tests: the book, the cases of the core, the backend, the mode
 #   make check M=book/03-functions.bot     check one module (or several: M="a.bot b.bot")
-#   make site       the site, in _build/bottega (raco scribble)
+#   make doc        doc/esempio-emacs.el, the Emacs Lisp the site shows, compiled again
+#   make site       the site, in _build/bottega
 #   make logo       logo.svg, drawn again (it is the same: the seed is fixed)
 
 EMACS ?= emacs
-RACO  ?= raco
-# Ocra (avit-io/ocra), for the colours of the site: a clone beside this one, or OCRA=… its lisp/.
+# Ocra (avit-io/ocra), which writes the site: a clone beside this one, or OCRA=… its lisp/.
 OCRA  ?= ../ocra/lisp
 BATCH  = $(EMACS) --batch -Q -L lisp
 
@@ -28,11 +28,13 @@ test: compile
 check: compile
 	$(BATCH) -l bottega -f bottega-batch-check $(M)
 
-site: compile
-	mkdir -p _build
-	$(EMACS) --batch -Q -L $(OCRA) -l ocra -f ocra-batch css > _build/ocra.css
-	BOTTEGA_EMACS="$(EMACS)" $(RACO) scribble --htmls ++style _build/ocra.css ++style doc/style.css \
-	  --dest _build doc/bottega.scrbl
+# The name is that of the example in the text. A test holds that the file is this one.
+doc: compile
+	$(BATCH) -l bottega -f bottega-batch-compile doc/esempio-emacs.bot stagioni > _esempio.el
+	mv _esempio.el doc/esempio-emacs.el
+
+site:
+	$(EMACS) --batch -Q -L $(OCRA) -l ocra-libro -f ocra-libro-batch doc _build/bottega
 	@echo "Open _build/bottega/index.html"
 
 logo:
@@ -42,4 +44,4 @@ clean:
 	rm -f lisp/*.elc tests/*.elc
 	rm -rf _build
 
-.PHONY: all compile test check site logo clean
+.PHONY: all compile test check doc site logo clean

@@ -1,0 +1,49 @@
+#+title: La lingua
+#+nav: La lingua
+
+Un apprendista non riceveva un trattato. Riceveva pochi attrezzi, sempre
+quelli, e un modo di tenerli in mano; il resto si imparava usandoli. La
+lingua di bottega è piccola allo stesso modo, e le sue regole stanno in
+una pagina.
+
+- *Scheme con i tipi.* Si dichiara il tipo con =(claim nome tipo)=, poi
+  si definisce con =(define (nome x …) corpo)=. Solo parentesi tonde.
+- *Totale.* La ricorsione è strutturale, i casi di un =match= sono tutti
+  coperti, i tipi di dati sono strettamente positivi, gli universi sono
+  stratificati, cumulativi e polimorfi. Un kernel ricontrolla ogni
+  termine; i controlli intorno a lui (livelli, positività, copertura,
+  terminazione) sono fidati quanto lui.
+- *Si controlla compilando.* Un errore ferma la compilazione alla sua
+  riga, e =bottega-mode= lo mostra nell'editor mentre si scrive, con il
+  tipo della dichiarazione sotto il cursore.
+- *=TODO=*, come in Pie: un buco nel corpo. Il kernel stampa le ipotesi
+  che si hanno e l'obiettivo da raggiungere.
+- *=auto=* dimostra ciò che si decide calcolando.
+- *Si calcola solo quello che serve.* Una =define= applicata resta com'è
+  scritta finché non serve la sua testa (δ pigra, come in Lean e Coq), e
+  quello che si calcola si ricorda: =(* 1000 n)= non diventa mille somme.
+- *Ogni modulo ha i suoi nomi.* Vede ciò che richiede, e una sua
+  definizione nasconde quella importata. I nomi del nucleo (=≡=, =refl=,
+  =So=, =if= e gli altri del prelude) non si ridefiniscono. Un nome che
+  due moduli richiesti definiscono in modo diverso è ambiguo dove lo si
+  usa, e il =require= dice quale si intende: =prefix-in=, =only-in=,
+  =except-in=, come in Racket.
+- *Un =data= può essere aperto*: =(data T : … #:open)=, e un altro modulo
+  gli aggiunge costruttori con =(extend T …)=. Un =match= su un =data=
+  aperto ha sempre il caso =_=.
+- *Un =data= dice se è una proposizione*: =(data ≤ : (→ Nat Nat Prop) …)=.
+  Oggi =Prop= è =Type= con una marca.
+- *=extern= e =builtin=* stanno solo nelle librerie di =bottega/lib=: un
+  modulo qualunque non può dichiarare una primitiva.
+
+* Il repository
+
+| Dove            | Che cosa c'è                                                                                                                                                                  |
+|-----------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| =lisp/=         | il nucleo (kernel, elaborazione, universi, valutazione, stampa), il controllo di un modulo, il backend Emacs Lisp ([[file:emacs.org][Verso Emacs]]) e =bottega-mode=, in Emacs Lisp |
+| =bottega/lib/=  | il prelude e il testo                                                                                                                                                         |
+| =book/=         | nove capitoli sui tipi dipendenti, con le soluzioni degli esercizi                                                                                                            |
+| =tests/=        | che cosa il nucleo accetta, che cosa rifiuta e perché                                                                                                                         |
+| =avit-io/ocra=  | Ocra, il sistema visivo, in un repository suo: è lui che scrive il sito                                                                                                       |
+| =doc/=          | questo sito                                                                                                                                                                   |
+| =tools/logo.el= | il logo, disegnato a puntini                                                                                                                                                  |
