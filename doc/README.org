@@ -1,0 +1,48 @@
+#+title: Bottega
+#+subtitle: Un linguaggio totale con tipi dipendenti, scritto in Emacs Lisp
+#+repository: https://github.com/avit-io/bottega
+
+Nella bottega rinascimentale il disegno diventava opera. Il maestro non
+lavorava da solo: intorno a lui c'erano chi macinava i colori, chi
+preparava le tavole, chi copiava i cartoni; e ognuno, prima di toccare
+l'opera, imparava a fare bene una cosa sola, sotto lo sguardo di chi
+l'aveva già imparata. Niente usciva dalla bottega senza che qualcuno
+l'avesse controllato.
+
+Bottega è un linguaggio fatto così. È un linguaggio totale con tipi
+dipendenti, nella forma di Pie, il linguaggio di /The Little Typer/,
+scritto in Emacs Lisp: le proposizioni sono tipi e le prove sono
+programmi, e un kernel piccolo ricontrolla ogni termine prima che esca.
+Un programma che si accetta finisce sempre, e ciò che dice di sé è vero.
+
+Qui c'è soltanto il linguaggio: il controllo dei tipi, la libreria di
+base, un libro per impararlo, e una strada verso Emacs.
+
+* Un assaggio
+
+Un tipo, una funzione, un fatto che si dimostra calcolando, e una legge
+che vale per ogni numero e va dimostrata per induzione. Il modulo è
+questo; è un file del repository, e le prove lo fanno controllare dal
+kernel:
+
+#+include: "assaggio.bot" src racket
+
+* Provarlo
+
+Serve Emacs, 29 o più recente.
+
+#+begin_src sh
+make check M=book/03-functions.bot  # un modulo si controlla
+make test                           # i test del linguaggio
+nix flake check                     # gli stessi, da zero, e questo sito
+#+end_src
+
+In Emacs, un file =.bot= si apre in =bottega-mode=: gli errori e i =TODO=
+compaiono al loro posto mentre si scrive, come dice [[file:emacs.org][Verso Emacs]].
+
+* Le pagine
+
+1. [[file:lingua.org][La lingua]]: pochi attrezzi, e le regole per usarli.
+2. [[file:libro.org][Il libro]]: nove capitoli sui tipi dipendenti, che si leggono battendoli.
+3. [[file:emacs.org][Verso Emacs]]: un modulo controllato che diventa Emacs Lisp.
+4. [[file:tentativi.org][I tentativi]]: ciò che è stato provato sopra il linguaggio, e dove sta.

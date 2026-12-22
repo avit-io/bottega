@@ -1,6 +1,5 @@
 # The site, https://avit-io.github.io/bottega/: nix build .#site, then GitHub Pages.
-# The build is the one of nix flake check: every module the site shows is checked by the kernel,
-# and the Emacs Lisp it shows is computed while it is built.
+# The build is the one of nix flake check.
 # It runs at every push on main, and by hand from Actions → site → Run workflow.
 name: site
 

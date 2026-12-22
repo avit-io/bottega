@@ -104,5 +104,5 @@ I tempi di Racket comprendono circa 1,9 s di avvio per ogni modulo.
 
 flymake controlla nel processo di Emacs, interrotto da ogni tasto (`while-no-input`), quindi un
 modulo pesante come `limes` si controlla solo quando si smette di scrivere; un processo a parte,
-con la sua cache, sarebbe il passo seguente. I siti di bottega e di Scalpello restano in
-Scribble: Racket costruisce le pagine, Emacs controlla i moduli che mostrano.
+con la sua cache, sarebbe il passo seguente. Il sito di Scalpello resta in Scribble: Racket
+costruisce le pagine, Emacs controlla i moduli che mostrano.

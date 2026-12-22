@@ -23,11 +23,11 @@ Il sito è https://avit-io.github.io/bottega/.
 
 ## Provarlo
 
-Serve Emacs, 29 o più recente. Racket serve solo per il sito (Scribble).
+Serve Emacs, 29 o più recente.
 
 ```
 make check M=book/03-functions.bot  # un modulo si controlla
-make test                           # i test del linguaggio e di Ocra
+make test                           # i test del linguaggio
 make site                           # il sito, in _build/bottega/index.html
 nix flake check                     # i test e il sito, da zero
 ```
@@ -37,7 +37,7 @@ In Emacs basta la cartella `lisp/` nel `load-path`, o
 Un file `.bot` si apre in `bottega-mode`: errori e `TODO`, con il contesto e l'obiettivo,
 compaiono al loro posto mentre si scrive, e il tipo della dichiarazione sotto il cursore in eldoc.
 
-Con Nix, Emacs e Racket vengono da nixpkgs alla revisione di `flake.lock`; la CI fa `nix flake
+Con Nix, Emacs viene da nixpkgs alla revisione di `flake.lock`; la CI fa `nix flake
 check` su quella, e le sue azioni sono fissate al commit.
 
 ## Il linguaggio
@@ -114,8 +114,8 @@ che cosa serviva qui, e nient'altro.
 | `bottega/lib/` | il prelude e il testo |
 | `book/` | nove capitoli sui tipi dipendenti, con le soluzioni degli esercizi |
 | `tests/` | che cosa il nucleo accetta, che cosa rifiuta e perché |
-| `doc/` | il sito, in Scribble: ogni modulo che mostra è controllato mentre si costruisce |
-| [`avit-io/ocra`](https://github.com/avit-io/ocra) | Ocra, il sistema visivo, ha casa sua: il sito ne prende i colori (`make site`, con `../ocra` accanto o `OCRA=…`) |
+| `doc/` | il sito, una pagina per file Org: i moduli che mostra, e il codice che ne esce, li controllano i test |
+| [`avit-io/ocra`](https://github.com/avit-io/ocra) | Ocra, il sistema visivo, ha casa sua: è lui che scrive il sito (`make site`, con `../ocra` accanto o `OCRA=…`) |
 | `tools/logo.el` | il logo, disegnato a puntini |
 
 ## I tentativi
@@ -134,7 +134,7 @@ solo: un piano, un esecutore, e Emacs sotto.
 Bottega è nato in Racket, come `#lang bottega`, ed è stato portato in Emacs Lisp forma per forma
 quando il suo solo utente è diventato Emacs: i moduli e il libro sono gli stessi, senza la riga
 `#lang`, e il codice Emacs Lisp che ne esce è identico byte per byte a quello del backend Racket.
-L'implementazione Racket è nella storia del repository. Di Racket resta Scribble, per il sito.
+L'implementazione Racket è nella storia del repository.
 
 ## Il nome
 

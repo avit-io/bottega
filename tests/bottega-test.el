@@ -203,6 +203,13 @@
       (bottega-test--forget-esempi)
       (delete-directory dir t))))
 
+(ert-deftest bottega-doc-is-current ()
+  "The Emacs Lisp the site shows is what the backend makes of its module: see make doc."
+  (should (equal (with-temp-buffer
+                   (insert-file-contents (bottega-test--file "doc/esempio-emacs.el"))
+                   (buffer-string))
+                 (bottega-module->elisp (bottega-test--file "doc/esempio-emacs.bot") "stagioni"))))
+
 (ert-deftest bottega-backend-todo ()
   ;; a module with a TODO does not compile
   (let* ((dir (make-temp-file "bottega" t)) (file (expand-file-name "buco.bot" dir)))
