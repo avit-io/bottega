@@ -1,4 +1,4 @@
-;;; assaggio.bot  -*- mode: bottega -*-
+;;; assaggio.bottega  -*- mode: bottega -*-
 (claim doppio (→ Nat Nat))
 (define (doppio n)
   (match n

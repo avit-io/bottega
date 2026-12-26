@@ -9,7 +9,7 @@ impararlo, e la strada verso Emacs.
 Il sito è https://avit-io.github.io/bottega/.
 
 ```racket
-;;; zero.bot  -*- mode: bottega -*-
+;;; zero.bottega  -*- mode: bottega -*-
 (claim +-zero (Π ((n Nat)) (≡ (+ n 0) n)))
 (define (+-zero n)
   (match n
@@ -26,7 +26,7 @@ Il sito è https://avit-io.github.io/bottega/.
 Serve Emacs, 29 o più recente.
 
 ```
-make check M=book/03-functions.bot  # un modulo si controlla
+make check M=book/03-functions.bottega  # un modulo si controlla
 make test                           # i test del linguaggio
 make site                           # il sito, in _build/bottega/index.html
 nix flake check                     # i test e il sito, da zero
@@ -34,7 +34,7 @@ nix flake check                     # i test e il sito, da zero
 
 In Emacs basta la cartella `lisp/` nel `load-path`, o
 `(package-vc-install '(bottega :url "https://github.com/avit-io/bottega" :lisp-dir "lisp"))`.
-Un file `.bot` si apre in `bottega-mode`: errori e `TODO`, con il contesto e l'obiettivo,
+Un file `.bottega` si apre in `bottega-mode`: errori e `TODO`, con il contesto e l'obiettivo,
 compaiono al loro posto mentre si scrive, e il tipo della dichiarazione sotto il cursore in eldoc.
 
 Con Nix, Emacs viene da nixpkgs alla revisione di `flake.lock`; la CI fa `nix flake
@@ -75,13 +75,13 @@ Un modulo si usa da un file Emacs Lisp:
 
 ```elisp
 (eval-when-compile (require 'bottega))
-(bottega-require "modulo.bot" nome)
+(bottega-require "modulo.bottega" nome)
 ```
 
 Quando il file si compila il modulo passa dal kernel: un errore o un `TODO` fermano la
 compilazione, alla riga del modulo. Bottega non serve per caricare il file compilato, e un modulo
 che non cambia non si ricontrolla (la sua espansione resta in `~/.cache/bottega`). Lo stesso codice,
-come file: `emacs --batch -l bottega -f bottega-batch-compile modulo.bot nome > nome.el`. Poi ogni `define` diventa una `defun` (`nome-x` per quelle del modulo, `nome--x` per
+come file: `emacs --batch -l bottega -f bottega-batch-compile modulo.bottega nome > nome.el`. Poi ogni `define` diventa una `defun` (`nome-x` per quelle del modulo, `nome--x` per
 quelle prese dalle librerie). Curry–Howard resta dov'è, nel controllo: si cancellano solo gli
 argomenti di tipo e i teoremi, che non calcolano nulla e finiscono, con il loro enunciato, nel
 commento in testa al file. Una prova che è un dato resta un valore.
@@ -89,7 +89,7 @@ commento in testa al file. Una prova che è un dato resta un valore.
 I valori sono quelli di Emacs, così il codice compilato e quello scritto a mano si parlano senza
 traduzioni: `Nat` è un intero, `Bool` è `t`/`nil`, `List` è una lista, `Maybe` è `nil` o una lista
 di un elemento, un altro costruttore è `(nome argomento …)`. `tests/bottega-test.el` fa calcolare a
-Emacs gli stessi fatti che `tests/esempi.bot` dimostra, e controlla che il codice si compili senza
+Emacs gli stessi fatti che `tests/esempi.bottega` dimostra, e controlla che il codice si compili senza
 un avviso.
 
 Che cosa si lascia: gli effetti (un modulo restituisce dati, e il codice di Emacs li esegue), la

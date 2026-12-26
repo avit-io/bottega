@@ -21,7 +21,7 @@
 ;;                      writes the module's Emacs Lisp, as a file.
 ;;
 ;; A module is a file of bottega: the same syntax as #lang bottega, without the #lang line (a
-;; mode line is the custom), in a .bot file. A #lang line, if there is one, is skipped.
+;; mode line is the custom), in a .bottega file. A #lang line, if there is one, is skipped.
 
 ;;; Code:
 
@@ -174,7 +174,7 @@ a compiled file needs only `(eval-when-compile (require \='bottega))'."
   (flymake-mode 1))
 
 ;;;###autoload
-(add-to-list 'auto-mode-alist '("\\.bot\\'" . bottega-mode))
+(add-to-list 'auto-mode-alist '("\\.bot\\(?:tega\\)?\\'" . bottega-mode))
 ;;;###autoload
 (add-to-list 'magic-mode-alist '("#lang bottega" . bottega-mode))
 
@@ -208,7 +208,7 @@ a compiled file needs only `(eval-when-compile (require \='bottega))'."
 (defun bottega-flymake (report-fn &rest _)
   "Checks the buffer as a module: what is written, saved or not."
   (let* ((buffer (current-buffer))
-         (path (or buffer-file-name (expand-file-name "untitled.bot")))
+         (path (or buffer-file-name (expand-file-name "untitled.bottega")))
          (text (save-restriction (widen) (buffer-substring-no-properties (point-min) (point-max)))))
     (let ((result
            (while-no-input

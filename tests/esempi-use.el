@@ -1,4 +1,4 @@
-;;; esempi-use.el --- esempi.bot, used from Emacs Lisp  -*- lexical-binding: t -*-
+;;; esempi-use.el --- esempi.bottega, used from Emacs Lisp  -*- lexical-binding: t -*-
 
 ;; Copyright (C) 2026 Alvise Vitturi
 ;; SPDX-License-Identifier: LGPL-3.0-or-later

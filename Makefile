@@ -2,7 +2,7 @@
 #
 #   make            compile lisp/ and run the tests
 #   make test       the tests: the book, the cases of the core, the backend, the mode
-#   make check M=book/03-functions.bot     check one module (or several: M="a.bot b.bot")
+#   make check M=book/03-functions.bottega     check one module (or several: M="a.bottega b.bottega")
 #   make doc        doc/esempio-emacs.el, the Emacs Lisp the site shows, compiled again
 #   make site       the site, in _build/bottega
 #   make logo       logo.svg, drawn again (it is the same: the seed is fixed)
@@ -30,7 +30,7 @@ check: compile
 
 # The name is that of the example in the text. A test holds that the file is this one.
 doc: compile
-	$(BATCH) -l bottega -f bottega-batch-compile doc/esempio-emacs.bot stagioni > _esempio.el
+	$(BATCH) -l bottega -f bottega-batch-compile doc/esempio-emacs.bottega stagioni > _esempio.el
 	mv _esempio.el doc/esempio-emacs.el
 
 site:

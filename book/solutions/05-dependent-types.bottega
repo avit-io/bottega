@@ -1,7 +1,7 @@
-;;; 05-dependent-types.bot  -*- mode: bottega -*-
+;;; 05-dependent-types.bottega  -*- mode: bottega -*-
 ; Soluzioni del capitolo 5 — Tipi che dipendono da valori
 ;
-;   emacs --batch -L lisp -l bottega -f bottega-batch-check book/solutions/05-dependent-types.bot
+;   emacs --batch -L lisp -l bottega -f bottega-batch-check book/solutions/05-dependent-types.bottega
 
 (require bottega/lib/text)
 

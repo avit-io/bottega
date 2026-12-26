@@ -1,4 +1,4 @@
-;;; 06-equality.bot  -*- mode: bottega -*-
+;;; 06-equality.bottega  -*- mode: bottega -*-
 ; Capitolo 6 — L'uguaglianza
 ;
 ; Nei capitoli precedenti ≡ compariva nei teoremi, e auto li dimostrava calcolando. Qui ≡ diventa
@@ -6,7 +6,7 @@
 ; calcolando ma costruendo. Alla fine del capitolo l'accoda del capitolo 5 con il tipo
 ; (Vec A (+ m n)), che il checker rifiutava, passa.
 ;
-;   emacs --batch -L lisp -l bottega -f bottega-batch-check book/06-equality.bot
+;   emacs --batch -L lisp -l bottega -f bottega-batch-check book/06-equality.bottega
 
 ; --- l'introduzione: refl ---
 ; La libreria standard dichiara ≡ così:

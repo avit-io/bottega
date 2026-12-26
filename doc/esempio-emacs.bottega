@@ -1,4 +1,4 @@
-;;; esempio-emacs.bot  -*- mode: bottega -*-
+;;; esempio-emacs.bottega  -*- mode: bottega -*-
 (require bottega/lib/text)
 
 (data Stagione

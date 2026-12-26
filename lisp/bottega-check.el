@@ -30,16 +30,18 @@
   "The repository: the bottega collection is its bottega directory.")
 
 (defvar bottega-collection-roots (list bottega-root)
-  "Directories that hold collections: bottega/lib/text is ROOT/bottega/lib/text.bot.")
+  "Directories that hold collections: bottega/lib/text is ROOT/bottega/lib/text.bottega.")
 
-(defvar bottega-extensions '(".bot") "What a module file may end in.")
+(defvar bottega-extensions '(".bottega" ".bot")
+  "What a module file may end in, the one tried first before the others.
+.bot is how it was: it is read until Scalpello and Garzoncello have changed theirs.")
 
 (defvar bottega-collections nil
   "Collections by name: ((\"scalpello\" . DIRECTORY) …). (require scalpello/affresco/app) is
-DIRECTORY/affresco/app.bot, wherever the directory is and whatever it is called. Looked at
+DIRECTORY/affresco/app.bottega, wherever the directory is and whatever it is called. Looked at
 before `bottega-collection-roots'.")
 
-(defun bt-prelude-path () (expand-file-name "bottega/lib/prelude.bot" bottega-root))
+(defun bt-prelude-path () (expand-file-name "bottega/lib/prelude.bottega" bottega-root))
 (defun bt-normal (p) (expand-file-name p))
 (defun bt-prelude-p (path) (and path (string= (bt-normal path) (bt-normal (bt-prelude-path)))))
 

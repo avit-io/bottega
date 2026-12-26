@@ -1,7 +1,7 @@
-;;; 02-eliminations.bot  -*- mode: bottega -*-
+;;; 02-eliminations.bottega  -*- mode: bottega -*-
 ; Soluzioni del capitolo 2 — Eliminare con armonia
 ;
-;   emacs --batch -L lisp -l bottega -f bottega-batch-check book/solutions/02-eliminations.bot
+;   emacs --batch -L lisp -l bottega -f bottega-batch-check book/solutions/02-eliminations.bottega
 
 (data Stagione
   (primavera)

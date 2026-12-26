@@ -1,4 +1,4 @@
-;;; esempi.bot  -*- mode: bottega -*-
+;;; esempi.bottega  -*- mode: bottega -*-
 (require bottega/lib/text)
 ; The examples of the Emacs Lisp backend (tests/bottega-test.el). Each fact below is proved here by
 ; computing, and the test asks Emacs to compute the same thing: the two must agree.

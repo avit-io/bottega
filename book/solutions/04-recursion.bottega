@@ -1,7 +1,7 @@
-;;; 04-recursion.bot  -*- mode: bottega -*-
+;;; 04-recursion.bottega  -*- mode: bottega -*-
 ; Soluzioni del capitolo 4 — Ricorsione e totalità
 ;
-;   emacs --batch -L lisp -l bottega -f bottega-batch-check book/solutions/04-recursion.bot
+;   emacs --batch -L lisp -l bottega -f bottega-batch-check book/solutions/04-recursion.bottega
 
 (claim ind-Nat (Π ((n Nat) (mot (→ Nat Type)))
                  (→ (mot zero)

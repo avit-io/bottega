@@ -1,7 +1,7 @@
-;;; 08-or-and-nothing.bot  -*- mode: bottega -*-
+;;; 08-or-and-nothing.bottega  -*- mode: bottega -*-
 ; Soluzioni del capitolo 8 — Oppure, e il nulla
 ;
-;   emacs --batch -L lisp -l bottega -f bottega-batch-check book/solutions/08-or-and-nothing.bot
+;   emacs --batch -L lisp -l bottega -f bottega-batch-check book/solutions/08-or-and-nothing.bottega
 
 ; 1. Un caso per introduzione, e l'introduzione opposta.
 
