@@ -80,7 +80,35 @@
               (should (equal (list (cadr c) message) (list (cadr c) nil)))
             (should (equal (list (cadr c) (caddr c) (bottega-test--says message (caddr c)))
                            (list (cadr c) (caddr c) t))))))
-      (should (= n 79)))))
+      (should (= n 96)))))
+
+;;;; What is false has no proof
+
+(ert-deftest bottega-shadowed-recursion ()
+  ;; a define that hides an imported one is not called by the name it has in the core: a match on a
+  ;; computed value cannot call it all the same
+  (should (bottega-test--says
+           (bottega-test--modules '(("one.bot" . "(claim f Nat)\n(define f 1)\n"))
+                                  "(require \"one.bot\")\n(claim f (→ Nat ⊥))\n(define (f x) (match (the ⊤ tt) (tt (f x))))\n")
+           "cannot call f")))
+
+(ert-deftest bottega-primitives-are-functions ()
+  ;; a primitive depends on its arguments and on nothing of Emacs, and the backend's is the same
+  (dolist (p '(("aXb" "x") ("aXb" "X") ("a.b" ".") ("abc" "") ("" ",") ("ab" "ab")))
+    (let ((values (mapcar (lambda (fold)
+                            (let ((case-fold-search fold))
+                              (list (apply (caddr (assq '%split bottega--primitives)) p)
+                                    (eval `(let ((s ,(car p)) (sep ,(cadr p)))
+                                             ,(caddr (assq '%split bottega--el-externs)))
+                                          t))))
+                          '(nil t))))
+      (should (equal (cons p (append (car values) (cadr values)))
+                     (cons p (make-list 4 (car (car values)))))))))
+
+(ert-deftest bottega-a-global-is-defined-once ()
+  ;; the name of an auxiliary define cannot take the place of one that is there
+  (bottega-with-checked nil (bottega-read-forms "(claim z Nat)\n(define z 0)" "<string>")
+    (should-error (bottega--define-global 'z (bottega--lookup 'z)) :type 'bottega-error)))
 
 ;;;; TODO, and what a module sees of another
 

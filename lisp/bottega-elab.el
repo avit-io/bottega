@@ -503,7 +503,7 @@
       (let ((m (bt-meta-value (bt-new-meta nil nil))))
         (when (eq (bt-vpi-vis kt) 'e) (setq fields (append fields (list (bt-vpi-dom kt)))))
         (setq kt (bt-force (bt-pi-codomain kt m)))))
-    (let ((r (condition-case err (progn (bt-unify 0 kt goal) 'ok)
+    (let ((r (condition-case err (progn (bt-unify-indices kt goal) 'ok)
                (bottega-unify-failure (cadr err)))))
       (cond ((eq r 'conflict) 'impossible)
             ((not (eq r 'ok)) nil)
@@ -549,11 +549,6 @@
 
 (defun bt-check-match (c e want)
   (let ((scrutinees (bt-s-match-scrutinees e)) (clauses (bt-s-match-clauses e)))
-    (dolist (cl clauses)
-      (when (bt-clause-body cl)
-        (let ((called (cl-find-if (lambda (d) (memq d (bt-mentioned-names (bt-clause-body cl)))) bt-defining)))
-          (when called
-            (bt-oops "match on a computed value: it cannot call ~a, which is being defined; use match on the define's arguments" called)))))
     (let* ((l (bt-ctx-level c))
            (scrs (mapcar (lambda (x) (bt-infer c x)) scrutinees))
            (names (reverse (bt-ctx-names c)))

@@ -36,6 +36,7 @@
 
 (defun bt-fresh-name (n)
   (when (memq n bt-reserved-words) (bt-oops "~a is a reserved word" n))
+  (when (bt-core-reserved-p n) (bt-oops "~a is reserved to the core" n))
   (bt-declare n))
 
 ;;; ============================================================================================
@@ -55,7 +56,7 @@
            (level (bt-data-level dv)))
       (bt-define-global name (bt-global 'data (bt-evaluate nil tm) nil))
       (let* ((constructors (mapcar (lambda (k) (cons (bt-fresh-name (car k)) (cdr k))) (bt-d-data-constructors d)))
-             (types (mapcar (lambda (k) (bt-elaborate-signature (cdr k))) constructors))
+             (types (bt-while-open name (lambda () (mapcar (lambda (k) (bt-elaborate-signature (cdr k))) constructors))))
              (teles (cl-mapcar (lambda (k ct) (bt-constructor-telescope name (car k) ct)) constructors types))
              (params (bt-parameter-positions teles)))
         (unless params (bt-level= v 0))
@@ -67,21 +68,33 @@
         (cl-mapc (lambda (k ct) (bt-define-global (car k) (bt-global 'con (bt-evaluate nil ct) name))) constructors types)
         (bt-set-info name (mapcar #'car constructors))))))
 
+(defun bt-while-open (name thunk)
+  "THUNK with the data NAME open: until its constructors are there, a match cannot say it has none."
+  (puthash name t bt-open)
+  (prog1 (funcall thunk) (remhash name bt-open)))
+
 (defun bt-check-extend (d)
-  "(extend D (k : T) …): constructors of an open data D, from another module."
+  "(extend D (k : T) …): constructors of an open data D, from another module.
+All its constructors are looked at again, as if they had been written together in the data: a new one
+can make an index of what was a parameter, and D has to have room for each, at the least of its levels."
   (let* ((name* (bt-d-extend-name d))
          (name (or (bt-resolve name*) (bt-oops "extend: ~a is not a data" name*))))
     (unless (bt-global-kind-p name 'data) (bt-oops "extend: ~a is not a data" name*))
     (unless (bt-open-data-p name) (bt-oops "extend: ~a is not open; write (data ~a : … #:open …)" name* name*))
     (let* ((dv (bt-global-type (bt-lookup name)))
-           (level (bt-data-level dv))
+           (level (bt-least-level name (bt-data-level dv)))
+           (known (bt-global-info (bt-lookup name)))
            (constructors (mapcar (lambda (k) (cons (bt-fresh-name (car k)) (cdr k))) (bt-d-extend-constructors d)))
            (types (mapcar (lambda (k) (bt-elaborate-signature (cdr k))) constructors))
-           (teles (cl-mapcar (lambda (k ct) (bt-constructor-telescope name (car k) ct)) constructors types)))
+           (teles (cl-mapcar (lambda (k ct) (bt-constructor-telescope name (car k) ct)) constructors types))
+           (known-teles (mapcar (lambda (k) (bt-constructor-telescope name k (bt-reify 0 (bt-global-type (bt-lookup k))))) known))
+           (params (bt-parameter-positions (append known-teles teles))))
       (cl-mapc (lambda (k ct tl)
-                 (bt-own-levels (car k) nil ct tl)
-                 (bt-check-constructor name level nil (car k) tl))
+                 (bt-same-parameters name dv params (car k) tl)
+                 (bt-own-levels (car k) nil ct tl))
                constructors types teles)
+      (cl-mapc (lambda (k tl) (bt-check-constructor name level params k tl))
+               (append known (mapcar #'car constructors)) (append known-teles teles))
       (cl-mapc (lambda (k ct) (bt-define-global (car k) (bt-global 'con (bt-evaluate nil ct) name))) constructors types)
       (bt-set-info name (append (bt-global-info (bt-lookup name)) (mapcar #'car constructors))))))
 
@@ -90,6 +103,13 @@
     (`[tpi ,x ,i ,a ,b] (bt-tpi x i a (bt-result-level b v)))
     (`[ttype 0] (bt-ttype v))
     (_ tm)))
+
+(defun bt-least-level (d l)
+  "The least that L, the level of the data D, is where D is used: D's scheme says from where it starts."
+  (if (integerp l) l
+    (let ((from (cl-find-if (lambda (c) (and (eq (car c) 'zero) (eql (cadr c) (bt-lvar-id l))))
+                            (cadr (gethash d bt-schemes)))))
+      (+ (bt-lvar-k l) (if from (max 0 (- (caddr from))) 0)))))
 
 (defun bt-own-levels (k params ct tl)
   "A constructor has no levels of its own: only its parameters' are variables, the rest are 0."
@@ -156,17 +176,8 @@
         (bt-oops "~a: ~a does not occur strictly positively" k d))
       (setq l (1+ l)))
     (dolist (a (bt-telescope-indices tl))
-      (when (bt-mentions-global-p d (bt-reify (length (bt-telescope-fields tl)) (car a)))
+      (when (bt-reaches-p d (bt-reify (length (bt-telescope-fields tl)) (car a)))
         (bt-oops "~a: ~a in its own indices" k d)))))
-
-(defun bt-mentions-global-p (d tm)
-  (pcase tm
-    (`[tglob ,n] (eq n d))
-    (`[tapp ,f ,u ,_] (or (bt-mentions-global-p d f) (bt-mentions-global-p d u)))
-    (`[tlam ,_ ,_ ,body] (bt-mentions-global-p d body))
-    (`[tpi ,_ ,_ ,a ,b] (or (bt-mentions-global-p d a) (bt-mentions-global-p d b)))
-    (`[tann ,e ,ty] (or (bt-mentions-global-p d e) (bt-mentions-global-p d ty)))
-    (_ nil)))
 
 ;; An open data D gains constructors after other data were defined, and those may mention D in
 ;; their own fields: (extend Cmd (open : (→ (App M Msg R) (Cmd R)))), where App's fields hold
@@ -190,29 +201,37 @@
     (while (bt-tpi-p tm) (push (bt-tpi-dom tm) doms) (setq tm (bt-tpi-cod tm)))
     doms))
 
-(defun bt-reaches-p (d tm &optional seen)
-  "Whether TM mentions D, or a data whose constructors' fields reach D (when D is open)."
-  (or (bt-mentions-global-p d tm)
-      (and (bt-open-data-p d)
-           (cl-some (lambda (n)
-                      (and (not (memq n seen)) (not (eq n d)) (bt-global-kind-p n 'data)
-                           (cl-some (lambda (k) (cl-some (lambda (a) (bt-reaches-p d a (cons n seen)))
-                                                         (bt-constructor-domains k)))
-                                    (bt-global-info (bt-lookup n)))))
-                    (delete-dups (bt-globals-in tm))))))
+(defun bt-made-of (d n)
+  "The terms the global N is made of, among which the data D may be.
+A define, its clauses: a match written in a constructor's type is one, and its name does not say
+what is in it. A data, its fields, if D is open: a closed D is defined after it."
+  (let ((g (bt-lookup n)))
+    (pcase (bt-global-kind g)
+      ('def (mapcar (lambda (c) (bt-rt-clause-body c)) (cdr (bt-global-info g))))
+      ('data (and (bt-open-data-p d) (apply #'append (mapcar #'bt-constructor-domains (bt-global-info g))))))))
+
+(defun bt-reaches-p (d tm)
+  "Whether D is in TM, or in what the globals of TM are made of."
+  (named-let look ((todo (bt-globals-in tm)) (seen nil))
+    (pcase todo
+      ('nil nil)
+      (`(,n . ,rest)
+       (cond ((eq n d) t)
+             ((memq n seen) (look rest seen))
+             (t (look (append (apply #'append (mapcar #'bt-globals-in (bt-made-of d n))) rest) (cons n seen))))))))
 
 (defun bt-strictly-positive-p (d tm &optional seen)
   (pcase-let ((`(,head . ,args) (bt-spine-of tm)))
-    (or (not (bt-reaches-p d tm seen))
-        (and (bt-tpi-p tm) (not (bt-reaches-p d (bt-tpi-dom tm) seen)) (bt-strictly-positive-p d (bt-tpi-cod tm) seen))
-        (and (equal head (bt-tglob d)) (not (cl-some (lambda (a) (bt-reaches-p d a seen)) args)))
+    (or (not (bt-reaches-p d tm))
+        (and (bt-tpi-p tm) (not (bt-reaches-p d (bt-tpi-dom tm))) (bt-strictly-positive-p d (bt-tpi-cod tm) seen))
+        (and (equal head (bt-tglob d)) (not (cl-some (lambda (a) (bt-reaches-p d a)) args)))
         ;; nested in a list: (List D) is fine, List is strictly positive in its parameter
         (and (bt-builtin 'list) (equal head (bt-tglob (bt-builtin 'list))) (= (length args) 1)
              (bt-strictly-positive-p d (car args) seen))
         ;; nested in a data that reaches D: D strictly positive in each of its fields, the data
         ;; itself taken as positive while its own fields are looked at
         (and (bt-tglob-p head) (bt-global-kind-p (bt-tglob-name head) 'data)
-             (not (cl-some (lambda (a) (bt-reaches-p d a seen)) args))
+             (not (cl-some (lambda (a) (bt-reaches-p d a)) args))
              (let ((n (bt-tglob-name head)))
                (or (memq n seen)
                    (cl-every (lambda (k) (cl-every (lambda (a) (bt-strictly-positive-p d a (cons n seen)))
@@ -259,6 +278,7 @@
                                           clauses patterns)
                           (bt-flush-todos))))
              (runtime (delq nil (mapcar #'car checked))))
+        (bt-check-apart tm runtime)
         (bt-cover name ty (mapcar #'cdr checked))
         (bt-check-termination name runtime)
         (bt-set-info name (if (null runtime) (list 0)
@@ -372,7 +392,7 @@
             (push (cons v 'e) spine)))
          ((bt-vpi-p q) (bt-oops "wrong number of arguments in ~s" p))
          (ps (bt-oops "wrong number of arguments in ~s" p))
-         (t (bt-unify 0 q ty)
+         (t (bt-unify-indices q ty)
             (setq out (cons (bt-tree-con k (reverse trees)) (bt-vglob k (reverse spine))))))))
     out))
 
@@ -563,6 +583,16 @@
 ;;; ============================================================================================
 ;;; termination: in every recursive call a fixed argument is a strict subterm
 ;;; ============================================================================================
+
+(defun bt-check-apart (type clauses)
+  "A define made for a match, inside another, does not call the others: their termination is looked
+for in their own clauses, and would not see it. It is looked for in the terms, where a name is one."
+  (let ((called (cl-find-if (lambda (n) (memq n bt-defining))
+                            (apply #'append (bt-globals-in type)
+                                   (mapcar (lambda (c) (bt-globals-in (bt-rt-clause-body c))) clauses)))))
+    (when called
+      (bt-oops "match on a computed value: it cannot call ~a, which is being defined; use match on the define's arguments"
+               (bt-display-name called)))))
 
 (defun bt-check-termination (f clauses)
   (cl-labels ((calls (tm d)

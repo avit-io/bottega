@@ -11,6 +11,8 @@
 (defun bt-fail-unify (kind) (signal 'bottega-unify-failure (list kind)))
 
 ;;; --- primitives: the text functions, on literals only. Trusted, like the kernel ---
+;; Each is a function of its arguments: what Emacs lets one set (case-fold-search) must not change
+;; it, or a define would have two values, and between the two there is a proof of ⊥.
 
 (defconst bt-primitives
   `((%concat 2 ,#'concat)
@@ -19,7 +21,7 @@
     (%distinct\? 2 ,(lambda (a b) (not (string= a b))))
     (%string-length 1 ,#'length)
     (%substring 3 ,(lambda (s a b) (let* ((n (length s)) (a (min a n))) (substring s a (max a (min b n))))))
-    (%split 2 ,(lambda (s sep) (or (split-string s (regexp-quote sep)) (list ""))))))
+    (%split 2 ,(lambda (s sep) (let ((case-fold-search nil)) (split-string s (regexp-quote sep)))))))
 
 ;;; --- evaluation ---
 

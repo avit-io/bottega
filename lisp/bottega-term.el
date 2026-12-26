@@ -180,23 +180,6 @@
    ((bt-s-auto-p e) 'auto)
    (t e)))
 
-(defun bt-mentioned-names (e)
-  (cond
-   ((bt-s-name-p e) (list (bt-s-name-sym e)))
-   ((bt-s-app-p e) (mapcan #'bt-mentioned-names (cons (bt-s-app-head e) (bt-s-app-args e))))
-   ((bt-s-named-p e) (bt-mentioned-names (bt-s-named-expr e)))
-   ((bt-s-arrow-p e) (append (bt-mentioned-names (bt-s-arrow-result e))
-                             (mapcan (lambda (b) (bt-mentioned-names (bt-binder-type b))) (bt-s-arrow-binders e))))
-   ((bt-s-lam-p e) (bt-mentioned-names (bt-s-lam-body e)))
-   ((bt-s-let-p e) (append (bt-mentioned-names (bt-s-let-body e))
-                           (mapcan (lambda (b) (bt-mentioned-names (cdr b))) (bt-s-let-bindings e))))
-   ((bt-s-the-p e) (append (bt-mentioned-names (bt-s-the-type e)) (bt-mentioned-names (bt-s-the-expr e))))
-   ((bt-s-list-p e) (mapcan #'bt-mentioned-names (bt-s-list-items e)))
-   ((bt-s-match-p e) (append (mapcan #'bt-mentioned-names (bt-s-match-scrutinees e))
-                             (mapcan (lambda (c) (and (bt-clause-body c) (bt-mentioned-names (bt-clause-body c))))
-                                     (bt-s-match-clauses e))))
-   (t nil)))
-
 ;;; --- printing as Racket does: messages, goals and the generated headers keep its notation ---
 
 (defun bt-write-string (s)
