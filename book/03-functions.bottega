@@ -1,4 +1,4 @@
-;;; 03-functions.bot  -*- mode: bottega -*-
+;;; 03-functions.bottega  -*- mode: bottega -*-
 ; Capitolo 3 — Funzioni
 ;
 ; Anche le funzioni sono un tipo con un'introduzione e un'eliminazione. (→ A B) si introduce con
@@ -6,7 +6,7 @@
 ; costruita è la solita deviazione, e il calcolo la elimina: ((λ (x) corpo) a) si riduce al corpo
 ; con a al posto di x. Si chiama β-riduzione.
 ;
-;   emacs --batch -L lisp -l bottega -f bottega-batch-check book/03-functions.bot
+;   emacs --batch -L lisp -l bottega -f bottega-batch-check book/03-functions.bottega
 
 ; --- introduzione: λ ---
 ; Una λ si controlla contro il tipo che si aspetta: qui (→ Nat Nat), quindi x è un Nat.

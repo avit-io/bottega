@@ -1,5 +1,8 @@
 ;;; bottega-level.el --- universe levels  -*- lexical-binding: t -*-
 
+;; Copyright (C) 2026 Alvise Vitturi
+;; SPDX-License-Identifier: LGPL-3.0-or-later
+
 ;;; Commentary:
 ;; Universe levels. A level is a natural, or [lvar id k]: a variable plus k. A constraint x + k ≤ y + j
 ;; is kept as val(x) - val(y) ≤ j - k, in a graph y → ((x . c) …). The graph is alists, updated

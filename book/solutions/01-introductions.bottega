@@ -1,7 +1,7 @@
-;;; 01-introductions.bot  -*- mode: bottega -*-
+;;; 01-introductions.bottega  -*- mode: bottega -*-
 ; Soluzioni del capitolo 1 — Il significato è nelle introduzioni
 ;
-;   emacs --batch -L lisp -l bottega -f bottega-batch-check book/solutions/01-introductions.bot
+;   emacs --batch -L lisp -l bottega -f bottega-batch-check book/solutions/01-introductions.bottega
 
 (data Albero
   (foglia)

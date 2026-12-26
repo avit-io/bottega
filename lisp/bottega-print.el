@@ -1,5 +1,8 @@
 ;;; bottega-print.el --- terms back to s-expressions  -*- lexical-binding: t -*-
 
+;; Copyright (C) 2026 Alvise Vitturi
+;; SPDX-License-Identifier: LGPL-3.0-or-later
+
 ;;; Commentary:
 ;; Printing terms: for error messages, TODO goals, the editor and the headers of compiled files.
 

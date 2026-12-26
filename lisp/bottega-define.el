@@ -1,5 +1,8 @@
 ;;; bottega-define.el --- declarations: data, define, extern, builtin  -*- lexical-binding: t -*-
 
+;; Copyright (C) 2026 Alvise Vitturi
+;; SPDX-License-Identifier: LGPL-3.0-or-later
+
 ;;; Commentary:
 ;; Declarations. A define is checked in three steps: its clauses (patterns, then the body,
 ;; rechecked by the kernel), their coverage, and termination. Data are checked for universe

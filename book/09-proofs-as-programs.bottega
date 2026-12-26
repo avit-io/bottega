@@ -1,11 +1,11 @@
-;;; 09-proofs-as-programs.bot  -*- mode: bottega -*-
+;;; 09-proofs-as-programs.bottega  -*- mode: bottega -*-
 ; Capitolo 9 — Le prove come programmi
 ;
 ; Lungo il libro programmi e prove si sono scritti allo stesso modo. Questo capitolo lo dice per
 ; esteso, aggiunge l'ultimo ingrediente, le relazioni definite per induzione, e mostra che cosa fa
 ; auto quando dimostra qualcosa.
 ;
-;   emacs --batch -L lisp -l bottega -f bottega-batch-check book/09-proofs-as-programs.bot
+;   emacs --batch -L lisp -l bottega -f bottega-batch-check book/09-proofs-as-programs.bottega
 
 ; --- il dizionario ---
 ; Ogni connettivo è stato un tipo, e ogni sua regola un costrutto del linguaggio:

@@ -1,5 +1,8 @@
 ;;; bottega-elab.el --- the elaborator  -*- lexical-binding: t -*-
 
+;; Copyright (C) 2026 Alvise Vitturi
+;; SPDX-License-Identifier: LGPL-3.0-or-later
+
 ;;; Commentary:
 ;; The elaborator (untrusted): from surface nodes to terms. It resolves names, inserts implicit
 ;; arguments as metavariables, reads literals by their expected type and proves auto by

@@ -1,5 +1,8 @@
 ;;; bottega-surface.el --- the surface: Scheme with types  -*- lexical-binding: t -*-
 
+;; Copyright (C) 2026 Alvise Vitturi
+;; SPDX-License-Identifier: LGPL-3.0-or-later
+
 ;;; Commentary:
 ;; The surface: syntax comes in, surface nodes go out, positions kept on every node. The
 ;; patterns of each form are tried in order, by their shape.

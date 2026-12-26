@@ -1,8 +1,8 @@
-;;; stagioni.el --- compiled by bottega from esempio-emacs.bot  -*- lexical-binding: t; coding: utf-8 -*-
+;;; stagioni.el --- compiled by bottega from esempio-emacs.bottega  -*- lexical-binding: t; coding: utf-8 -*-
 
 ;;; Commentary:
-;; Generated: do not edit. Edit esempio-emacs.bot and compile it again with
-;;   emacs --batch -l bottega -f bottega-batch-compile esempio-emacs.bot stagioni
+;; Generated: do not edit. Edit esempio-emacs.bottega and compile it again with
+;;   emacs --batch -l bottega -f bottega-batch-compile esempio-emacs.bottega stagioni
 ;; Every definition was checked by bottega's kernel before being compiled; types are erased.
 ;;
 ;; Theorems proved in the module, left out of the code:

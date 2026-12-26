@@ -1,7 +1,7 @@
-;;; 07-exists.bot  -*- mode: bottega -*-
+;;; 07-exists.bottega  -*- mode: bottega -*-
 ; Soluzioni del capitolo 7 — Esiste
 ;
-;   emacs --batch -L lisp -l bottega -f bottega-batch-check book/solutions/07-exists.bot
+;   emacs --batch -L lisp -l bottega -f bottega-batch-check book/solutions/07-exists.bottega
 
 (data Vec : (→ Type Nat Type)
   (vnil  : (Vec A zero))

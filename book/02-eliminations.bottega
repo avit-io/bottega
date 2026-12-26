@@ -1,4 +1,4 @@
-;;; 02-eliminations.bot  -*- mode: bottega -*-
+;;; 02-eliminations.bottega  -*- mode: bottega -*-
 ; Capitolo 2 — Eliminare con armonia
 ;
 ; Sappiamo costruire una stagione. Come la si usa? Per usare un elemento di un tipo bisogna
@@ -7,7 +7,7 @@
 ; ottenere da ciò che serviva a introdurlo. L'eliminazione non aggiunge niente alle introduzioni,
 ; le smonta.
 ;
-;   emacs --batch -L lisp -l bottega -f bottega-batch-check book/02-eliminations.bot
+;   emacs --batch -L lisp -l bottega -f bottega-batch-check book/02-eliminations.bottega
 
 (data Stagione
   (primavera)

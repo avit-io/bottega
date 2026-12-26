@@ -1,7 +1,7 @@
-;;; 09-proofs-as-programs.bot  -*- mode: bottega -*-
+;;; 09-proofs-as-programs.bottega  -*- mode: bottega -*-
 ; Soluzioni del capitolo 9 — Le prove come programmi
 ;
-;   emacs --batch -L lisp -l bottega -f bottega-batch-check book/solutions/09-proofs-as-programs.bot
+;   emacs --batch -L lisp -l bottega -f bottega-batch-check book/solutions/09-proofs-as-programs.bottega
 
 (claim Decidibile (→ Type Type))
 (define (Decidibile A) (Either A (¬ A)))

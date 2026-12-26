@@ -14,15 +14,15 @@ programmi. Le soluzioni degli esercizi stanno in =book/solutions/=.
 
 | Capitolo | Di che cosa parla |
 |----------+-------------------|
-| [[https://github.com/avit-io/bottega/blob/main/book/01-introductions.bot][1. Il significato è nelle introduzioni]] | un tipo è ciò che si costruisce con i suoi costruttori |
-| [[https://github.com/avit-io/bottega/blob/main/book/02-eliminations.bot][2. Eliminare con armonia]] | usare un valore è prepararsi a ogni modo in cui è stato costruito |
-| [[https://github.com/avit-io/bottega/blob/main/book/03-functions.bot][3. Funzioni]] | anche le funzioni hanno un'introduzione, λ, e un'eliminazione |
-| [[https://github.com/avit-io/bottega/blob/main/book/04-recursion.bot][4. Ricorsione e totalità]] | quale ricorsione è ammessa, e perché proprio quella |
-| [[https://github.com/avit-io/bottega/blob/main/book/05-dependent-types.bot][5. Tipi che dipendono da valori]] | il primo di una lista che non può essere vuota |
-| [[https://github.com/avit-io/bottega/blob/main/book/06-equality.bot][6. L'uguaglianza]] | =≡= come tipo: prove che si costruiscono invece di calcolarle |
-| [[https://github.com/avit-io/bottega/blob/main/book/07-exists.bot][7. Esiste]] | una prova di «esiste» è un testimone, con la sua prova |
-| [[https://github.com/avit-io/bottega/blob/main/book/08-or-and-nothing.bot][8. Oppure, e il nulla]] | l'ultimo connettivo, e che cosa resta del terzo escluso |
-| [[https://github.com/avit-io/bottega/blob/main/book/09-proofs-as-programs.bot][9. Le prove come programmi]] | le relazioni induttive, e che cosa fa =auto= |
+| [[https://github.com/avit-io/bottega/blob/main/book/01-introductions.bottega][1. Il significato è nelle introduzioni]] | un tipo è ciò che si costruisce con i suoi costruttori |
+| [[https://github.com/avit-io/bottega/blob/main/book/02-eliminations.bottega][2. Eliminare con armonia]] | usare un valore è prepararsi a ogni modo in cui è stato costruito |
+| [[https://github.com/avit-io/bottega/blob/main/book/03-functions.bottega][3. Funzioni]] | anche le funzioni hanno un'introduzione, λ, e un'eliminazione |
+| [[https://github.com/avit-io/bottega/blob/main/book/04-recursion.bottega][4. Ricorsione e totalità]] | quale ricorsione è ammessa, e perché proprio quella |
+| [[https://github.com/avit-io/bottega/blob/main/book/05-dependent-types.bottega][5. Tipi che dipendono da valori]] | il primo di una lista che non può essere vuota |
+| [[https://github.com/avit-io/bottega/blob/main/book/06-equality.bottega][6. L'uguaglianza]] | =≡= come tipo: prove che si costruiscono invece di calcolarle |
+| [[https://github.com/avit-io/bottega/blob/main/book/07-exists.bottega][7. Esiste]] | una prova di «esiste» è un testimone, con la sua prova |
+| [[https://github.com/avit-io/bottega/blob/main/book/08-or-and-nothing.bottega][8. Oppure, e il nulla]] | l'ultimo connettivo, e che cosa resta del terzo escluso |
+| [[https://github.com/avit-io/bottega/blob/main/book/09-proofs-as-programs.bottega][9. Le prove come programmi]] | le relazioni induttive, e che cosa fa =auto= |
 
 Chi arriva da [[https://avit-io.github.io/garzoncello/][/garzoncello/]], il libro di SICP in italiano, trova qui la
 stessa voce e la stessa abitudine: gli esempi si scrivono, non si

@@ -1,4 +1,4 @@
-;;; checks.bot  -*- mode: bottega -*-
+;;; checks.bottega  -*- mode: bottega -*-
 ; Checks: the laws and guarantees of the pure library, as theorems. The module compiles only
 ; if they all hold: make test checks it.
 

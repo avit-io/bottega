@@ -24,10 +24,10 @@ storia del repository.
 
 ## Un modulo
 
-Un file `.bot`; la prima riga è di solito quella del modo:
+Un file `.bottega`; la prima riga è di solito quella del modo:
 
 ```racket
-;;; harpoon.bot --- the core of the harpoon  -*- mode: bottega -*-
+;;; harpoon.bottega --- the core of the harpoon  -*- mode: bottega -*-
 (require bottega/lib/text)
 
 (claim add (→ String (List String) (List String)))
@@ -40,7 +40,7 @@ Da un file Emacs Lisp:
 
 ```elisp
 (eval-when-compile (require 'bottega))
-(bottega-require "../core/harpoon.bot" scalpello-harpoon-core)
+(bottega-require "../core/harpoon.bottega" scalpello-harpoon-core)
 ```
 
 `bottega-require` è una macro: quando il file viene compilato (o caricato senza compilarlo) il
@@ -49,15 +49,15 @@ testo, nella proprietà `bottega-theorems` della feature. Una prova rotta ferma 
 alla sua riga del modulo:
 
 ```
-esempi-use.el:11:2: Error: …/esempi.bot:97:14: wrong: refl: expected (≡ 3 4), found (≡ 3 3)
+esempi-use.el:14:2: Error: …/esempi.bottega:97:14: wrong: refl: expected (≡ 3 4), found (≡ 3 3)
 ```
 
 L'espansione è Emacs Lisp puro: un file compilato si carica senza bottega. Un file caricato
 senza compilarlo controlla il modulo una volta sola: l'espansione si tiene in
 `bottega-cache-directory` (`~/.cache/bottega`), sotto un nome fatto dal contenuto del modulo, dei
-suoi `require` e di bottega stesso. Se il `.bot` cambia dopo la compilazione, il caricamento lo
+suoi `require` e di bottega stesso. Se il `.bottega` cambia dopo la compilazione, il caricamento lo
 dice. `bottega-collections` dà un nome a una cartella di moduli: con `("scalpello" . DIR)`,
-`(require scalpello/affresco/app)` è `DIR/affresco/app.bot`.
+`(require scalpello/affresco/app)` è `DIR/affresco/app.bottega`.
 
 Nel buffer del modulo `bottega-mode` controlla ciò che è scritto, salvato o no: gli errori in
 flymake alla loro riga e colonna, ogni `TODO` con il suo contesto e il suo obiettivo dove è
@@ -66,8 +66,8 @@ scritto, il tipo della dichiarazione al punto in eldoc.
 Dalla riga di comando:
 
 ```
-emacs --batch -L lisp -l bottega -f bottega-batch-check MODULO.bot…
-emacs --batch -L lisp -l bottega -f bottega-batch-compile MODULO.bot FEATURE > FEATURE.el
+emacs --batch -L lisp -l bottega -f bottega-batch-check MODULO.bottega…
+emacs --batch -L lisp -l bottega -f bottega-batch-compile MODULO.bottega FEATURE > FEATURE.el
 ```
 
 ## Che cosa Racket dava, e come è rifatto qui

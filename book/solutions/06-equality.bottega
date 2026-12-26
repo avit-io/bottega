@@ -1,7 +1,7 @@
-;;; 06-equality.bot  -*- mode: bottega -*-
+;;; 06-equality.bottega  -*- mode: bottega -*-
 ; Soluzioni del capitolo 6 — L'uguaglianza
 ;
-;   emacs --batch -L lisp -l bottega -f bottega-batch-check book/solutions/06-equality.bot
+;   emacs --batch -L lisp -l bottega -f bottega-batch-check book/solutions/06-equality.bottega
 
 (claim +-add1 (Π ((n Nat) (m Nat)) (≡ (+ n (add1 m)) (add1 (+ n m)))))
 (define (+-add1 n m)

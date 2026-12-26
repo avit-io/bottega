@@ -1,5 +1,8 @@
 ;;; bottega-term.el --- terms, values, surface nodes, syntax  -*- lexical-binding: t -*-
 
+;; Copyright (C) 2026 Alvise Vitturi
+;; SPDX-License-Identifier: LGPL-3.0-or-later
+
 ;;; Commentary:
 ;; The data of the checker: terms, values, surface nodes, positions. Every node is a vector
 ;; whose first slot is its tag: (bt-tvar 0) is [tvar 0], so that pcase takes it apart with

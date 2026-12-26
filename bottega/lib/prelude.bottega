@@ -1,4 +1,6 @@
-;;; prelude.bot  -*- mode: bottega -*-
+;;; prelude.bottega  -*- mode: bottega -*-
+; Copyright (C) 2026 Alvise Vitturi
+; SPDX-License-Identifier: LGPL-3.0-or-later
 ; The prelude: the logic, that is Martin-Löf type theory and its data, with the builtins the core
 ; uses for literals and for auto. It is always loaded; the rest is required: (require bottega/lib/text).
 

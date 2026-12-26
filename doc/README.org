@@ -25,19 +25,19 @@ che vale per ogni numero e va dimostrata per induzione. Il modulo è
 questo; è un file del repository, e le prove lo fanno controllare dal
 kernel:
 
-#+include: "assaggio.bot" src racket
+#+include: "assaggio.bottega" src racket
 
 * Provarlo
 
 Serve Emacs, 29 o più recente.
 
 #+begin_src sh
-make check M=book/03-functions.bot  # un modulo si controlla
+make check M=book/03-functions.bottega  # un modulo si controlla
 make test                           # i test del linguaggio
 nix flake check                     # gli stessi, da zero, e questo sito
 #+end_src
 
-In Emacs, un file =.bot= si apre in =bottega-mode=: gli errori e i =TODO=
+In Emacs, un file =.bottega= si apre in =bottega-mode=: gli errori e i =TODO=
 compaiono al loro posto mentre si scrive, come dice [[file:emacs.org][Verso Emacs]].
 
 * Le pagine
