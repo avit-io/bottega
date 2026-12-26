@@ -46,7 +46,7 @@
   (should (= (length (bottega-test--book)) 18))
   (dolist (f (append (mapcar #'bottega-test--file
                              '("bottega/lib/prelude.bottega" "bottega/lib/text.bottega" "tests/checks.bottega"
-                               "tests/esempi.bottega" "doc/assaggio.bottega" "doc/esempio-emacs.bottega"))
+                               "tests/esempi.bottega" "tests/classico.bottega" "doc/assaggio.bottega" "doc/esempio-emacs.bottega"))
                      (bottega-test--book)))
     (should (equal (list f (bottega-test--message (lambda () (bottega-check-file f)))) (list f nil)))))
 
@@ -202,6 +202,23 @@
         (delete-directory dir t))))
   (dolist (name '("a.bottega" "a.bot"))
     (should (eq (assoc-default name auto-mode-alist #'string-match) 'bottega-mode))))
+
+;;;; The skill
+
+(ert-deftest bottega-skill-is-current ()
+  ;; each module that the skill shows checks; one that ends in ; => TEXT is refused, and says TEXT
+  (with-temp-buffer
+    (insert-file-contents (bottega-test--file ".agents/skills/bottega/SKILL.md"))
+    (let ((shown (named-let look ((found nil))
+                   (if (re-search-forward "^ *```racket\n\\(\\(?:.*\n\\)*?\\) *```$" nil t)
+                       (look (cons (match-string 1) found))
+                     found))))
+      (should (= (length shown) 3))
+      (dolist (module shown)
+        (let ((says (and (string-match "; => \\(.*\\)" module) (match-string 1 module)))
+              (message (bottega-test--message (lambda () (bottega-check-string module)))))
+          (should (equal (list module (if says (bottega-test--says message says) message))
+                         (list module (and says t)))))))))
 
 ;;;; The backend
 
