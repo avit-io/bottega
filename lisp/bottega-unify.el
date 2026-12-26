@@ -1,5 +1,8 @@
 ;;; bottega-unify.el --- unification, and the kernel  -*- lexical-binding: t -*-
 
+;; Copyright (C) 2026 Alvise Vitturi
+;; SPDX-License-Identifier: LGPL-3.0-or-later
+
 ;;; Commentary:
 ;; Unification, and the kernel. Unification of values at level l: without metavariables it is the
 ;; kernel's conversion check. Metavariables are solved by Miller pattern unification. The kernel

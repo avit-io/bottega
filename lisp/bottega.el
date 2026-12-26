@@ -1,5 +1,8 @@
 ;;; bottega.el --- a total language with dependent types, in Emacs  -*- lexical-binding: t -*-
 
+;; Copyright (C) 2026 Alvise Vitturi
+;; SPDX-License-Identifier: LGPL-3.0-or-later
+
 ;; Version: 0.1
 ;; Package-Requires: ((emacs "29.1"))
 

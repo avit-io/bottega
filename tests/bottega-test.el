@@ -1,5 +1,8 @@
 ;;; bottega-test.el --- bottega's tests  -*- lexical-binding: t -*-
 
+;; Copyright (C) 2026 Alvise Vitturi
+;; SPDX-License-Identifier: LGPL-3.0-or-later
+
 ;;; Commentary:
 ;; emacs --batch -Q -L lisp -l tests/bottega-test.el -f ert-run-tests-batch-and-exit
 ;; (make test, from the repository)

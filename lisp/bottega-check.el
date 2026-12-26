@@ -1,5 +1,8 @@
 ;;; bottega-check.el --- checking a module, and the modules it requires  -*- lexical-binding: t -*-
 
+;; Copyright (C) 2026 Alvise Vitturi
+;; SPDX-License-Identifier: LGPL-3.0-or-later
+
 ;;; Commentary:
 ;; Checking a module: the prelude, then the requires (each module once, from its source), then
 ;; the declarations in order. The modules in a lib directory of a collection are the standard

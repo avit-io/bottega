@@ -1,5 +1,8 @@
 ;;; bottega-reader.el --- reading bottega, with positions  -*- lexical-binding: t -*-
 
+;; Copyright (C) 2026 Alvise Vitturi
+;; SPDX-License-Identifier: LGPL-3.0-or-later
+
 ;;; Commentary:
 ;; The reader, for what bottega writes: lists in ( ) or [ ], strings, numbers,
 ;; symbols, #:keywords, comments (; #| |# #;). Every datum comes with its position, so that an

@@ -1,5 +1,8 @@
 ;;; bottega-line.el --- a line written at a prompt, after a module  -*- lexical-binding: t -*-
 
+;; Copyright (C) 2026 Alvise Vitturi
+;; SPDX-License-Identifier: LGPL-3.0-or-later
+
 ;;; Commentary:
 ;; A prompt where one writes bottega (Scalpello's banco) keeps what was declared so far as a
 ;; module, and checks each new line after it. A line is declarations, which the module gains, or

@@ -1,5 +1,8 @@
 ;;; bottega-elisp.el --- a checked module, compiled to Emacs Lisp  -*- lexical-binding: t -*-
 
+;; Copyright (C) 2026 Alvise Vitturi
+;; SPDX-License-Identifier: LGPL-3.0-or-later
+
 ;;; Commentary:
 ;; The Emacs Lisp backend: defines become defuns, the type arguments and the theorems are
 ;; erased, the values are Emacs's own.

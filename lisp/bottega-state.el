@@ -1,5 +1,8 @@
 ;;; bottega-state.el --- the checker's state  -*- lexical-binding: t -*-
 
+;; Copyright (C) 2026 Alvise Vitturi
+;; SPDX-License-Identifier: LGPL-3.0-or-later
+
 ;;; Commentary:
 ;; The checker's state: errors with positions, globals, builtins and metavariables, in special
 ;; variables bound with let.

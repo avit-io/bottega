@@ -1,5 +1,8 @@
 ;;; logo.el --- bottega's logo  -*- lexical-binding: t; -*-
 
+;; Copyright (C) 2026 Alvise Vitturi
+;; SPDX-License-Identifier: LGPL-3.0-or-later
+
 ;; The logo: the first two lessons of a Renaissance workshop. A sphere in chiaroscuro with its
 ;; cast shadow (disegno), on a tiled floor in one-point perspective (prospettiva); drawn by
 ;; stippling, black dots on white, denser where it is darker.
