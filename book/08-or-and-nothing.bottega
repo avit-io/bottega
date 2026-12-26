@@ -137,6 +137,14 @@
 ;
 ; Per alcuni A la scelta si può fare: quando c'è un programma che decide. Il capitolo 9 ne parla.
 
+; Attenzione a che cosa dice non-non-terzo-escluso: di un A alla volta. Della legge detta di tutti i tipi,
+; qui si può dimostrare la negazione. Dipende da un'altra scelta di Bottega, come K nel capitolo 6:
+; i nomi dei tipi sono iniettivi. Il pattern refl su (≡ (List A) (List B)) dice che A e B sono lo
+; stesso, ed è comodo; ma lo dice anche di un tipo fatto con una funzione fra tipi, e allora chi
+; suppone il terzo escluso per ogni tipo di (Type 1) arriva all'assurdo. La prova è in
+; tests/classico.bottega. Non è una prova di ⊥: è la ragione per cui qui il terzo escluso non si può
+; nemmeno aggiungere come ipotesi, se lo si vuole per tutti.
+
 ; --- esercizi ---
 ;
 ; 1. «Oppure» è commutativo.

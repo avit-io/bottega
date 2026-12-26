@@ -67,6 +67,9 @@ check` su quella, e le sue azioni sono fissate al commit.
   `define` srotolate). È così che il piano di Scalpello contiene un'applicazione, che contiene piani.
 - **Un `data` dice se è una proposizione**: `(data ≤ : (→ Nat Nat Prop) …)`. Oggi `Prop` è `Type`
   con una marca.
+- **Due scelte non classiche**, dette nel libro: tutte le prove di `(≡ x x)` sono `refl` (K, capitolo
+  6), e i nomi dei tipi sono iniettivi (capitolo 8), il che refuta il terzo escluso detto di tutti
+  i tipi insieme.
 - **`extern` e `builtin`** stanno solo in `bottega/lib`.
 
 ## Verso Emacs
@@ -117,6 +120,14 @@ che cosa serviva qui, e nient'altro.
 | `doc/` | il sito, una pagina per file Org: i moduli che mostra, e il codice che ne esce, li controllano i test |
 | [`avit-io/ocra`](https://github.com/avit-io/ocra) | Ocra, il sistema visivo, ha casa sua: è lui che scrive il sito (`make site`, con `../ocra` accanto o `OCRA=…`) |
 | `tools/logo.el` | il logo, disegnato a puntini |
+
+## Le skill
+
+Come si scrive un modulo è scritto anche per un agente, in `.agents/skills/bottega`, e i suoi esempi
+sono fra le prove. Un altro repository la prende con [Taccuino](https://github.com/avit-io/taccuino):
+`from.bottega = bottega.lib.skills.bottega;`. Quelle con cui si lavora qui vengono da
+[Sinopia](https://github.com/avit-io/sinopia): `nix run .#skills` le riscrive, `nix flake check` dice se
+sono quelle di `flake.lock`. Da dove si comincia lo dice `AGENTS.md`.
 
 ## I tentativi
 

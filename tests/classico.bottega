@@ -1,0 +1,45 @@
+;;; classico.bottega  -*- mode: bottega -*-
+; Copyright (C) 2026 Alvise Vitturi
+; SPDX-License-Identifier: LGPL-3.0-or-later
+; What the choice that the names of types are injective costs: (I F) ≡ (I G) gives F ≡ G, also where
+; F and G are functions between types, and then the excluded middle, said of every type of
+; (Type 1) at once, is false. It is not a proof of ⊥: it is a proof that who assumes it has one.
+; Chapter 8 of the book tells it.
+
+(data I : (→ (→ Type Type) Type))
+
+(data Either1 : (→ (Type 1) (Type 1) (Type 1))
+  (yes : (∀ ((P (Type 1)) (Q (Type 1))) (→ P (Either1 P Q))))
+  (no  : (∀ ((P (Type 1)) (Q (Type 1))) (→ Q (Either1 P Q)))))
+
+(data Im : (→ Type (Type 1)) (im : (Π ((F (→ Type Type))) (Im (I F)))))
+
+(claim EM (Type 2))
+(define EM (Π ((P (Type 1))) (Either1 P (→ P ⊥))))
+
+(claim boom (∀ ((A (Type 1))) (→ ⊥ A)))
+(define (boom n) (match n (())))
+
+(claim J (Π ((a Type)) (→ (Either1 (Im a) (→ (Im a) ⊥)) Type Type)))
+(define (J a d x) (match d ((yes (im F)) (F x)) ((no _) ⊥)))
+
+(claim J-I (Π ((F (→ Type Type)) (d (Either1 (Im (I F)) (→ (Im (I F)) ⊥))) (x Type)) (≡ (J (I F) d x) (F x))))
+(define (J-I F d x) (match d ((yes (im G)) refl) ((no k) (boom (k (im F))))))
+
+(claim D (→ EM Type Type))
+(define (D em a) (→ (J a (em (Im a)) a) ⊥))
+
+(claim same (Π ((em EM)) (≡ (J (I (D em)) (em (Im (I (D em)))) (I (D em))) (D em (I (D em))))))
+(define (same em) (J-I (D em) (em (Im (I (D em)))) (I (D em))))
+
+(claim cast (∀ ((A Type) (B Type)) (→ (≡ A B) A B)))
+(define (cast e x) (match e (refl x)))
+
+(claim uncast (∀ ((A Type) (B Type)) (→ (≡ A B) B A)))
+(define (uncast e x) (match e (refl x)))
+
+(claim not-d (Π ((em EM)) (→ (J (I (D em)) (em (Im (I (D em)))) (I (D em))) ⊥)))
+(define (not-d em x) (cast (same em) x x))
+
+(claim no-excluded-middle (→ EM ⊥))
+(define (no-excluded-middle em) (not-d em (uncast (same em) (not-d em))))
