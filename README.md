@@ -45,8 +45,8 @@ check` su quella, e le sue azioni sono fissate al commit.
 - **Scheme con i tipi**: `(claim nome tipo)`, poi `(define (nome x …) corpo)`. Solo tonde.
 - **Totale**: ricorsione strutturale, copertura dei casi, positività stretta, universi
   stratificati, cumulativi e polimorfi. Un kernel ricontrolla ogni termine; i controlli dei `data`
-  e dei `define` (livelli, positività, copertura, terminazione) gli stanno intorno e sono fidati
-  quanto lui.
+  e dei `define` (livelli, positività, pattern, copertura, terminazione) gli stanno intorno e sono
+  fidati quanto lui.
 - **Si controlla compilando**: un errore ferma la compilazione alla sua riga, e `bottega-mode` lo
   mostra nell'editor mentre si scrive.
 - **`TODO`**, come in Pie: un buco nel corpo; il checker stampa il contesto e l'obiettivo.

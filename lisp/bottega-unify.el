@@ -6,11 +6,38 @@
 ;;; Commentary:
 ;; Unification, and the kernel. Unification of values at level l: without metavariables it is the
 ;; kernel's conversion check. Metavariables are solved by Miller pattern unification. The kernel
-;; is the only trusted part of checking: it rechecks every elaborated term.
+;; rechecks every elaborated term. It does not see the clauses of a define: what is unified for
+;; their patterns is trusted as it is, with the checks of bottega-define.el.
 
 ;;; Code:
 
 (require 'bottega-eval)
+
+;;; --- the indices of a pattern ---
+
+;; To check a term, unification may guess: ?M := V because (f ?M) is (f V) is a good guess, and the
+;; kernel looks at the term again. Nobody looks again at a pattern: there, that two indices differ
+;; is a case left out, and what a variable becomes is a fact. So only what is injective is taken
+;; apart, constructors and the names of types. Of a function that is stuck, or of the body of one, it
+;; is known that equal arguments give equal values, and nothing else: (f 0) and (f 1) may be the same.
+
+(defvar bt-inverting nil "Whether the two sides are the indices of a pattern.")
+(defvar bt-frozen nil "Whether metavariables stay as they are.")
+
+(defun bt-unify-indices (a b)
+  (let ((bt-inverting t)) (bt-unify 0 a b)))
+
+(defun bt-unify-within (thunk)
+  "THUNK unifies what is inside a function: of the indices of a pattern, it only says if they are the same."
+  (if (not bt-inverting)
+      (funcall thunk)
+    (condition-case nil (let ((bt-frozen t)) (funcall thunk))
+      (bottega-unify-failure (bt-fail-unify 'stuck)))))
+
+(defun bt-injective-p (n)
+  (or (bt-constructor-p n) (bt-global-kind-p n 'data)))
+
+;;; --- unification ---
 
 (defun bt-unify (l a b)
   (unless (bt-same-value-p a b) (bt-unify-forced l a b)))
@@ -47,26 +74,28 @@
   (let ((a (bt-force a)) (b (bt-force b)))
     (cond
      ;; η for functions: compare the bodies on a fresh variable
-     ((bt-vlam-p a) (let ((i (bt-vlam-vis a)))
-                      (bt-unify (1+ l) (bt-apply-value a (bt-vvar l) i) (bt-apply-value b (bt-vvar l) i))))
-     ((bt-vlam-p b) (let ((i (bt-vlam-vis b)))
-                      (bt-unify (1+ l) (bt-apply-value a (bt-vvar l) i) (bt-apply-value b (bt-vvar l) i))))
+     ((or (bt-vlam-p a) (bt-vlam-p b))
+      (let ((i (bt-vlam-vis (if (bt-vlam-p a) a b))))
+        (bt-unify-within
+         (lambda () (bt-unify (1+ l) (bt-apply-value a (bt-vvar l) i) (bt-apply-value b (bt-vvar l) i))))))
      ((and (bt-vpi-p a) (bt-vpi-p b) (eq (bt-vpi-vis a) (bt-vpi-vis b)))
       (bt-unify l (bt-vpi-dom a) (bt-vpi-dom b))
-      (bt-unify (1+ l) (bt-pi-codomain a (bt-vvar l)) (bt-pi-codomain b (bt-vvar l))))
+      (bt-unify-within
+       (lambda () (bt-unify (1+ l) (bt-pi-codomain a (bt-vvar l)) (bt-pi-codomain b (bt-vvar l))))))
      ((and (bt-vtype-p a) (bt-vtype-p b))
       (unless (bt-level= (bt-vtype-level a) (bt-vtype-level b)) (bt-fail-unify 'mismatch)))
      ((and (bt-vstr-p a) (bt-vstr-p b))
       (unless (string= (bt-vstr-s a) (bt-vstr-s b)) (bt-fail-unify 'conflict)))
      ((and (bt-vrigid-p a) (bt-vrigid-p b) (= (bt-vrigid-level a) (bt-vrigid-level b)))
-      (bt-unify-spines l (bt-vrigid-spine a) (bt-vrigid-spine b)))
+      (bt-unify-within (lambda () (bt-unify-spines l (bt-vrigid-spine a) (bt-vrigid-spine b)))))
      ((and (bt-vglob-p a) (bt-vglob-p b))
       (let ((n (bt-vglob-name a)) (m (bt-vglob-name b)))
-        (cond ((eq n m) (bt-unify-spines l (bt-vglob-spine a) (bt-vglob-spine b)))
+        (cond ((and (eq n m) (bt-injective-p n)) (bt-unify-spines l (bt-vglob-spine a) (bt-vglob-spine b)))
+              ((eq n m) (bt-unify-within (lambda () (bt-unify-spines l (bt-vglob-spine a) (bt-vglob-spine b)))))
               ((and (bt-constructor-p n) (bt-constructor-p m)) (bt-fail-unify 'conflict))
               (t (bt-fail-unify 'mismatch)))))
      ((and (bt-vflex-p a) (bt-vflex-p b) (eql (bt-vflex-meta a) (bt-vflex-meta b)))
-      (bt-unify-spines l (bt-vflex-spine a) (bt-vflex-spine b)))
+      (bt-unify-within (lambda () (bt-unify-spines l (bt-vflex-spine a) (bt-vflex-spine b)))))
      ;; flex-flex: solve the one with the longer spine, so the other stays in its scope
      ((and (bt-vflex-p a) (bt-vflex-p b) (< (length (bt-vflex-spine a)) (length (bt-vflex-spine b))))
       (bt-solve l (bt-vflex-meta b) (bt-vflex-spine b) a))
@@ -102,6 +131,7 @@
 
 (defun bt-solve (l m sp rhs)
   "?M applied to SP equals RHS: ?M := λ x1 … xn. RHS, renamed into the λs' scope."
+  (when bt-frozen (bt-fail-unify 'stuck))
   (let ((body (bt-rename m (length sp) l (bt-invert sp) rhs)))
     (dolist (a (reverse sp)) (setq body (bt-tlam 'x (cdr a) body)))
     (bt-solve-meta m (bt-evaluate nil body))))

@@ -202,7 +202,7 @@
     (%distinct\? (a b) (not (string= a b)))
     (%string-length (s) (length s))
     (%substring (s a b) (let* ((n (length s)) (a (min a n))) (substring s a (max a (min b n)))))
-    (%split (s sep) (split-string s (regexp-quote sep)))))
+    (%split (s sep) (let (case-fold-search) (split-string s (regexp-quote sep))))))
 
 (defun bt-compile-global (n)
   (let* ((g (bt-lookup n))

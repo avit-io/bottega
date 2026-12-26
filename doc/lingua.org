@@ -11,8 +11,8 @@ una pagina.
 - *Totale.* La ricorsione è strutturale, i casi di un =match= sono tutti
   coperti, i tipi di dati sono strettamente positivi, gli universi sono
   stratificati, cumulativi e polimorfi. Un kernel ricontrolla ogni
-  termine; i controlli intorno a lui (livelli, positività, copertura,
-  terminazione) sono fidati quanto lui.
+  termine; i controlli intorno a lui (livelli, positività, pattern,
+  copertura, terminazione) sono fidati quanto lui.
 - *Si controlla compilando.* Un errore ferma la compilazione alla sua
   riga, e =bottega-mode= lo mostra nell'editor mentre si scrive, con il
   tipo della dichiarazione sotto il cursore.

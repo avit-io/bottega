@@ -82,6 +82,8 @@
     (puthash name (bt-global (bt-global-kind g) (bt-global-type g) info) bt-globals)))
 
 (defun bt-define-global (name g)
+  "NAME is G from now on. It was nothing: what was checked with another G would not hold any more."
+  (when (gethash name bt-globals) (bt-oops "~a is already defined in the core" name))
   (bt-changed)
   (puthash name g bt-globals)
   (when bt-declared (bt-set-box bt-declared (cons name (bt-unbox bt-declared)))))
