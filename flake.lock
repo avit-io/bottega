@@ -36,9 +36,26 @@
       "inputs": {
         "nixpkgs": "nixpkgs",
         "ocra": "ocra",
+        "sigillo": "sigillo",
         "sinopia": "sinopia",
         "storico": "storico",
         "taccuino": "taccuino"
+      }
+    },
+    "sigillo": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798526499,
+        "narHash": "sha256-mwTYkdWY83slZa5vkNyHeMM8cg2dOARZCUJG7USuC/4=",
+        "owner": "avit-io",
+        "repo": "sigillo",
+        "rev": "c3e4cdfd55826af5742f95cdcc83b64aea0604f1",
+        "type": "github"
+      },
+      "original": {
+        "owner": "avit-io",
+        "repo": "sigillo",
+        "type": "github"
       }
     },
     "sinopia": {

@@ -1,0 +1,55 @@
+;;; bench.bottega  -*- mode: bottega -*-
+; What the two backends are measured on (bench/bench.el): no texts, which Sigillo does not have.
+
+(claim sum (→ (List Nat) Nat))
+(define (sum xs)
+  (match xs
+    (nil 0)
+    ((:: x r) (+ x (sum r)))))
+
+; with an accumulator: the recursive call is the last thing it does
+(claim rev-onto (→ (List A) (List A) (List A)))
+(define (rev-onto xs acc)
+  (match xs
+    (nil acc)
+    ((:: x r) (rev-onto r (:: x acc)))))
+
+(claim insert (→ Nat (List Nat) (List Nat)))
+(define (insert n xs)
+  (match xs
+    (nil (:: n nil))
+    ((:: x r) (if (≤? n x) (:: n (:: x r)) (:: x (insert n r))))))
+
+(claim sorted (→ (List Nat) (List Nat)))
+(define (sorted xs)
+  (match xs
+    (nil nil)
+    ((:: x r) (insert x (sorted r)))))
+
+(data Tree
+  (leaf)
+  (node Tree Nat Tree))
+
+(claim grow (→ Nat Tree))
+(define (grow n)
+  (match n
+    (zero leaf)
+    ((add1 k) (node (grow k) k (grow k)))))
+
+(claim weight (→ Tree Nat))
+(define (weight t)
+  (match t
+    (leaf 0)
+    ((node l n r) (+ (weight l) (+ n (weight r))))))
+
+(claim mapped (→ (List Nat) (List Nat)))
+(define (mapped xs) (map (λ (x) (+ x 1)) (filter (λ (x) (≤? 3 x)) xs)))
+
+(claim joined (→ (List Nat) (List Nat)))
+(define (joined xs) (concat-map (λ (x) (:: x (:: x nil))) xs))
+
+(claim arithmetic (→ Nat Nat Nat))
+(define (arithmetic a b) (∸ (* a b) (+ a b)))
+
+(claim compared (→ Nat Nat Bool))
+(define (compared a b) (≤? a b))

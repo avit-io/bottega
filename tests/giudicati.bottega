@@ -1,0 +1,50 @@
+;;; giudicati.bottega  -*- mode: bottega -*-
+; What the path through Sigillo could get wrong without any of the other modules seeing it
+; (tests/bottega-sigillo-test.el): the two kinds of code have to give the same on each.
+
+; clauses that overlap: on 0 and 0 the first decides
+(claim which (→ Nat Nat Nat))
+(define (which a b)
+  (match* (a b)
+    ((zero _) 0)
+    ((_ zero) 1)
+    (((add1 _) (add1 _)) 2)))
+
+; two arguments that change in the recursion, and change places
+(claim weave (→ (List Nat) Nat (List Nat) (List Nat)))
+(define (weave xs n acc)
+  (match xs
+    (nil (:: n acc))
+    ((:: x r) (weave r (+ x (* 2 n)) (:: n acc)))))
+
+(claim cross (→ Nat Nat Nat Nat))
+(define (cross k a b)
+  (match k
+    (zero (∸ a b))
+    ((add1 j) (cross j b (add1 a)))))
+
+; a constructor whose arguments come in another order than those of its type, and are values
+(data Two : (→ Nat Bool Type)
+  (two : (→ (≡ b true) (≡ n 3) (Two n b))))
+
+(claim three (Two 3 true))
+(define three (two refl refl))
+
+(claim either-way (→ (Two n b) Bool))
+(define (either-way t)
+  (match t
+    ((two p q) true)))
+
+; a hypothesis used as a function, before it has all its arguments
+(claim each (→ (List Nat) Nat (List Nat)))
+(define (each xs n)
+  (match xs
+    (nil (:: n nil))
+    ((:: x r) (concat-map (each r) (:: x (:: n nil))))))
+
+; the same, when it has one of the two that change
+(claim spread (→ (List Nat) Nat Nat (List Nat)))
+(define (spread xs a b)
+  (match xs
+    (nil (:: (∸ a b) nil))
+    ((:: x r) (concat-map (spread r (+ x a)) (:: b (:: 9 nil))))))

@@ -25,5 +25,6 @@ doubt it refuses.
 - `doc/esempio-emacs.el` is written by `make doc`: do not edit it.
 
 Tests: `make test`, which compiles without warnings too. One module: `make check M=…`.
+The path through Sigillo has its own: `make sigillo`, with Sigillo beside this clone or `SIGILLO=…`.
 
 The skills named in `.agents/external-skills` come from other repositories: do not edit them here.

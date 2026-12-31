@@ -5,12 +5,19 @@
 #   make check M=book/03-functions.bottega     check one module (or several: M="a.bottega b.bottega")
 #   make doc        doc/esempio-emacs.el, the Emacs Lisp the site shows, compiled again
 #   make site       the site, in _build/bottega
+#   make sigillo    the judged path: its tests, with Sigillo beside this clone or SIGILLO=…
+#   make judge M=book/04-recursion.bottega     what Sigillo says of a module (or several)
+#   make bench      how long the two kinds of code take, to check and to run
 #   make logo       logo.svg, drawn again (it is the same: the seed is fixed)
 
 EMACS ?= emacs
 # Ocra (avit-io/ocra), which writes the site: a clone beside this one, or OCRA=… its lisp/.
 OCRA  ?= ../ocra/lisp
+# Sigillo (avit-io/sigillo), the small kernel that judges again: a clone beside this one, or
+# SIGILLO=… its root. Only the three targets that name it read it.
+SIGILLO ?= ../sigillo
 BATCH  = $(EMACS) --batch -Q -L lisp
+JUDGE  = $(BATCH) -L $(SIGILLO)/lisp
 
 LISP = $(wildcard lisp/bottega*.el)
 
@@ -28,6 +35,15 @@ test: compile
 check: compile
 	$(BATCH) -l bottega -f bottega-batch-check $(M)
 
+sigillo: compile
+	$(JUDGE) -l tests/bottega-sigillo-test.el -f ert-run-tests-batch-and-exit
+
+judge: compile
+	$(JUDGE) -l bottega-sigillo-elisp -f bottega-sigillo-batch-check $(M)
+
+bench: compile
+	$(JUDGE) -l bench/bench.el -f bottega-bench
+
 # The name is that of the example in the text. A test holds that the file is this one.
 doc: compile
 	$(BATCH) -l bottega -f bottega-batch-compile doc/esempio-emacs.bottega stagioni > _esempio.el
@@ -44,4 +60,4 @@ clean:
 	rm -f lisp/*.elc tests/*.elc
 	rm -rf _build
 
-.PHONY: all compile test check doc site logo clean
+.PHONY: all compile test check sigillo judge bench doc site logo clean

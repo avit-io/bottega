@@ -106,10 +106,14 @@
     (_ (pcase-let* ((`(,head . ,args) (bt-spine-of tm))
                     (proof (and (bt-tglob-p head) (bt-canonical-proof (bt-tglob-name head)))))
          (if proof
-             (let ((b (cdr proof)))
-               (dotimes (_ (max 0 (- (car proof) (length args))) b)
-                 (setq b `(lambda (,(bt-el-underscore (bt-el-fresh 'p))) ,b))))
+             (bt-compile-proof proof (length args))
            (bt-compile-application head (mapcar (lambda (a) (bt-compile-term a env)) args) env))))))
+
+(defun bt-compile-proof (proof given)
+  "PROOF, a canonical proof with its binders, once it has GIVEN of its arguments."
+  (let ((b (cdr proof)))
+    (dotimes (_ (max 0 (- (car proof) given)) b)
+      (setq b `(lambda (,(bt-el-underscore (bt-el-fresh 'p))) ,b)))))
 
 (defun bt-funcall-all (f args) (dolist (a args f) (setq f `(funcall ,f ,a))))
 
@@ -204,7 +208,14 @@
     (%substring (s a b) (let* ((n (length s)) (a (min a n))) (substring s a (max a (min b n)))))
     (%split (s sep) (let (case-fold-search) (split-string s (regexp-quote sep))))))
 
+(defvar bottega-elisp-source nil
+  "A function that gives the defun of a global in its own way, or nil where it has none.
+With nil every global is compiled from its clauses.  See bottega-sigillo-elisp.el.")
+
 (defun bt-compile-global (n)
+  (or (and bottega-elisp-source (funcall bottega-elisp-source n)) (bt-compile-clauses-of n)))
+
+(defun bt-compile-clauses-of (n)
   (let* ((g (bt-lookup n))
          (kept-params (cl-loop for e in (bt-mask-of n) unless e collect (bt-el-fresh 'a)))
          (name (bt-elisp-name n)))

@@ -109,6 +109,11 @@ Chi lo usa è [Scalpello](https://github.com/avit-io/scalpello), un Emacs già c
 così i suoi pezzi: comandi, applicazioni, il modello di ciò che gira su un cluster. È lui che ha detto
 che cosa serviva qui, e nient'altro.
 
+C'è anche una seconda strada, in prova: ogni dichiarazione si ridice a
+[Sigillo](https://github.com/avit-io/sigillo), un nucleo più piccolo, e il codice esce dal termine che
+lui ha accettato. Che cosa passa, di che cosa ci si fida e quanto costa è in
+[lisp/README.md](lisp/README.md#attraverso-sigillo).
+
 ## Il repository
 
 | | |
@@ -119,6 +124,7 @@ che cosa serviva qui, e nient'altro.
 | `tests/` | che cosa il nucleo accetta, che cosa rifiuta e perché |
 | `doc/` | il sito, una pagina per file Org: i moduli che mostra, e il codice che ne esce, li controllano i test |
 | [`avit-io/ocra`](https://github.com/avit-io/ocra) | Ocra, il sistema visivo, ha casa sua: è lui che scrive il sito (`make site`, con `../ocra` accanto o `OCRA=…`) |
+| `bench/` | i tempi dei due codici, dalle clausole e dal termine giudicato da Sigillo (`make bench`) |
 | `tools/logo.el` | il logo, disegnato a puntini |
 
 ## Le skill

@@ -20,6 +20,8 @@ storia del repository.
 | `bottega-define.el` | `data`, `define`, copertura, terminazione, positività |
 | `bottega-check.el` | un modulo, i suoi `require`, i mondi |
 | `bottega-elisp.el` | il backend: un modulo controllato, come `defun` |
+| `bottega-sigillo.el` | un modulo controllato, ridetto a Sigillo: `data` come `seal`, `match` come eliminatori |
+| `bottega-sigillo-elisp.el` | il codice dal termine che Sigillo ha accettato, invece che dalle clausole |
 | `bottega.el` | `bottega-require`, `bottega-load`, `bottega-mode` |
 
 ## Un modulo
@@ -69,6 +71,64 @@ Dalla riga di comando:
 emacs --batch -L lisp -l bottega -f bottega-batch-check MODULO.bottega…
 emacs --batch -L lisp -l bottega -f bottega-batch-compile MODULO.bottega FEATURE > FEATURE.el
 ```
+
+## Attraverso Sigillo
+
+[Sigillo](https://github.com/avit-io/sigillo) è un nucleo piccolo, senza pattern matching, senza
+ricorsione e senza K. Questa strada è una prova, accanto a quella di sempre: `bottega-require` non la
+usa, e senza Sigillo tutto il resto funziona come prima.
+
+```
+Bottega ──ridice──▶ Sigillo ──accetta──▶ Emacs Lisp
+```
+
+Il codice di una `define` giudicata esce dal termine che Sigillo ha accettato: un errore di Bottega
+nella copertura o nella terminazione non ci arriva senza passare da lui. Una riga `same` per ogni caso
+la lega alle sue clausole. Quelle che non si sanno ancora tradurre tengono il codice di sempre, e
+`make judge` dice quali sono e perché.
+
+```
+make sigillo SIGILLO=../sigillo                       # i test
+make judge SIGILLO=../sigillo M=book/04-recursion.bottega   # che cosa ne dice
+make bench SIGILLO=../sigillo                         # i tempi
+```
+
+**Di che cosa ci si fida ancora**: di come si traduce un enunciato (un test ne confronta alcuni con
+quelli scritti a mano), del generatore, dell'aritmetica di Emacs al posto di quella del prelude, e di
+ciò che sta al posto di una prova, che non gira.
+
+**Che cosa passa**: tutto il prelude, 61 nomi, e 169 delle 212 definizioni proprie del libro e di
+`tests/esempi.bottega`. Nessuna è rifiutata. Le altre 43 non hanno ancora una traduzione, e tengono il
+codice delle loro clausole:
+
+- i testi e gli `extern`, che in Sigillo non ci sono;
+- un `match` che deve risolvere un'equazione tra indici (`testa` di un vettore, `0 ≠ 1`): serve
+  l'unificazione dei casi, e dove chiede K non passerà mai;
+- la ricorsione che scende di due costruttori alla volta;
+- i `data` aperti, i numeri sopra 200 (in Sigillo sono unari), i livelli di universo sopra il
+  minimo: una variabile di livello si legge 0.
+
+**I tempi**, Emacs 29, bytecode (`make bench`):
+
+| | Bottega | Sigillo, in più |
+|---|---|---|
+| controllare il prelude | 27 ms | 45 ms |
+| `book/09-proofs-as-programs` | 36 ms | 52 ms |
+| `tests/esempi` | 43 ms | 72 ms |
+
+| Eseguire, ms | dalle clausole | dal termine | rapporto |
+|---|---|---|---|
+| `sum`, 400 numeri | 0,0223 | 0,0210 | 0,94 |
+| `rev-onto`, con accumulatore | 0,0188 | 0,0137 | 0,73 |
+| `sorted`, per inserzione | 3,10 | 3,01 | 0,97 |
+| `weight`, un albero di 1023 nodi | 0,149 | 0,129 | 0,87 |
+| `mapped`, `map` e `filter` | 0,0716 | 0,0732 | 1,02 |
+| `joined`, `concat-map` su liste corte | 0,0764 | 0,197 | 2,58 |
+
+`joined` è più lento perché ogni `++` crea il suo ciclo, e qui sono 400, di due elementi l'uno. Una
+chiamata in coda invece è un ciclo vero: `rev-onto` passa 100.000 elementi, dove il codice delle
+clausole si ferma a circa 1.600. Senza l'aritmetica di Emacs (`bottega-sigillo-accelerate` a `nil`) i
+numeri sono unari anche quando girano, e `sum` è 300 volte più lenta.
 
 ## Che cosa Racket dava, e come è rifatto qui
 
