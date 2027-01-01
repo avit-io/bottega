@@ -45,11 +45,11 @@
     "sigillo": {
       "flake": false,
       "locked": {
-        "lastModified": 1798526499,
-        "narHash": "sha256-mwTYkdWY83slZa5vkNyHeMM8cg2dOARZCUJG7USuC/4=",
+        "lastModified": 1798789704,
+        "narHash": "sha256-uyvUC+mjjxdMrJl7QCyWg5Jp0vOi9A+IjN6oDXkMmLU=",
         "owner": "avit-io",
         "repo": "sigillo",
-        "rev": "c3e4cdfd55826af5742f95cdcc83b64aea0604f1",
+        "rev": "d45725d6cf77bef10714a1ad2bea5c3260cade46",
         "type": "github"
       },
       "original": {
