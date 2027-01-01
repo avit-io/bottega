@@ -58,6 +58,7 @@ INDEX, if there is one, tells it from others of the same place."
   "The Emacs Lisp of TERM, that Sigillo accepted in STATE, in ENV."
   (pcase-let ((`(,head . ,arguments) (sigillo-term-spine term)))
     (pcase head
+      ((or (pred natnump) (pred stringp)) head)
       ((or `(U ,_) `(Pi . ,_)) ''tipo)
       ((and `(lam (,x) ,body) (guard (null arguments)))
        (let* ((symbol (bottega-sigillo--symbol x env))
@@ -221,7 +222,7 @@ GO is the loop, IT what it is on, and GIVEN what else it has."
 (defun bottega-sigillo-defun (state name)
   "The defun of the global NAME from what Sigillo accepted in STATE, or nil."
   (pcase (sigillo-signature-entry (bottega-sigillo-signature state) (bottega-sigillo-name name))
-    ((and `(defined ,_ ,body)
+    ((and (or `(defined ,_ ,body) `(computed ,_ ,body ,_ ,_))
           (guard (not (and bottega-sigillo-accelerate
                            (assq (bottega--builtin-key name) bottega--el-fast)))))
      (let* ((symbols (seq-map-indexed (lambda (erased index)

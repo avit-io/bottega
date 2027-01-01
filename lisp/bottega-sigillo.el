@@ -12,10 +12,14 @@
 ;;   a define    is a `lam', and its clauses a tree of eliminators; a recursive call is the
 ;;               induction hypothesis
 ;;   a clause    is also a `same': the define, on what the clause takes, is the body of the clause
+;;   a number    is a literal of Sigillo, and so is a text; an extern is one of its operations
+;;
+;; The arithmetic of the prelude is computed by Emacs there as here, but Sigillo does not take it
+;; from here that + is the sum: it holds the define to the equations of the sum first.
 ;;
 ;; Nothing here is trusted with a proof: a term that is wrong does not have its type, and Sigillo
 ;; refuses it.  Trusted is what a statement becomes: `bottega-sigillo--term' on a type, and
-;; `bottega-sigillo--seal-command'.  The `same' lines hold a function to its clauses.
+;; `bottega-sigillo--seal-command'; and the texts and operations of Sigillo.  The `same' lines hold a function to its clauses.
 ;;
 ;; Each name has an outcome:
 ;;
@@ -23,8 +27,7 @@
 ;;   (beyond REASON)     there is no translation yet
 ;;   (refused MESSAGE)   there is one, and Sigillo says no
 ;;
-;; What is beyond, today: texts and the externs; an open data; recursion deeper than one
-;; constructor; a match that has to solve an equation between indices.  A level variable of
+;; What is beyond, today: an open data; recursion deeper than one constructor; a match that has to solve an equation between indices.  A level variable of
 ;; Bottega is read at its least, 0: Sigillo has only numerals.
 ;;
 ;; Sigillo is not needed to load this file, only to judge: `bottega-sigillo-available-p'.
@@ -61,7 +64,17 @@
   (signal 'bottega-sigillo-beyond (list (apply #'format format arguments))))
 
 (defconst bottega-sigillo-largest-numeral 200
-  "The largest number that is written as so many successors.")
+  "The largest number that is written as so many successors.
+Only in a data: a seal of Sigillo has no literals.")
+
+(defconst bottega-sigillo-arithmetic
+  '((plus . +) (monus . -) (times . *) (leq? . <=) (lt? . <) (nat-eq? . =))
+  "For the key of each builtin that Emacs computes, the word of Sigillo.")
+
+(defconst bottega-sigillo-operations
+  '((%concat concat) (%show show) (%string-length length) (%substring substring)
+    (%contains? contains truth) (%distinct? distinct truth) (%split split pieces))
+  "For each primitive of an extern, the word of Sigillo and what it is given.")
 
 ;;;; What has been said so far
 
@@ -131,6 +144,18 @@
   "LEVEL as a numeral: a level variable is 0."
   (if (integerp level) level (bottega--lvar-k level)))
 
+(defun bottega-sigillo--spelled (term)
+  "TERM with each number as so many successors of zero, and with no text."
+  (pcase term
+    ((pred natnump) (bottega-sigillo--numeral term))
+    ((pred stringp) (bottega-sigillo--beyond "a text in the type of a data"))
+    ((or (pred symbolp) `(U ,_)) term)
+    (`(Pi (,x ,domain) ,result)
+     `(Pi (,x ,(bottega-sigillo--spelled domain)) ,(bottega-sigillo--spelled result)))
+    (`(lam (,x) ,body) `(lam (,x) ,(bottega-sigillo--spelled body)))
+    (`(the . ,parts) `(the ,@(seq-map #'bottega-sigillo--spelled parts)))
+    (_ (seq-map #'bottega-sigillo--spelled term))))
+
 (defun bottega-sigillo--numeral (number)
   "NUMBER, as so many successors of zero."
   (when (> number bottega-sigillo-largest-numeral)
@@ -148,8 +173,7 @@ global NAME that is being defined."
     (pcase term
       (`[tvar ,index] (nth index scope))
       (`[tann ,body ,type] `(the ,(say scope taken type) ,(say scope taken body)))
-      (`[tnum ,number] (bottega-sigillo--numeral number))
-      (`[tstr ,_] (bottega-sigillo--beyond "a text"))
+      ((or `[tnum ,literal] `[tstr ,literal]) literal)
       (`[ttype ,level] `(U ,(bottega-sigillo--level level)))
       (`[tpi ,name ,_ ,domain ,result]
        (let ((x (bottega-sigillo--variable name taken)))
@@ -204,15 +228,17 @@ global NAME that is being defined."
     (bottega-sigillo--beyond "an open data: other modules add ways in"))
   (let* ((constructors (bottega--global-info (bottega--lookup name)))
          (said (bottega-sigillo-name name))
-         (type (bottega-sigillo--term state nil nil nil (bottega-sigillo--type-of name)))
+         (type (bottega-sigillo--spelled
+                (bottega-sigillo--term state nil nil nil (bottega-sigillo--type-of name))))
          (binders (car (sigillo-term-telescope type)))
          ;; The data may be named in its own constructors.  Their arguments take other names than
          ;; the data's: where the two are the same, Sigillo writes a line with a name bound twice,
          ;; and refuses the block.
          (inside (bottega-sigillo--with-outcome state (list name) '(judged)))
          (written (seq-map (lambda (constructor)
-                             (bottega-sigillo--term inside nil (seq-map #'car binders) nil
-                                                    (bottega-sigillo--type-of constructor)))
+                             (bottega-sigillo--spelled
+                              (bottega-sigillo--term inside nil (seq-map #'car binders) nil
+                                                     (bottega-sigillo--type-of constructor))))
                            constructors))
          (count (bottega-sigillo--parameters said (length binders) written))
          (orders (seq-map (lambda (type) (bottega-sigillo--parameters-first count type)) written))
@@ -222,7 +248,13 @@ global NAME that is being defined."
                                                  (bottega-sigillo--eliminator name))))
     (pcase-let ((`(state ,_ ,families ,known ,outcomes)
                  (bottega-sigillo--with-outcome state (cons name constructors) '(judged)))
-                (signature (bottega-sigillo--run (bottega-sigillo-signature state) (list command))))
+                (signature (bottega-sigillo--run
+                            (bottega-sigillo-signature state)
+                            (cons command
+                                  (and (eq (bottega--builtin-key name) 'nat)
+                                       (list `(numerals ,said ,@(seq-map #'bottega-sigillo-name
+                                                                         (list (bottega--builtin 'zero)
+                                                                               (bottega--builtin 'suc))))))))))
       `(state ,signature
               ,(cons (cons said `(family ,count ,(- (length binders) count)
                                          ,(bottega-sigillo--eliminator name) ,names))
@@ -292,7 +324,7 @@ A parameter that is a function leaves some, where it takes the place of its vari
     (`(lam (,x) ,body) `(lam (,x) ,(bottega-sigillo--reduced body)))
     (`(the ,type ,body)
      `(the ,(bottega-sigillo--reduced type) ,(bottega-sigillo--reduced body)))
-    ((or (pred symbolp) `(U ,_)) term)
+    ((or (pred symbolp) (pred natnump) (pred stringp) `(U ,_)) term)
     (`(,function ,argument)
      (pcase (bottega-sigillo--reduced function)
        (`(lam (,x) ,body)
@@ -396,7 +428,9 @@ The type has COUNT parameters, here called PARAMETERS; TAKEN are the names it ma
                                `(define ,said ,(bottega-sigillo--lambdas arguments body)))
                          ;; A proof has its type, and nobody asks how it computes.
                          (and (not (bottega--theorem-p name))
-                              (seq-map (lambda (leaf) (bottega-sigillo--same said leaf)) leaves))))
+                              (seq-map (lambda (leaf) (bottega-sigillo--same said leaf)) leaves))
+                         (pcase (assq (bottega--builtin-key name) bottega-sigillo-arithmetic)
+                           (`(,_ . ,word) (list `(arithmetic ,said ,word))))))
                ,@(nthcdr 2 state))
        (list name) '(judged)))))
 
@@ -525,6 +559,13 @@ at, so that what computes in Bottega computes here; else the first."
                   (bottega-sigillo--match state context (car pair) (cdr pair) found)))
               (seq-mapn #'cons patterns terms) found))
 
+(defun bottega-sigillo--opened (term)
+  "TERM, but for a number, which is the constructor that it stands for."
+  (pcase term
+    (0 (bottega-sigillo-name (bottega--builtin 'zero)))
+    ((pred natnump) (list (bottega-sigillo-name (bottega--builtin 'suc)) (1- term)))
+    (_ term)))
+
 (defun bottega-sigillo--match (state context pattern term found)
   "FOUND, with what PATTERN binds in TERM."
   (pcase-let ((`(matched ,bindings ,blocked) found))
@@ -532,7 +573,7 @@ at, so that what computes in Bottega computes here; else the first."
       (`[pdot] found)
       (`[pvar ,slot] `(matched ,(cons (cons slot term) bindings) ,blocked))
       (`[pcon ,name ,inside]
-       (pcase-let* ((`(,head . ,arguments) (sigillo-term-spine term))
+       (pcase-let* ((`(,head . ,arguments) (sigillo-term-spine (bottega-sigillo--opened term)))
                     (order (and (symbolp head) (bottega-sigillo--order state head))))
          (cond
           ((assq term context) `(matched ,bindings ,(cons term blocked)))
@@ -722,6 +763,45 @@ BINDINGS says, from the indices and the element, what the variables of the split
            body)
           leaves)))
 
+;;;; An extern, as an operation
+
+(defun bottega-sigillo--extern (state name)
+  "STATE, and the extern NAME as the type of the texts or as an operation."
+  (let ((said (bottega-sigillo-name name))
+        (primitive (car (car (bottega--global-info (bottega--lookup name))))))
+    (bottega-sigillo--with-outcome
+     `(state ,(bottega-sigillo--run
+               (bottega-sigillo-signature state)
+               (if (eq (bottega--builtin-key name) 'string)
+                   (list `(texts ,said))
+                 (pcase (assq primitive bottega-sigillo-operations)
+                   (`(,_ ,word . ,kind)
+                    (list `(operation ,said ,word ,@(bottega-sigillo--answers state (car kind)))
+                          ;; Sigillo writes the type of an operation: it is to be the one that
+                          ;; is written here.
+                          `(claim ,(bottega-sigillo--typed said)
+                                  ,(bottega-sigillo--term state nil nil nil
+                                                          (bottega-sigillo--type-of name)))
+                          `(define ,(bottega-sigillo--typed said) ,said)))
+                   (_ (bottega-sigillo--beyond "an extern that Sigillo does not have: %s" primitive)))))
+             ,@(nthcdr 2 state))
+     (list name) '(judged))))
+
+(defun bottega-sigillo--typed (said)
+  "The name under which the operation SAID is held to the type it has in Bottega."
+  (intern (concat "typed:" (symbol-name said))))
+
+(defun bottega-sigillo--answers (state kind)
+  "What an operation whose result is of KIND is given, as terms in STATE."
+  (let ((global (lambda (key &rest arguments)
+                  (bottega-sigillo--global state (bottega--builtin key) arguments)))
+        (text (bottega--builtin 'string)))
+    (pcase-exhaustive kind
+      ('nil nil)
+      ('truth (list (funcall global 'true) (funcall global 'false)))
+      ('pieces (let ((text (bottega-sigillo-name text)))
+                 (list (funcall global bottega--nil text) (funcall global 'cons text)))))))
+
 ;;;; Judging
 
 (defun bottega-sigillo--run (signature commands)
@@ -740,6 +820,9 @@ BINDINGS says, from the indices and the element, what the variables of the split
   (let* ((global (bottega--lookup name))
          (info (bottega--global-info global)))
     (pcase (bottega--global-kind global)
+      ('extern (remq name (seq-uniq (bottega--globals-in (bottega-sigillo--type-of name)))))
+      ;; An open data is not said, and the types that are added to it may stand on it in turn.
+      ((and 'data (guard (bottega--open-data-p name))) nil)
       ('def (remq name (seq-uniq (append (bottega--globals-in (bottega-sigillo--type-of name))
                                          (seq-mapcat (lambda (clause)
                                                        (bottega--globals-in (bottega--rt-clause-body clause)))
@@ -766,7 +849,8 @@ BINDINGS says, from the indices and the element, what the variables of the split
             (pcase (bottega--global-kind global)
               ('data (bottega-sigillo--seal state name))
               ('def (bottega-sigillo--define state name))
-              (_ (bottega-sigillo--beyond "an extern: Emacs computes it")))
+              ('extern (bottega-sigillo--extern state name))
+              (kind (bottega-sigillo--beyond "not a declaration that Sigillo has: %s" kind)))
           (bottega-sigillo-beyond
            (bottega-sigillo--with-outcome state names `(beyond ,(cadr trouble))))
           (bottega-sigillo-refused

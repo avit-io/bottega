@@ -1,5 +1,5 @@
 ;;; bench.bottega  -*- mode: bottega -*-
-; What the two backends are measured on (bench/bench.el): no texts, which Sigillo does not have.
+; What the two backends are measured on (bench/bench.el): functions on numbers, lists and trees.
 
 (claim sum (→ (List Nat) Nat))
 (define (sum xs)

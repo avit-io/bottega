@@ -94,19 +94,23 @@ make bench SIGILLO=../sigillo                         # i tempi
 ```
 
 **Di che cosa ci si fida ancora**: di come si traduce un enunciato (un test ne confronta alcuni con
-quelli scritti a mano), del generatore, dell'aritmetica di Emacs al posto di quella del prelude, e di
-ciò che sta al posto di una prova, che non gira.
+quelli scritti a mano), del generatore, di ciò che sta al posto di una prova, che non gira, e dei conti
+di Emacs. Numeri e testi sono letterali anche in Sigillo, perché con i costruttori costerebbero secondi.
+Che `+` sia la somma non glielo dice Bottega: lo controlla lui, sulle sue equazioni, prima di lasciarla
+calcolare a Emacs. Delle operazioni sui testi invece ci si fida, e sono quelle di `text.bottega`.
 
-**Che cosa passa**: tutto il prelude, 61 nomi, e 169 delle 212 definizioni proprie del libro e di
-`tests/esempi.bottega`. Nessuna è rifiutata. Le altre 43 non hanno ancora una traduzione, e tengono il
+**Che cosa passa**: tutto il prelude, 61 nomi, `bottega/lib/text`, e 184 delle 212 definizioni proprie del libro e di
+`tests/esempi.bottega`. Nessuna è rifiutata. Le altre 28 non hanno ancora una traduzione, e tengono il
 codice delle loro clausole:
 
-- i testi e gli `extern`, che in Sigillo non ci sono;
 - un `match` che deve risolvere un'equazione tra indici (`testa` di un vettore, `0 ≠ 1`): serve
   l'unificazione dei casi, e dove chiede K non passerà mai;
 - la ricorsione che scende di due costruttori alla volta;
-- i `data` aperti, i numeri sopra 200 (in Sigillo sono unari), i livelli di universo sopra il
-  minimo: una variabile di livello si legge 0.
+- i `data` aperti, e i livelli di universo sopra il minimo: una variabile di livello si legge 0.
+
+**Che cosa è lento**: Sigillo valuta subito anche i rami che non servono. Con molti `if` annidati su ciò
+che non si conosce ancora può non finire: succede in cinque moduli di Scalpello, e `quotient` di
+`tests/checks.bottega` è rifiutata perché troppo profonda.
 
 **I tempi**, Emacs 29, bytecode (`make bench`):
 

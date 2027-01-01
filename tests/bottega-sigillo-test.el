@@ -63,8 +63,46 @@
     (should (string-search "equation between indices" (caddr (assq 'unicità beyond))))
     ;; two constructors at a time
     (should (string-search "not a direct part" (caddr (assq 'pari? beyond))))
-    (should (string-search "extern" (caddr (assq 'String beyond))))
-    (should (string-search "stands on" (caddr (assq 'coppia beyond))))))
+    (should (string-search "stands on" (caddr (assq 'solo-i-pari beyond))))))
+
+(ert-deftest bottega-sigillo-texts ()
+  ;; the texts and the externs: all judged, and each operation has the type it has in Bottega
+  (let* ((path (bottega-sigillo-test--file "bottega/lib/text.bottega"))
+         (state (car (bottega-sigillo-module path "m"))))
+    (should-not (seq-remove (lambda (entry) (equal (cdr entry) '(judged))) (bottega-sigillo-outcomes state)))
+    (dolist (name '(b:concat b:show b:contains? b:distinct? b:string-length b:substring b:split))
+      (should (eq 'operation (car (sigillo-signature-entry (bottega-sigillo-signature state) name)))))
+    ;; the arithmetic was held to its equations, and is computed
+    (dolist (name '(b:+ b:∸ b:* b:≤? b:<? b:nat=?))
+      (should (eq 'computed (car (sigillo-signature-entry (bottega-sigillo-signature state) name)))))))
+
+(ert-deftest bottega-sigillo-operations-are-those-of-bottega ()
+  ;; the kernel of Bottega, that of Sigillo and the code of a module each have their own function
+  ;; for a primitive: on the same literals they give the same
+  (let ((lines (append
+                '("(≡ (string-length \"perché\") 6)" "(≡ (substring \"abcdef\" 2 4) \"cd\")"
+                  "(≡ (substring \"abc\" 2 99) \"c\")" "(≡ (substring \"abc\" 3 1) \"\")"
+                  "(≡ (split \"a,,b\" \",\") (list \"a\" \"\" \"b\"))" "(≡ (split \"aXb\" \"x\") (list \"aXb\"))"
+                  "(≡ (show 1796472000) \"1796472000\")" "(≡ (contains? \"ABC\" \"b\") false)"
+                  "(≡ (distinct? \"a\" \"A\") true)" "(≡ (concat \"a\" \"b\") \"ab\")"))))
+    (seq-do-indexed
+     (lambda (line index)
+       (let ((source (format "(require bottega/lib/text)\n(claim line-%d %s)\n(define line-%d refl)" index line index)))
+         (should (equal (list line (cdr (bottega-with-checked nil (bottega-read-forms source "<string>")
+                                     (bottega-sigillo-outcome (bottega-sigillo-judge-all)
+                                                              (intern (format "line-%d" index))))))
+                        (list line '(judged))))))
+     lines)))
+
+(ert-deftest bottega-sigillo-open-data-in-a-circle ()
+  ;; an open data, and one added to it that stands on it: beyond, and not without an end
+  (let ((source "(data OP : (→ Type (Type 1)) #:open (op-ret : (→ A (OP A))))
+(data OS : (→ Type (Type 1)) (os-do : (→ (OP A) (OS A))))
+(extend OP (op-again : (→ (OS A) (OP A))))"))
+    (bottega-with-checked nil (bottega-read-forms source "<string>")
+      (let ((state (bottega-sigillo-judge-all)))
+        (should (string-search "open data" (cadr (bottega-sigillo-outcome state 'OP))))
+        (should (string-search "stands on OP" (cadr (bottega-sigillo-outcome state 'OS))))))))
 
 ;;;; What a statement becomes
 
