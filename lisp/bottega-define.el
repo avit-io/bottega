@@ -14,7 +14,7 @@
 
 (defun bt-check-declaration (d)
   (let ((declared (bt-box nil)))
-    (let ((bt-levels (bt-new-level-store)) (bt-declared declared))
+    (let ((bt-levels (bt-new-level-store)) (bt-declared declared) (bt-used (bt-box nil)))
       (pcase d
         ((pred bt-d-data-p) (bt-at (bt-node-loc d) (bt-check-data d)))
         ((pred bt-d-define-p) (bt-check-define d))
@@ -24,7 +24,10 @@
         (`[d-open ,loc ,name] (bt-at loc (bt-mark-open (bt-resolve name))))
         (`[d-prop ,loc ,name] (bt-at loc (bt-mark-prop (bt-resolve name))))
         ((pred bt-d-extend-p) (bt-at (bt-node-loc d) (bt-check-extend d))))
-      (dolist (n (bt-unbox declared)) (bt-generalize n)))))
+      (let ((uses (cons (bt-levels-snapshot) (bt-unbox bt-used))))
+        (dolist (n (bt-unbox declared))
+          (bt-generalize n)
+          (puthash n uses bt-uses))))))
 
 (defun bt-generalize (n)
   (let* ((tm (bt-reify 0 (bt-global-type (bt-lookup n)))) (vs (bt-term-levels tm)))

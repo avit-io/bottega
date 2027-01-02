@@ -15,7 +15,11 @@
   # Sinopia, for its skills. As source, without evaluating its flake.
   inputs.sinopia = { url = "github:avit-io/sinopia"; flake = false; };
 
-  outputs = { self, nixpkgs, storico, ocra, taccuino, sinopia, ... }:
+  # Sigillo, the small kernel that judges again what Bottega checked (lisp/bottega-sigillo.el). As
+  # source, without evaluating its flake: only the check of that path reads it.
+  inputs.sigillo = { url = "github:avit-io/sigillo"; flake = false; };
+
+  outputs = { self, nixpkgs, storico, ocra, taccuino, sinopia, sigillo, ... }:
     let
       # ponytail: x86_64-linux only; genAttrs over systems when needed.
       system = "x86_64-linux";
@@ -26,7 +30,7 @@
       # changes under evaluation stops Nix.
       source = pkgs.lib.fileset.toSource {
         root = ./.;
-        fileset = pkgs.lib.fileset.unions [ ./.agents/skills/bottega ./lisp ./bottega ./tests ./book ./doc ./Makefile ];
+        fileset = pkgs.lib.fileset.unions [ ./.agents/skills/bottega ./lisp ./bottega ./tests ./bench ./book ./doc ./Makefile ];
       };
 
       # The site: doc/, a page a file, as Ocra writes a folder of Org. Nothing is evaluated: the
@@ -57,6 +61,13 @@
           export HOME=$TMPDIR
           cp -r ${source} src && chmod -R u+w src && cd src
           make test
+          touch $out
+        '';
+        # What Bottega checked, judged by Sigillo, and the code of the judged terms.
+        sigillo = pkgs.runCommand "bottega-sigillo" { nativeBuildInputs = [ pkgs.emacs-nox ]; } ''
+          export HOME=$TMPDIR
+          cp -r ${source} src && chmod -R u+w src && cd src
+          make sigillo SIGILLO=${sigillo}
           touch $out
         '';
         inherit site;

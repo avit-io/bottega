@@ -46,11 +46,14 @@
 
 (defun bt-meta-value (m) (or (bt-meta-solution m) (bt-vflex m nil)))
 
-(defun bt-instance-type (n)
-  "The type of the global N at this use: its level variables renamed afresh."
+(defun bt-instance-type (n &optional use)
+  "The type of the global N at this use: its level variables renamed afresh.
+USE is the term, if the renaming is to be kept (`bt-uses')."
   (let ((s (gethash n bt-schemes)))
     (if s
-        (bt-evaluate nil (bt-rename-levels (caddr s) (bt-instantiate-scheme (car s) (cadr s))))
+        (let ((ren (bt-instantiate-scheme (car s) (cadr s))))
+          (when (and use bt-used) (bt-set-box bt-used (cons (cons use ren) (bt-unbox bt-used))))
+          (bt-evaluate nil (bt-rename-levels (caddr s) ren)))
       (bt-global-type (bt-lookup n)))))
 
 (defsubst bt-pi-codomain (v u)

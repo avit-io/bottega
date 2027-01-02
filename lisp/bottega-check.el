@@ -192,7 +192,7 @@ before `bottega-collection-roots'.")
 ;; A world: the values of the state's variables after loading some modules in an order.
 (defconst bt-world-variables
   '(bottega--globals bottega--open bottega--props bottega--builtins bottega--builtin-of bottega--coercions
-    bottega--metas bottega--signatures bottega--schemes bottega--counter bottega--sealed bottega--names
+    bottega--metas bottega--signatures bottega--schemes bottega--uses bottega--counter bottega--sealed bottega--names
     bottega--loaded))
 
 (defun bt-copy-value (v)
