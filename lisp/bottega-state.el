@@ -52,11 +52,18 @@
 ;;       con     info: the name of its data
 ;;       def     info: (arity . run-time clauses), nil while the define is being checked
 ;;       extern  info: (spec . explicit argument names)
+;;
+;; A global whose type has level variables has a scheme, and each use of it has levels of its own.
+;; The kernel finds them and does not need them afterwards: bt-uses keeps them for who says the
+;; global again elsewhere (bottega-sigillo-level.el).  It gives (store . uses), one for all that a
+;; form declares; a use is (term . renaming), where term is the very tglob that the kernel saw.
 
 (bt-defnode global kind type info)
 
 (defvar bt-globals (make-hash-table :test 'eq))
 (defvar bt-schemes (make-hash-table :test 'eq))
+(defvar bt-uses (make-hash-table :test 'eq))
+(defvar bt-used nil)
 (defvar bt-declared nil)
 (defvar bt-open (make-hash-table :test 'eq))
 (defvar bt-props (make-hash-table :test 'eq))
@@ -211,6 +218,7 @@
            (bottega--metas (make-hash-table :test 'eql))
            (bottega--signatures (make-hash-table :test 'eq))
            (bottega--schemes (make-hash-table :test 'eq))
+           (bottega--uses (make-hash-table :test 'eq))
            (bottega--counter (bottega--box 0))
            (bottega--scope (make-hash-table :test 'eq))
            (bottega--own (make-hash-table :test 'eq))

@@ -170,3 +170,84 @@
 
 (claim looked (List Nat))
 (define looked (list (first row) (second row) (final 1 row) (length (listed (zipped row row))) (before 5 4 refl)))
+
+; --- Levels: the same name, where a type is an element and where a number is ---
+
+(claim sorts (List Type))
+(define sorts (list Nat Bool (List Nat)))
+
+; the list that goes in is of types, and the one that comes out is of numbers
+(claim ones (List Nat))
+(define ones (map (the (→ Type Nat) (λ (T) 1)) sorts))
+
+; a recursion of this module, at two levels in one define
+(claim how-many (→ (List A) Nat))
+(define (how-many xs)
+  (match xs
+    (nil 0)
+    ((:: _ r) (add1 (how-many r)))))
+
+(claim both-lists Nat)
+(define both-lists (+ (how-many sorts) (how-many ones)))
+
+(claim counted (≡ (how-many (:: Nat sorts)) 4))
+(define counted refl)
+
+; an equality of types, and one of numbers that stands on it
+(claim along (∀ ((A Type) (B Type)) (→ (≡ A B) A B)))
+(define (along e x)
+  (match e
+    (refl x)))
+
+(claim carried (≡ (along (the (≡ Nat Nat) refl) 5) 5))
+(define carried refl)
+
+(claim moved Nat)
+(define moved (+ (along refl 7) both-lists))
+
+; a type chosen by a value, out of one that has a type in it
+(claim second-sort (→ (Maybe Type) Type))
+(define (second-sort m)
+  (match m
+    (nothing ⊤)
+    ((just T) T)))
+
+(claim of-second (second-sort (just Nat)))
+(define of-second 9)
+
+; the index is a type, and the data is not said to be larger
+(data Code : (→ Type Type)
+  (number : (Code Nat))
+  (truth  : (Code Bool)))
+
+(claim default (∀ ((A Type)) (→ (Code A) A)))
+(define (default c)
+  (match c
+    (number 6)
+    (truth true)))
+
+(claim defaults Nat)
+(define defaults (if (default truth) (default number) 0))
+
+; two universes are equal in the next one
+(claim same-kind (→ (≡ Type Type) Nat))
+(define (same-kind _) 3)
+
+; a field that takes any type: the least level of this data is not 0
+(data Chooser : (→ Type Type)
+  (chooser : (→ (→ Type A) (Chooser A))))
+
+(claim chosen (→ (Chooser A) A))
+(define (chosen c)
+  (match c
+    ((chooser f) (f Nat))))
+
+(claim choices Nat)
+(define choices (+ (same-kind refl) (chosen (chooser (the (→ Type Nat) (λ (T) 8))))))
+
+; a function that takes types of any level, given one of each
+(claim constant (→ A B A))
+(define (constant a b) a)
+
+(claim at-each Nat)
+(define at-each (constant 4 (constant Nat (constant (Type 1) 0))))

@@ -50,10 +50,6 @@ INDEX, if there is one, tells it from others of the same place."
   "SYMBOL as a parameter of CODE: with a _ if CODE does not use it."
   (if (bottega--occurs-p symbol code) symbol (bottega--el-underscore symbol)))
 
-(defun bottega-sigillo--globally (name)
-  "The global of Bottega that NAME is in Sigillo."
-  (bottega--intern (substring (symbol-name name) 2)))
-
 (defun bottega-sigillo--code (state env term)
   "The Emacs Lisp of TERM, that Sigillo accepted in STATE, in ENV."
   (pcase-let ((`(,head . ,arguments) (sigillo-term-spine term)))

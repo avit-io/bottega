@@ -165,7 +165,7 @@
 (defun bt-kernel-infer (env types l tm)
   (pcase tm
     (`[tvar ,i] (nth i types))
-    (`[tglob ,n] (if (bt-lookup n) (bt-instance-type n) (bt-oops "kernel: ~a does not exist" n)))
+    (`[tglob ,n] (if (bt-lookup n) (bt-instance-type n tm) (bt-oops "kernel: ~a does not exist" n)))
     (`[ttype ,n] (bt-vtype (bt-level-succ n)))
     (`[tstr ,_] (if (bt-builtin 'string) (bt-vglob (bt-builtin 'string) nil) (bt-oops "kernel: no String")))
     (`[tnum ,_] (bt-vglob (bt-builtin 'nat) nil))

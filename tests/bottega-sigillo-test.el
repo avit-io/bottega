@@ -70,6 +70,49 @@
   (cdr (bottega-with-checked nil (bottega-read-forms source "<string>")
          (bottega-sigillo-outcome (bottega-sigillo-judge-all) name))))
 
+(defun bottega-sigillo-test--instances (state)
+  "The globals that STATE has at levels that are not their least, each with its outcome."
+  (seq-filter (lambda (entry) (bottega-sigillo-instance-p (car entry))) (nth 4 state)))
+
+(ert-deftest bottega-sigillo-levels ()
+  ;; a global is said once for each of the levels it is used at, and not for the others
+  (let* ((state (car (bottega-sigillo-module (bottega-sigillo-test--file "tests/giudicati.bottega") "m")))
+         (signature (bottega-sigillo-signature state))
+         (instances (bottega-sigillo-test--instances state)))
+    (should-not (seq-remove (lambda (entry) (equal (cdr entry) '(judged))) instances))
+    (should (equal (sort (seq-map (lambda (entry) (symbol-name (car entry))) instances) #'string<)
+                   '("::{1.1}" "List{1.1}" "Maybe{1.1}" "constant{0.1}" "constant{1.3}" "constant{3.0}"
+                     "how-many{1}" "just{1.1}" "map{1.0}" "nil{1.1}" "nothing{1.1}" "refl{1.0}" "refl{2.0}" "≡{1.0}" "≡{2.0}")))
+    (pcase-dolist (`(,name ,statement)
+                   '((b:List{1.1} (Pi (x (U 1)) (U 1)))
+                     (b:Chooser (Pi (x (U 0)) (U 1)))
+                     (b:how-many{1} (Pi (A (U 1)) (Pi (x (b:List{1.1} A)) b:Nat)))
+                     ;; its types are in (U 1), and Sigillo wants it there with them
+                     (b:≡{1.0} (Pi (A (U 1)) (Pi (x A) (Pi (x1 A) (U 1)))))))
+      (should (equal (list name (caddr (assq name signature))) (list name statement)))))
+  ;; the prelude is at its least everywhere
+  (should-not (bottega-sigillo-test--instances
+               (car (bottega-sigillo-module (bottega-sigillo-test--file "bottega/lib/prelude.bottega") "m")))))
+
+(ert-deftest bottega-sigillo-levels-run-the-same ()
+  ;; the code of a global is that of its least levels: at others it is the same
+  (let* ((state (car (bottega-sigillo-module (bottega-sigillo-test--file "tests/giudicati.bottega") "m")))
+         (body (lambda (name)
+                 (pcase (sigillo-signature-entry (bottega-sigillo-signature state) (bottega-sigillo-name name))
+                   (`(defined ,_ ,body) body)))))
+    (dolist (name '(map{1.0} how-many{1} constant{3.0} constant{1.3}))
+      (let ((base (bottega-sigillo-base name)))
+        (should (equal (list name (bottega-sigillo-test--without-levels (funcall body name)))
+                       (list name (bottega-sigillo-test--without-levels (funcall body base)))))))))
+
+(defun bottega-sigillo-test--without-levels (term)
+  "TERM, with each global at its least levels and each universe the first."
+  (pcase term
+    (`(U ,_) '(U 0))
+    ((pred consp) (seq-map #'bottega-sigillo-test--without-levels term))
+    ((pred symbolp) (bottega-sigillo-base term))
+    (_ term)))
+
 (ert-deftest bottega-sigillo-indices ()
   ;; a match on a type at an index that is not a variable: see also tests/giudicati.bottega
   (pcase-dolist (`(,type ,clause)

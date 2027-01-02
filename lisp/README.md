@@ -21,6 +21,7 @@ storia del repository.
 | `bottega-check.el` | un modulo, i suoi `require`, i mondi |
 | `bottega-elisp.el` | il backend: un modulo controllato, come `defun` |
 | `bottega-sigillo.el` | un modulo controllato, ridetto a Sigillo: `data` come `seal`, `match` come eliminatori |
+| `bottega-sigillo-level.el` | un nome di Bottega ai livelli a cui è usato, perché Sigillo ha solo numerali |
 | `bottega-sigillo-elisp.el` | il codice dal termine che Sigillo ha accettato, invece che dalle clausole |
 | `bottega.el` | `bottega-require`, `bottega-load`, `bottega-mode` |
 
@@ -113,8 +114,15 @@ motivo guarda l'indice, e dove non è un successore non chiede niente. Così `vn
 - la ricorsione che scende di due costruttori alla volta;
 - i `data` aperti.
 
-**Che cosa è rifiutato**: ciò che chiede livelli di universo sopra il minimo, perché una variabile di
-livello si legge 0. In `tests/classico.bottega` sono `cast` e `uncast`.
+**Che cosa è rifiutato**: un `data` che nei suoi costruttori sta dentro un altro, come un albero con una
+`List` di alberi. Sigillo non ammette ancora questi tipi annidati.
+
+**I livelli di universo**: in Sigillo sono solo numerali, in Bottega un nome vale a ogni livello. Ogni
+nome si dice una volta per ciascun livello a cui è usato, e ognuna è giudicata: `List` e, in una lista di
+tipi, `List{1.1}`. I livelli sono quelli che il nucleo di Bottega ha trovato, al minimo. Se fossero
+sbagliati Sigillo rifiuterebbe, quindi non c'è altro di cui fidarsi. Un `data` con un indice in un
+universo più alto del suo sale a quell'universo, perché Sigillo lo vuole lì: `≡` tra due tipi sta in
+`(Type 1)`, mentre Bottega lo lascia in `Type`.
 
 **Che cosa è lento**: un indice numerico grande in un `match`, perché il motivo ne guarda ogni
 successore. `150 ≠ 100` costa tre secondi, e oltre 200 non si traduce.
@@ -123,9 +131,9 @@ successore. `150 ≠ 100` costa tre secondi, e oltre 200 non si traduce.
 
 | | Bottega | Sigillo, in più |
 |---|---|---|
-| controllare il prelude | 27 ms | 49 ms |
-| `book/09-proofs-as-programs` | 37 ms | 66 ms |
-| `tests/esempi` | 43 ms | 70 ms |
+| controllare il prelude | 27 ms | 53 ms |
+| `book/09-proofs-as-programs` | 36 ms | 70 ms |
+| `tests/esempi` | 42 ms | 77 ms |
 
 | Eseguire, ms | dalle clausole | dal termine | rapporto |
 |---|---|---|---|
