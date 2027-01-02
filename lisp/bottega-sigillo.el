@@ -19,7 +19,8 @@
 ;;
 ;; Nothing here is trusted with a proof: a term that is wrong does not have its type, and Sigillo
 ;; refuses it.  Trusted is what a statement becomes: `bottega-sigillo--term' on a type, and
-;; `bottega-sigillo--seal-command'; and the texts and operations of Sigillo.  The `same' lines hold a function to its clauses.
+;; `bottega-sigillo--seal-command'; and the texts and operations of Sigillo.  The `same' lines hold
+;; a function to its clauses.
 ;;
 ;; Each name has an outcome:
 ;;
@@ -27,8 +28,9 @@
 ;;   (beyond REASON)     there is no translation yet
 ;;   (refused MESSAGE)   there is one, and Sigillo says no
 ;;
-;; What is beyond, today: an open data; recursion deeper than one constructor; a match that has to solve an equation between indices.  A level variable of
-;; Bottega is read at its least, 0: Sigillo has only numerals.
+;; What is beyond, today: an open data; recursion deeper than one constructor; a match on a type
+;; whose indices are computed, or have a variable twice, which is what K is about.  A level variable
+;; of Bottega is read at its least, 0: Sigillo has only numerals.
 ;;
 ;; Sigillo is not needed to load this file, only to judge: `bottega-sigillo-available-p'.
 
@@ -42,6 +44,7 @@
 (declare-function sigillo-signature-empty "ext:sigillo-signature" ())
 (declare-function sigillo-signature-entry "ext:sigillo-signature" (signature name))
 (declare-function sigillo-context-env "ext:sigillo-check" (context))
+(declare-function sigillo-check-level "ext:sigillo-check" (signature context term))
 (declare-function sigillo-eval "ext:sigillo-eval" (signature env term))
 (declare-function sigillo-quote "ext:sigillo-same" (signature names value))
 (declare-function sigillo-term-apply "ext:sigillo-term" (head arguments))
@@ -65,7 +68,7 @@
 
 (defconst bottega-sigillo-largest-numeral 200
   "The largest number that is written as so many successors.
-Only in a data: a seal of Sigillo has no literals.")
+In a data, as a seal of Sigillo has no literals, and in the motive of a match at a number.")
 
 (defconst bottega-sigillo-arithmetic
   '((plus . +) (monus . -) (times . *) (leq? . <=) (lt? . <) (nat-eq? . =))
@@ -331,12 +334,17 @@ A parameter that is a function leaves some, where it takes the place of its vari
         (bottega-sigillo--reduced (sigillo-term-subst body (list (cons x argument)))))
        (function (list function (bottega-sigillo--reduced argument)))))))
 
-(defun bottega-sigillo--recursive (name count binders)
-  "Those of BINDERS whose type is NAME: each (X INDICES), after COUNT parameters."
-  (seq-keep (lambda (binder)
-              (pcase (sigillo-term-spine (cadr binder))
-                (`(,(pred (eq name)) . ,arguments) (list (car binder) (seq-drop arguments count)))))
-            binders))
+(defun bottega-sigillo--recursive (name count type binders)
+  "Those of BINDERS that a hypothesis is about: each (X INDICES), after COUNT parameters.
+They are of the type NAME in TYPE, that of the constructor, of which BINDERS are an instance:
+in a list of lists the element is a list too, but it is not a part of the list."
+  (seq-keep #'identity
+            (seq-mapn (lambda (declared binder)
+                        (and (eq name (car (sigillo-term-spine (cadr declared))))
+                             (list (car binder)
+                                   (seq-drop (cdr (sigillo-term-spine (cadr binder))) count))))
+                      (seq-drop (car (sigillo-term-telescope type)) count)
+                      binders)))
 
 (defun bottega-sigillo--seal-command (name type count constructors eliminator)
   "The seal of NAME, a TYPE whose first COUNT arguments are parameters.
@@ -396,7 +404,7 @@ The type has COUNT parameters, here called PARAMETERS; TAKEN are the names it ma
     `(shape ,(sigillo-term-apply (car constructor) (append parameters (seq-map #'car binders)))
             ,binders
             ,(seq-drop (cdr (sigillo-term-spine result)) count)
-            ,(bottega-sigillo--recursive name count binders))))
+            ,(bottega-sigillo--recursive name count (cdr constructor) binders))))
 
 ;;;; A define, as a tree of eliminators
 
@@ -409,6 +417,19 @@ The type has COUNT parameters, here called PARAMETERS; TAKEN are the names it ma
 ;;
 ;; The tree gives (TERM . LEAVES).  A leaf is (leaf CONTEXT ARGUMENTS GOAL BODY): on ARGUMENTS
 ;; the define has to be BODY, in which a recursive call is still a call.
+;;
+;; A split looks at a variable whose type is at some indices, and each constructor builds one at
+;; its own.  The indices are read as patterns:
+;;
+;;   (any X)                                 a variable of the context, there once
+;;   (way FAMILY CONSTRUCTOR PARAMETERS PATTERNS)
+;;                                           a constructor, on patterns
+;;
+;; If each is a variable, the motive is a function of them.  If one is (add1 n), the motive looks
+;; at it: where it is zero it asks for nothing, `bottega-sigillo--nothing', and where it is a
+;; successor it calls n what is before it, and asks for the goal.  So the case of a constructor
+;; that builds at zero is closed with no proof that zero is not a successor, and no equation is
+;; written: there is none to solve, and no K to ask for.
 
 (defun bottega-sigillo--define (state name)
   "STATE, and the define NAME given to Sigillo."
@@ -417,6 +438,7 @@ The type has COUNT parameters, here called PARAMETERS; TAKEN are the names it ma
          (type (bottega-sigillo--term state nil nil nil (bottega-sigillo--type-of name)))
          (said (bottega-sigillo-name name)))
     (pcase-let* ((`(,context . ,goal)
+                  ;; With no clause it takes what there is to take: one of them is in an empty type.
                   (bottega-sigillo--binders state type (and clauses (car info))))
                  (arguments (seq-map #'car context))
                  (`(,body . ,leaves)
@@ -437,7 +459,7 @@ The type has COUNT parameters, here called PARAMETERS; TAKEN are the names it ma
 (defun bottega-sigillo--binders (state type count)
   "The first COUNT binders of TYPE, or all of them if nil: (BINDERS . RESULT)."
   (named-let next ((type type) (binders nil))
-    (pcase (if (or (eq (car-safe type) 'Pi) (null count) (= (length binders) count))
+    (pcase (if (or (eq (car-safe type) 'Pi) (eql (length binders) count))
                type
              (bottega-sigillo--normal state (reverse binders) type))
       ((and `(Pi ,binder ,result) (guard (not (eql (length binders) count))))
@@ -587,8 +609,11 @@ at, so that what computes in Bottega computes here; else the first."
 ;;; The tree
 
 (defun bottega-sigillo--tree (state define context arguments goal hypotheses)
-  "The tree of DEFINE on ARGUMENTS, terms under CONTEXT, toward GOAL, with HYPOTHESES."
+  "The tree of DEFINE on ARGUMENTS, terms under CONTEXT, toward GOAL, with HYPOTHESES.
+Where its clauses are `unreachable', nobody is to come."
   (pcase-let ((`(define ,name ,clauses ,_) define))
+    (when (eq clauses 'unreachable)
+      (bottega-sigillo--beyond "a case of %s that can be" (bottega--display-name name)))
     (pcase-exhaustive (bottega-sigillo--select state clauses context arguments)
       (`(takes ,clause ,bindings)
        (bottega-sigillo--leaf state define context arguments goal hypotheses clause bindings))
@@ -640,17 +665,150 @@ at, so that what computes in Bottega computes here; else the first."
         (funcall read (bottega-sigillo--normal state context type)))))
 
 (defun bottega-sigillo--indexed-p (state context name)
-  "Whether the variable NAME of CONTEXT is of a type with indices, and they are free to vary."
+  "Whether the variable NAME of CONTEXT is of a type with indices, and they are patterns."
   (pcase (bottega-sigillo--data state context (cadr (assq name context)))
     (`(,_ ,_ ,parameters ,indices)
-     (and indices (bottega-sigillo--free-indices-p context name parameters indices)))))
+     (and indices (bottega-sigillo--patterns state context parameters indices)))))
 
-(defun bottega-sigillo--free-indices-p (context name parameters indices)
-  "Whether INDICES are different variables of CONTEXT, apart from NAME and from PARAMETERS."
-  (and (seq-every-p (lambda (index) (assq index context)) indices)
-       (= (length indices) (length (seq-uniq indices)))
-       (not (memq name indices))
-       (not (seq-intersection indices (seq-mapcat #'sigillo-term-free parameters)))))
+;;; The indices, as patterns
+
+(defun bottega-sigillo--patterns (state context parameters indices)
+  "INDICES, of a type on PARAMETERS under CONTEXT, as patterns; or nil, also if there are none.
+Their variables are different, and not in PARAMETERS."
+  (let* ((patterns (seq-map (lambda (index) (bottega-sigillo--pattern state context index)) indices))
+         (variables (and (seq-every-p #'identity patterns)
+                         (seq-mapcat #'bottega-sigillo--pattern-variables patterns))))
+    (and (seq-every-p #'identity patterns)
+         (= (length variables) (length (seq-uniq variables)))
+         (not (seq-intersection variables (seq-mapcat #'sigillo-term-free parameters)))
+         patterns)))
+
+(defun bottega-sigillo--pattern (state context term)
+  "TERM, under CONTEXT, as a pattern, or nil if it is not made of constructors and variables.
+A number is one only if it is small: the motive looks at each of its successors."
+  (if (assq term context)
+      `(any ,term)
+    (pcase (and (not (and (natnump term) (> term bottega-sigillo-largest-numeral)))
+                (bottega-sigillo--built state term))
+      (`(built ,family ,constructor ,parameters ,arguments)
+       (let ((patterns (seq-map (lambda (argument) (bottega-sigillo--pattern state context argument))
+                                arguments)))
+         (and (seq-every-p #'identity patterns)
+              `(way ,family ,constructor ,parameters ,patterns)))))))
+
+(defun bottega-sigillo--built (state term)
+  "TERM, if a constructor builds it: (built FAMILY CONSTRUCTOR PARAMETERS ARGUMENTS), or nil.
+Only of a type without indices."
+  (pcase-let ((`(,head . ,arguments) (sigillo-term-spine (bottega-sigillo--opened term))))
+    (pcase (and (symbolp head) (sigillo-signature-entry (bottega-sigillo-signature state) head))
+      (`(constructor ,_ ,former)
+       (pcase (bottega-sigillo--family state former)
+         (`(family ,count 0 . ,_)
+          `(built ,former ,head ,(seq-take arguments count) ,(seq-drop arguments count))))))))
+
+(defun bottega-sigillo--pattern-variables (pattern)
+  "The variables of PATTERN."
+  (pcase-exhaustive pattern
+    (`(any ,x) (list x))
+    (`(way ,_ ,_ ,_ ,patterns) (seq-mapcat #'bottega-sigillo--pattern-variables patterns))))
+
+(defun bottega-sigillo--solve (state context pairs)
+  "What PAIRS, each (PATTERN . TERM), say together, where CONTEXT has the variables of the terms.
+\(solved (X . TERM) ...), (missed) if two constructors differ, or (stuck Y): it is not known yet
+which constructor the variable Y is."
+  (let ((found (seq-map (pcase-lambda (`(,pattern . ,term))
+                          (bottega-sigillo--solve-one state context pattern term))
+                        pairs)))
+    (or (seq-find (lambda (one) (eq (car one) 'missed)) found)
+        (seq-find (lambda (one) (eq (car one) 'stuck)) found)
+        `(solved ,@(seq-mapcat #'cdr found)))))
+
+(defun bottega-sigillo--solve-one (state context pattern term)
+  "What PATTERN and TERM say: see `bottega-sigillo--solve'."
+  (pcase-exhaustive pattern
+    (`(any ,x) `(solved (,x . ,term)))
+    (`(way ,_ ,constructor ,_ ,patterns)
+     (if (assq term context)
+         `(stuck ,term)
+       (pcase (bottega-sigillo--built state term)
+         (`(built ,_ ,other ,_ ,arguments)
+          (if (eq constructor other)
+              (bottega-sigillo--solve state context (seq-mapn #'cons patterns arguments))
+            '(missed)))
+         (_ (bottega-sigillo--beyond "a constructor that builds at a computed index")))))))
+
+;;; The motive that looks at the indices
+
+(defun bottega-sigillo--nothing (patterns)
+  "A type that asks for nothing, for the indices that are not as PATTERNS: (TYPE . TERM).
+It is from a type of theirs to itself, so that it is there with no library."
+  (pcase (seq-find (lambda (pattern) (eq (car pattern) 'way)) patterns)
+    (`(way ,family ,_ ,parameters ,_)
+     (let ((type (sigillo-term-apply family parameters)))
+       (cons `(Pi (_ ,type) ,type) '(lam (same) same))))))
+
+(defun bottega-sigillo--looking (state former parameters patterns x goal level taken)
+  "The motive for X, in the type FORMER on PARAMETERS at PATTERNS, that is GOAL there.
+GOAL is a type of LEVEL, and TAKEN are the names that are not to be used."
+  (let* ((fresh (lambda (patterns taken)
+                  ;; A name for what each pattern is about: a variable has its own.
+                  (reverse
+                   (seq-reduce (lambda (names pattern)
+                                 (cons (pcase pattern
+                                         (`(any ,y) y)
+                                         (_ (bottega-sigillo--variable 'at (append names taken))))
+                                       names))
+                               patterns nil))))
+         (waiting (lambda (names patterns)
+                    (seq-filter (lambda (pair) (eq (cadr pair) 'way)) (seq-mapn #'cons names patterns))))
+         (nothing (car (bottega-sigillo--nothing patterns)))
+         (names (funcall fresh patterns taken)))
+    (bottega-sigillo--lambdas
+     (append names (list x))
+     (list
+      (named-let look ((work (funcall waiting names patterns)) (at names) (taken (append names taken)))
+        (pcase work
+          ('nil `(lam (,x) ,goal))
+          (`((,name . (way ,family ,constructor ,given ,inside)) . ,rest)
+           (pcase-let ((`(family ,count ,_ ,eliminator ,constructors)
+                        (bottega-sigillo--family state family)))
+             (sigillo-term-apply
+              eliminator
+              (append
+               given
+               (list name
+                     `(lam (,name) (Pi (,x ,(sigillo-term-apply former (append parameters at)))
+                                       (U ,level))))
+               (seq-map
+                (lambda (other)
+                  (pcase-let* ((`(shape ,_ ,binders ,_ ,recursive)
+                                (bottega-sigillo--shape-of state family count given taken other))
+                               (unused (make-list (length recursive) '_)))
+                    (if (not (eq other constructor))
+                        (bottega-sigillo--lambdas (append (seq-map #'car binders) unused (list x)) nothing)
+                      (let* ((names (funcall fresh inside taken))
+                             (built (sigillo-term-apply constructor (append given names))))
+                        (bottega-sigillo--lambdas
+                         (append names unused)
+                         (look (append (funcall waiting names inside) rest)
+                               (seq-map (lambda (one) (if (eq one name) built
+                                                        (sigillo-term-subst one (list (cons name built)))))
+                                        at)
+                               (append names taken)))))))
+                constructors)))))))
+      x))))
+
+(defun bottega-sigillo--level-of (state context type)
+  "The level of TYPE under CONTEXT.  Where there is none, Sigillo refuses."
+  (let ((signature (bottega-sigillo-signature state)))
+    (sigillo-check-level
+     signature
+     (seq-reduce (lambda (inside entry)
+                   (cons (list (car entry)
+                               (sigillo-eval signature (sigillo-context-env inside) (cadr entry)))
+                         inside))
+                 context nil)
+     type)))
 
 (defun bottega-sigillo--impossible (state name context goal)
   "A term for GOAL where the define NAME has no clause: something in CONTEXT is in an empty type."
@@ -663,7 +821,15 @@ at, so that what computes in Bottega computes here; else the first."
                               (list x (bottega-sigillo--lambdas
                                        (make-list (1+ (length indices)) '_) goal)))))))
                 context)
-      (bottega-sigillo--beyond "a case of %s that only an equation between indices excludes"
+      ;; Or each constructor of its type builds at other indices.
+      (seq-some (pcase-lambda (`(,x ,_))
+                  (and (bottega-sigillo--indexed-p state context x)
+                       (condition-case nil
+                           (car (bottega-sigillo--split state `(define ,name unreachable nil)
+                                                        context nil goal nil x nil))
+                         (bottega-sigillo-beyond nil))))
+                context)
+      (bottega-sigillo--beyond "a case of %s that nothing here excludes"
                                (bottega--display-name name))))
 
 (defun bottega-sigillo--split (state define context arguments goal hypotheses x varying)
@@ -672,18 +838,29 @@ What depends on X, and VARYING, is given back to each case: the motive is a func
   (pcase-let* ((`(,former (family ,count ,_ ,eliminator ,constructors) ,parameters ,indices)
                 (or (bottega-sigillo--data state context (cadr (assq x context)))
                     (bottega-sigillo--beyond "a match on what is not a data")))
-               (moved (append indices (list x)))
-               (_ (unless (bottega-sigillo--free-indices-p context x parameters indices)
-                    (bottega-sigillo--beyond "a match that has to solve an equation between indices")))
+               (patterns (or (bottega-sigillo--patterns state context parameters indices)
+                             (and indices
+                                  (bottega-sigillo--beyond
+                                   "a match at an index that is computed, or has a variable twice"))))
+               (variables (seq-mapcat #'bottega-sigillo--pattern-variables patterns))
+               (moved (append variables (list x)))
                (handed (bottega-sigillo--dependent context moved varying))
                (names (seq-map #'car handed))
                (kept (seq-remove (lambda (entry) (memq (car entry) (append moved names))) context))
                (_ (when (seq-intersection
                          names (append (seq-mapcat #'sigillo-term-free parameters)
                                        (seq-mapcat (lambda (y) (sigillo-term-free (cadr (assq y context))))
-                                                   indices)))
+                                                   variables)))
                     (bottega-sigillo--beyond "a type that changes with the recursion")))
-               (motive (sigillo-term-pi handed goal))
+               (type (sigillo-term-pi handed goal))
+               (nothing (bottega-sigillo--nothing patterns))
+               (motive (if (null nothing)
+                           (bottega-sigillo--lambdas moved type)
+                         (bottega-sigillo--looking
+                          state former parameters patterns x type
+                          (max (bottega-sigillo--level-of state context type)
+                               (bottega-sigillo--level-of state context (car nothing)))
+                          (seq-map #'car context))))
                (define (bottega-sigillo--rooted define arguments x names))
                (branches
                 (seq-map
@@ -691,19 +868,20 @@ What depends on X, and VARYING, is given back to each case: the motive is a func
                    (bottega-sigillo--branch
                     state define kept handed arguments goal hypotheses
                     (append (seq-map #'car context) moved)
-                    (lambda (at element) (seq-mapn #'cons moved (append at (list element))))
-                    motive
-                    (bottega-sigillo--shape
-                     former count parameters (seq-map #'car context)
-                     (pcase-exhaustive (sigillo-signature-entry (bottega-sigillo-signature state) constructor)
-                       (`(constructor ,type ,_) (cons constructor type))))))
+                    `(motive ,(append patterns `((any ,x))) ,type ,motive ,nothing)
+                    (bottega-sigillo--shape-of state former count parameters (seq-map #'car context)
+                                               constructor)))
                  constructors)))
     (cons (sigillo-term-apply eliminator
-                              (append parameters indices
-                                      (list x (bottega-sigillo--lambdas moved motive))
-                                      (seq-map #'car branches)
-                                      names))
+                              (append parameters indices (list x motive) (seq-map #'car branches) names))
           (seq-mapcat #'cdr branches))))
+
+(defun bottega-sigillo--shape-of (state family count parameters taken constructor)
+  "The shape of CONSTRUCTOR, of FAMILY with COUNT PARAMETERS: see `bottega-sigillo--shape'."
+  (bottega-sigillo--shape
+   family count parameters taken
+   (pcase-exhaustive (sigillo-signature-entry (bottega-sigillo-signature state) constructor)
+     (`(constructor ,type ,_) (cons constructor type)))))
 
 (defun bottega-sigillo--rooted (define arguments x handed)
   "DEFINE, that knows what a hypothesis is given if its ROOT is now split.
@@ -726,17 +904,16 @@ The split is of X, among ARGUMENTS, and gives back HANDED."
                    found))
                context nil)))
 
-(defun bottega-sigillo--branch (state define kept handed arguments goal hypotheses taken bindings
-                                      motive shape)
+(defun bottega-sigillo--branch (state define kept handed arguments goal hypotheses taken motive shape)
   "The case of the constructor of SHAPE, in a split: (TERM . LEAVES).
 KEPT is the context that does not change, HANDED what comes after the constructor's own.
-BINDINGS says, from the indices and the element, what the variables of the split become."
+MOTIVE is (motive PATTERNS TYPE TERM NOTHING): at PATTERNS, TERM is TYPE."
   (pcase-let* ((`(shape ,built ,binders ,at ,recursive) shape)
+               (`(motive ,patterns . ,_) motive)
                (`(define ,_ ,_ ,root) define)
                ;; Only the first split is the recursion.
                (recurs (and root (null hypotheses)))
-               (here (funcall bindings at built))
-               (say (lambda (term) (sigillo-term-subst term here)))
+               (inside (append kept binders))
                (named
                 (seq-reduce (lambda (done _)
                               (cons (bottega-sigillo--variable
@@ -745,23 +922,86 @@ BINDINGS says, from the indices and the element, what the variables of the split
                             recursive nil))
                (new (and recurs
                          (seq-mapn (pcase-lambda (`(,y ,at) name)
-                                     (list y name (sigillo-term-subst motive (funcall bindings at y))))
+                                     (list y name (bottega-sigillo--motive-at state inside motive at y)))
                                    recursive (reverse named))))
-               (handed (seq-map (lambda (entry) (list (car entry) (funcall say (cadr entry)))) handed))
                (`(,body . ,leaves)
-                (bottega-sigillo--tree
-                 state define
-                 (append kept binders (seq-map #'cdr new) handed)
-                 (seq-map say arguments) (funcall say goal)
-                 (append (seq-map (lambda (one) (seq-take one 2)) new)
-                         (seq-map (pcase-lambda (`(,term ,name)) (list (funcall say term) name))
-                                  hypotheses)))))
+                (bottega-sigillo--settle
+                 state define (append inside (seq-map #'cdr new)) handed arguments goal
+                 (append (seq-map (lambda (one) (seq-take one 2)) new) hypotheses)
+                 (seq-mapn #'cons patterns (append at (list built)))
+                 (bottega-sigillo--motive-at state inside motive at built)
+                 taken)))
     (cons (bottega-sigillo--lambdas
            (append (seq-map #'car binders)
-                   (if recurs (seq-map #'cadr new) (make-list (length recursive) '_))
-                   (seq-map #'car handed))
+                   (if recurs (seq-map #'cadr new) (make-list (length recursive) '_)))
            body)
           leaves)))
+
+(defun bottega-sigillo--motive-at (state context motive at element)
+  "The type that MOTIVE is on the indices AT and on ELEMENT, terms under CONTEXT."
+  (pcase-let ((`(motive ,patterns ,type ,term ,nothing) motive)
+              (given (append at (list element))))
+    (pcase-exhaustive (bottega-sigillo--solve state context (seq-mapn #'cons patterns given))
+      (`(solved . ,bindings) (sigillo-term-subst type bindings))
+      ('(missed) (car nothing))
+      (`(stuck ,_) (bottega-sigillo--reduced (sigillo-term-apply term given))))))
+
+(defun bottega-sigillo--settle (state define context handed arguments goal hypotheses pairs type taken)
+  "The tree of DEFINE once PAIRS, patterns with terms under CONTEXT, are solved: (TERM . LEAVES).
+TYPE is what the term is to have: that of a function of HANDED to GOAL, both still with the
+variables of the patterns.  If a variable of CONTEXT has to be known first, it is looked at."
+  (pcase-exhaustive (bottega-sigillo--solve state context pairs)
+    ;; Nothing was asked.
+    ('(missed) (list '(lam (same) same)))
+    (`(solved . ,bindings)
+     (pcase-let* ((say (lambda (term) (sigillo-term-subst term bindings)))
+                  (handed (seq-map (lambda (entry) (list (car entry) (funcall say (cadr entry)))) handed))
+                  (`(,body . ,leaves)
+                   (bottega-sigillo--tree
+                    state define (append context handed) (seq-map say arguments) (funcall say goal)
+                    (seq-map (pcase-lambda (`(,term ,name)) (list (funcall say term) name)) hypotheses))))
+       (cons (bottega-sigillo--lambdas (seq-map #'car handed) body) leaves)))
+    (`(stuck ,y)
+     (pcase-let* ((`(,former (family ,count 0 ,eliminator ,constructors) ,parameters ,_)
+                   (or (bottega-sigillo--data state context (cadr (assq y context)))
+                       (bottega-sigillo--beyond "an index of a type that is not a data")))
+                  (after (bottega-sigillo--dependent context (list y) nil))
+                  (names (seq-map #'car after))
+                  (kept (seq-remove (lambda (entry) (memq (car entry) (cons y names))) context))
+                  (cases
+                   (seq-map
+                    (lambda (constructor)
+                      (pcase-let* ((taken (append (seq-map #'car context) taken))
+                                   (`(shape ,built ,binders ,_ ,recursive)
+                                    (bottega-sigillo--shape-of state former count parameters taken
+                                                               constructor))
+                                   (say (lambda (term) (sigillo-term-subst term (list (cons y built)))))
+                                   (entries (lambda (entries)
+                                              (seq-map (lambda (entry)
+                                                         (list (car entry) (funcall say (cadr entry))))
+                                                       entries)))
+                                   (`(,body . ,leaves)
+                                    (bottega-sigillo--settle
+                                     state define
+                                     (append kept binders (funcall entries after))
+                                     (funcall entries handed) (seq-map say arguments) (funcall say goal)
+                                     (seq-map (pcase-lambda (`(,term ,name)) (list (funcall say term) name))
+                                              hypotheses)
+                                     (seq-map (pcase-lambda (`(,pattern . ,term))
+                                                (cons pattern (funcall say term)))
+                                              pairs)
+                                     (funcall say type)
+                                     taken)))
+                        (cons (bottega-sigillo--lambdas
+                               (append (seq-map #'car binders) (make-list (length recursive) '_) names)
+                               body)
+                              leaves)))
+                    constructors)))
+       (cons (sigillo-term-apply
+              eliminator
+              (append parameters (list y `(lam (,y) ,(sigillo-term-pi after type)))
+                      (seq-map #'car cases) names))
+             (seq-mapcat #'cdr cases))))))
 
 ;;;; An extern, as an operation
 

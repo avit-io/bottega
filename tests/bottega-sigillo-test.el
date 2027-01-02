@@ -60,10 +60,41 @@
   (let ((beyond (append (bottega-sigillo-test--with 'beyond (bottega-sigillo-test--file "book/06-equality.bottega"))
                         (bottega-sigillo-test--with 'beyond (bottega-sigillo-test--file "book/07-exists.bottega")))))
     ;; K: Bottega has it, and Sigillo does not
-    (should (string-search "equation between indices" (caddr (assq 'unicità beyond))))
+    (should (string-search "has a variable twice" (caddr (assq 'unicità beyond))))
     ;; two constructors at a time
     (should (string-search "not a direct part" (caddr (assq 'pari? beyond))))
     (should (string-search "stands on" (caddr (assq 'solo-i-pari beyond))))))
+
+(defun bottega-sigillo-test--outcome (source name)
+  "What is said of NAME in SOURCE, a text of Bottega."
+  (cdr (bottega-with-checked nil (bottega-read-forms source "<string>")
+         (bottega-sigillo-outcome (bottega-sigillo-judge-all) name))))
+
+(ert-deftest bottega-sigillo-indices ()
+  ;; a match on a type at an index that is not a variable: see also tests/giudicati.bottega
+  (pcase-dolist (`(,type ,clause)
+                 '(;; no constructor builds there
+                   ("(¬ (≡ zero (add1 n)))" "(())")
+                   ("(¬ (≡ 3 2))" "(())")
+                   ("(¬ (≤ (add1 m) zero))" "(())")
+                   ;; how large the other side is does not matter
+                   ("(¬ (≡ 1000 3))" "(())")
+                   ;; one does, and says what the variables are
+                   ("(→ (≤ n 0) (≡ n 0))" "(≤-zero refl)")
+                   ("(→ (≡ (:: 1 (:: n nil)) (:: m (:: 2 nil))) (≡ n 2))" "(refl refl)")))
+    (should (equal (list type (bottega-sigillo-test--outcome
+                               (format "(claim a %s) (define (a p) (match p %s))" type clause) 'a))
+                   (list type '(judged)))))
+  ;; a variable that is there twice is what K is about
+  (seq-do (lambda (source)
+            (should (string-search "a variable twice" (cadr (bottega-sigillo-test--outcome source 'a)))))
+          '("(data Same : (→ Nat Nat Type) (same : (Same n n)))
+(claim a (→ (Same m m) (≡ m m))) (define (a p) (match p (same refl)))"
+            "(data Level : (→ Nat Nat Type) (low : (Level 0 0)) (up : (→ (Level m n) (Level (add1 m) (add1 n)))))
+(claim a (→ (Level m m) (≡ m m))) (define (a p) (match p (low refl) ((up _) refl)))"))
+  ;; the motive would look at a thousand successors
+  (should (eq 'beyond (car (bottega-sigillo-test--outcome
+                            "(claim a (¬ (≡ 3 1000))) (define (a p) (match p (())))" 'a)))))
 
 (ert-deftest bottega-sigillo-texts ()
   ;; the texts and the externs: all judged, and each operation has the type it has in Bottega

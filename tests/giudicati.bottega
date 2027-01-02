@@ -48,3 +48,125 @@
   (match xs
     (nil (:: (∸ a b) nil))
     ((:: x r) (concat-map (spread r (+ x a)) (:: b (:: 9 nil))))))
+
+; the element of a list is itself a list, and it is not a part on which there is a hypothesis
+(claim flat (→ (List (List A)) (List A)))
+(define (flat xs)
+  (match xs
+    (nil nil)
+    ((:: x r) (++ x (flat r)))))
+
+(claim inside (→ (Maybe (Maybe Nat)) Nat))
+(define (inside m)
+  (match m
+    (nothing 0)
+    ((just nothing) 1)
+    ((just (just n)) (+ 2 n))))
+
+(claim flattened (List Nat))
+(define flattened (:: (inside (just (just 3))) (flat (list (list 1 2) nil (list 3)))))
+
+; --- A match on a type at an index that is not a variable ---
+
+(data Vect : (→ Type Nat Type)
+  (vnil  : (Vect A zero))
+  (vcons : (→ A (Vect A n) (Vect A (add1 n)))))
+
+(claim first (→ (Vect A (add1 n)) A))
+(define (first xs)
+  (match xs
+    ((vcons x _) x)))
+
+; an index two constructors deep, and a constructor whose index is looked at in turn
+(claim second (→ (Vect A (add1 (add1 n))) A))
+(define (second xs)
+  (match xs
+    ((vcons _ (vcons y _)) y)))
+
+; one index fixes the other
+(claim zipped (→ (Vect A n) (Vect B n) (Vect (× A B) n)))
+(define (zipped xs ys)
+  (match* (xs ys)
+    ((vnil vnil) vnil)
+    (((vcons x r) (vcons y s)) (vcons (pair x y) (zipped r s)))))
+
+(claim final (→ A (Vect A n) A))
+(define (final x xs)
+  (match xs
+    (vnil x)
+    ((vcons y r) (final y r))))
+
+(claim listed (→ (Vect A n) (List A)))
+(define (listed xs)
+  (match xs
+    (vnil nil)
+    ((vcons x r) (:: x (listed r)))))
+
+; what the goal says changes with what is looked at
+(claim never-empty (Π ((xs (Vect Nat (add1 n)))) (≡ (≤? 1 (length (listed xs))) true)))
+(define (never-empty xs)
+  (match xs
+    ((vcons _ _) refl)))
+
+; an equation on each side of which something has to be known
+(claim before (Π ((n Nat) (m Nat)) (→ (≡ n (add1 m)) Nat)))
+(define (before n m p)
+  (match p
+    (refl m)))
+
+(claim add1-injective (→ (≡ (add1 m) (add1 n)) (≡ m n)))
+(define (add1-injective p)
+  (match p
+    (refl refl)))
+
+(claim apart (¬ (≡ (add1 (add1 n)) 1)))
+(define (apart p)
+  (match p
+    (())))
+
+; a list as an index, and two indices at once
+(data In : (→ Nat (List Nat) Type)
+  (here  : (In n (:: n t)))
+  (there : (→ (In n t) (In n (:: m t)))))
+
+(claim nowhere (¬ (In n nil)))
+(define (nowhere p)
+  (match p
+    (())))
+
+(claim other-than (→ (In n (:: m nil)) (≡ n m)))
+(define (other-than p)
+  (match p
+    (here refl)
+    ((there ()))))
+
+(claim ≤-chain (→ (≤ m n) (≤ n c) (≤ m c)))
+(define (≤-chain p q)
+  (match* (p q)
+    ((≤-zero _) ≤-zero)
+    (((≤-succ p) (≤-succ q)) (≤-succ (≤-chain p q)))))
+
+; the goal is a type, and so the motive is one of larger types
+(claim kind (→ (≤ (add1 n) 1) Type))
+(define (kind p)
+  (match p
+    ((≤-succ _) Nat)))
+
+; the index is of a type that is larger than the goal
+(data Box : (Type 1)
+  (bare : Box)
+  (box : (→ Type Box)))
+
+(data Boxed : (→ Box (Type 1))
+  (boxed : (Boxed bare)))
+
+(claim opened (→ (Boxed bare) Nat))
+(define (opened p)
+  (match p
+    (boxed 0)))
+
+(claim row (Vect Nat 3))
+(define row (vcons 7 (vcons 8 (vcons 9 vnil))))
+
+(claim looked (List Nat))
+(define looked (list (first row) (second row) (final 1 row) (length (listed (zipped row row))) (before 5 4 refl)))

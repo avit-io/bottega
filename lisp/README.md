@@ -99,26 +99,33 @@ di Emacs. Numeri e testi sono letterali anche in Sigillo, perché con i costrutt
 Che `+` sia la somma non glielo dice Bottega: lo controlla lui, sulle sue equazioni, prima di lasciarla
 calcolare a Emacs. Delle operazioni sui testi invece ci si fida, e sono quelle di `text.bottega`.
 
-**Che cosa passa**: tutto il prelude, 61 nomi, `bottega/lib/text`, e 184 delle 212 definizioni proprie del libro e di
-`tests/esempi.bottega`. Nessuna è rifiutata. Le altre 28 non hanno ancora una traduzione, e tengono il
-codice delle loro clausole:
+**Che cosa passa**: tutto il prelude, 61 nomi, `bottega/lib/text`, i 93 di `tests/checks.bottega`, e 209
+delle 212 definizioni proprie del libro e di `tests/esempi.bottega`. Nessuna di queste è rifiutata. Le
+altre tre sono `unicità`, che chiede K e non passerà mai, `pari?` e `solo-i-pari`, che ci si appoggia.
 
-- un `match` che deve risolvere un'equazione tra indici (`testa` di un vettore, `0 ≠ 1`): serve
-  l'unificazione dei casi, e dove chiede K non passerà mai;
+Un `match` su un tipo a un certo indice, come `testa` su `(Vec A (add1 n))`, non risolve equazioni: il
+motivo guarda l'indice, e dove non è un successore non chiede niente. Così `vnil` si chiude da sé, e per
+`0 ≠ 1` non serve una prova che zero non sia un successore.
+
+**Che cosa non ha ancora una traduzione**, e tiene il codice delle sue clausole:
+
+- un `match` a un indice calcolato, come `(+ m n)`, o con la stessa variabile due volte;
 - la ricorsione che scende di due costruttori alla volta;
-- i `data` aperti, e i livelli di universo sopra il minimo: una variabile di livello si legge 0.
+- i `data` aperti.
 
-**Che cosa è lento**: Sigillo valuta subito anche i rami che non servono. Con molti `if` annidati su ciò
-che non si conosce ancora può non finire: succede in cinque moduli di Scalpello, e `quotient` di
-`tests/checks.bottega` è rifiutata perché troppo profonda.
+**Che cosa è rifiutato**: ciò che chiede livelli di universo sopra il minimo, perché una variabile di
+livello si legge 0. In `tests/classico.bottega` sono `cast` e `uncast`.
+
+**Che cosa è lento**: un indice numerico grande in un `match`, perché il motivo ne guarda ogni
+successore. `150 ≠ 100` costa tre secondi, e oltre 200 non si traduce.
 
 **I tempi**, Emacs 29, bytecode (`make bench`):
 
 | | Bottega | Sigillo, in più |
 |---|---|---|
-| controllare il prelude | 27 ms | 45 ms |
-| `book/09-proofs-as-programs` | 36 ms | 52 ms |
-| `tests/esempi` | 43 ms | 72 ms |
+| controllare il prelude | 27 ms | 49 ms |
+| `book/09-proofs-as-programs` | 37 ms | 66 ms |
+| `tests/esempi` | 43 ms | 70 ms |
 
 | Eseguire, ms | dalle clausole | dal termine | rapporto |
 |---|---|---|---|
